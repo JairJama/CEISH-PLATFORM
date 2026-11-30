@@ -6,7 +6,9 @@ export type QuestionnaireQuestionType = 'text' | 'textarea' | 'date' | 'single' 
 
 export interface QuestionnaireQuestionVisibility {
   questionId: string;
-  equals: string;
+  equals?: string;
+  oneOf?: string[];
+  startsWith?: string;
 }
 
 export interface QuestionnaireQuestion {
@@ -742,8 +744,14 @@ export function isQuestionVisible(
   question: QuestionnaireQuestion,
   answers: QuestionnaireAnswers,
 ): boolean {
-  if (!question.showIf) return true;
-  return answers[question.showIf.questionId] === question.showIf.equals;
+  const rule = question.showIf;
+  if (!rule) return true;
+  const raw = answers[rule.questionId];
+  const value = typeof raw === 'string' ? raw : '';
+  if (rule.equals !== undefined) return value === rule.equals;
+  if (rule.oneOf) return rule.oneOf.includes(value);
+  if (rule.startsWith) return value.startsWith(rule.startsWith);
+  return true;
 }
 
 export function isQuestionnaireAnswerEmpty(answer: QuestionnaireAnswer | undefined): boolean {

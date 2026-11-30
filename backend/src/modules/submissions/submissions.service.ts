@@ -29,12 +29,72 @@ const CONDITIONAL_QUESTIONNAIRE_IDS: Record<
   q6: (answers) => normalizeAnswer(answers.q5) === "SÍ",
   q7: (answers) => normalizeAnswer(answers.q5) === "SÍ",
   q15: (answers) => normalizeAnswer(answers.q14) === "SÍ",
+  q25: (answers) => normalizeAnswer(answers.q24).startsWith("SECUNDARIA"),
+  q26: (answers) => normalizeAnswer(answers.q24).startsWith("PRIMARIA"),
+  q27: (answers) => normalizeAnswer(answers.q26).startsWith("OBSERVACIONAL"),
+  q28: (answers) =>
+    ["CUANTITATIVO", "MIXTO"].includes(normalizeAnswer(answers.q27)),
+  q29: (answers) =>
+    ["CUALITATIVO", "MIXTO"].includes(normalizeAnswer(answers.q27)),
+  q30: (answers) => normalizeAnswer(answers.q26).startsWith("DE INTERVENCIÓN"),
+  q31: (answers) => normalizeAnswer(answers.q26).startsWith("ENSAYO CLÍNICO"),
+  q33: (answers) => normalizeAnswer(answers.q32) === "SÍ",
+  q42: (answers) => normalizeAnswer(answers.q41) === "SÍ",
+  q43: (answers) =>
+    normalizeAnswer(answers.q42).startsWith(
+      "ES UNA MUESTRA BIOLÓGICA PREVIAMENTE RECOLECTADA",
+    ),
+  q44: (answers) =>
+    normalizeAnswer(answers.q42).startsWith(
+      "ES RECOLECTADA POR EL EQUIPO DE INVESTIGACIÓN",
+    ),
+  q45: (answers) =>
+    normalizeAnswer(answers.q42).startsWith(
+      "ES RECOLECTADA POR EL EQUIPO DE INVESTIGACIÓN",
+    ),
+  q46: (answers) =>
+    normalizeAnswer(answers.q42).startsWith(
+      "ES RECOLECTADA POR EL EQUIPO DE INVESTIGACIÓN",
+    ),
+  q47: (answers) => normalizeAnswer(answers.q41) === "SÍ",
+  q48: (answers) => normalizeAnswer(answers.q47) === "SÍ",
+  q49: (answers) =>
+    normalizeAnswer(answers.q42).startsWith(
+      "ES RECOLECTADA POR EL EQUIPO DE INVESTIGACIÓN",
+    ),
+  q50: (answers) => normalizeAnswer(answers.q49) === "TEMPORAL",
+  q51: (answers) => normalizeAnswer(answers.q49) === "TEMPORAL",
+  q52: (answers) => normalizeAnswer(answers.q49) === "INDEFINIDA",
+  q54: (answers) => normalizeAnswer(answers.q53).startsWith("PRIMARIA"),
   q55: (answers) => normalizeAnswer(answers.q53).startsWith("PRIMARIA"),
   q56: (answers) => normalizeAnswer(answers.q53).startsWith("SECUNDARIA"),
+  q58: (answers) => normalizeAnswer(answers.q57) === "SÍ",
+  q62: (answers) => normalizeAnswer(answers.q61) === "IDENTIFICATIVO",
+  q63: (answers) => normalizeAnswer(answers.q61) === "IDENTIFICATIVO",
+  q65: (answers) =>
+    normalizeAnswer(answers.q64).startsWith("ALMACENADOS DE FORMA INDEFINIDA"),
+  q68: (answers) => normalizeAnswer(answers.q67) === "SÍ",
+  q69: (answers) => normalizeAnswer(answers.q67) === "SÍ",
 };
 
+function answerItems(value: unknown): string[] {
+  if (typeof value === "string") return [value];
+  if (Array.isArray(value)) {
+    return value.filter((item): item is string => typeof item === "string");
+  }
+  if (value && typeof value === "object") {
+    return Object.values(value).filter(
+      (item): item is string => typeof item === "string",
+    );
+  }
+  return [];
+}
+
 function normalizeAnswer(value: unknown): string {
-  return typeof value === "string" ? value.trim().toUpperCase() : "";
+  const [first] = answerItems(value)
+    .map((item) => item.trim())
+    .filter(Boolean);
+  return first?.toUpperCase() ?? "";
 }
 
 function isRequiredQuestionnaireId(
@@ -46,13 +106,7 @@ function isRequiredQuestionnaireId(
 }
 
 function isFilledAnswer(value: unknown): boolean {
-  if (typeof value === "string") return value.trim().length > 0;
-  return (
-    Array.isArray(value) &&
-    value.length > 0 &&
-    value.every((item) => typeof item === "string") &&
-    value.some((item) => item.trim().length > 0)
-  );
+  return answerItems(value).some((item) => item.trim().length > 0);
 }
 
 function validateQuestionnaire(
@@ -70,17 +124,11 @@ function validateQuestionnaire(
   );
   if (missing.length > 0) {
     throw new BadRequestException(
-      `El cuestionario está incompleto: faltan ${missing.length} respuesta(s) obligatoria(s)`,
+      `El cuestionario está incompleto: faltan ${missing.length} respuesta(s) obligatoria(s) (${missing.join(", ")})`,
     );
   }
   for (const [id, answer] of Object.entries(answers)) {
-    if (
-      typeof answer !== "string" &&
-      !(
-        Array.isArray(answer) &&
-        answer.every((item) => typeof item === "string")
-      )
-    ) {
+    if (answerItems(answer).length === 0 && answer != null && answer !== "") {
       throw new BadRequestException(`Respuesta inválida en la pregunta ${id}`);
     }
   }
