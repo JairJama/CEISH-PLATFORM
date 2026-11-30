@@ -30,6 +30,77 @@ function answerId(question: QuestionnaireQuestion): string {
   return `questionnaire-question-${question.id}`;
 }
 
+const DEMO_TITLE = 'Protocolo de prueba para envio de investigacion';
+const DEMO_COMMENT = 'Datos de prueba generados automaticamente. No usar en produccion.';
+
+function defaultDemoAnswer(question: QuestionnaireQuestion): QuestionnaireAnswer {
+  if (question.type === 'multiple') {
+    const fallback = question.options?.includes('NO APLICA') ? 'NO APLICA' : question.options?.[0];
+    return fallback ? [fallback] : ['NO APLICA'];
+  }
+  if (question.type === 'cards') return ['ULEAM MANTA'];
+  if (question.type === 'date') return question.id === 'q9' ? '2027-09-30' : '2027-03-01';
+  if (question.type === 'textarea') {
+    return 'Poblacion de estudio: estudiantes de odontologia de la ULEAM. Muestra: 120 participantes seleccionados por muestreo aleatorio simple.';
+  }
+  if (question.options?.length) return question.options[0];
+  if (question.id === 'q10') return 'MARIA LOPEZ; JUAN PEREZ';
+  if (question.id === 'q21') return '500';
+  if (question.id === 'q22') return DEMO_TITLE.toUpperCase();
+  if (question.id === 'q23') return 'Determinar la percepcion de los participantes sobre el protocolo de prueba.';
+  return 'DATO DE PRUEBA';
+}
+
+function buildDemoAnswers(): QuestionnaireAnswers {
+  const preferred: QuestionnaireAnswers = {
+    q3: 'REVISIÓN',
+    q4: ['NO APLICA'],
+    q5: 'NO',
+    q11: 'ULEAM',
+    q12: 'SÍ',
+    q13: 'ULEAM',
+    q14: 'NO',
+    q18: 'CARRERA ODONTOLOGIA, ULEAM, MANTA',
+    q16: 'SÍ',
+    q17: 'SÍ',
+    q20: 'AUTOFINANCIAMIENTO',
+    q24: 'PRIMARIA (USA DATOS ORIGINALES)',
+    q27: 'CUALITATIVO',
+    q32: 'NO',
+    q38: 'NO APLICA',
+    q39: ['18 Y MAYORES'],
+    q40: 'NO',
+    q41: 'NO',
+    q53: 'SECUNDARIA (DATOS PREVIAMENTE RECOLECTADOS)',
+    q57: 'NO',
+    q59: 'NO',
+    q60: 'NO',
+    q61: 'ANÓNIMO',
+    q64: 'ALMACENADOS TEMPORALMENTE POR EL INVESTIGADOR PRINCIPAL POR 3 MESES PARA DESPUÉS SER ELIMINADOS DE FORMA SEGURA, LO CUAL ADEMÁS CATEGORIZA SU CONSENTIMIENTO INFORMADO COMO ESPECÍFICO',
+    q66: ['CONSENTIMIENTO INFORMADO SUSCRITO POR EL PARTICIPANTE'],
+    q67: 'NO',
+    q70: 'Investigaciones con recopilación de información de forma anónima, como cuestionarios, entrevistas anónimas, donde no se registren datos que permitan la identificación de los participantes (datos personales), datos sensibles, población vulnerable, ni se traten aspectos sensibles de su conducta',
+  };
+
+  const answers: QuestionnaireAnswers = {};
+  let pending = true;
+  while (pending) {
+    pending = false;
+    for (const question of questionnaireQuestions) {
+      if (!isQuestionVisible(question, answers) || !isQuestionnaireAnswerEmpty(answers[question.id])) continue;
+      answers[question.id] = preferred[question.id] ?? defaultDemoAnswer(question);
+      if (question.calculator) answers[`${question.id}${SAMPLE_SIZE_SUFFIX}`] = '120';
+      pending = true;
+    }
+  }
+  return answers;
+}
+
+function createDemoPdf(): File {
+  const content = '%PDF-1.1\n1 0 obj<</Type/Catalog>>endobj\ntrailer<>\n%%EOF\n';
+  return new File([content], 'protocolo-prueba.pdf', { type: 'application/pdf' });
+}
+
 function questionHasError(question: QuestionnaireQuestion, answers: QuestionnaireAnswers): boolean {
   if (!isQuestionVisible(question, answers)) return false;
   if (isQuestionnaireAnswerEmpty(answers[question.id])) return true;
@@ -98,12 +169,20 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
   const setAnswer = (questionId: string, value: QuestionnaireAnswer) => {
     setAnswers((current) => {
       const next = { ...current, [questionId]: value };
-      for (const question of questionnaireQuestions) {
-        if (question.showIf?.questionId !== questionId) continue;
-        if (isQuestionVisible(question, next)) continue;
-        delete next[question.id];
-        delete next[`${question.id}${OTHER_ANSWER_SUFFIX}`];
-        delete next[`${question.id}${SAMPLE_SIZE_SUFFIX}`];
+      let changed = true;
+      while (changed) {
+        changed = false;
+        for (const question of questionnaireQuestions) {
+          if (isQuestionVisible(question, next)) continue;
+          const extraKeys = [
+            question.id,
+            `${question.id}${OTHER_ANSWER_SUFFIX}`,
+            `${question.id}${SAMPLE_SIZE_SUFFIX}`,
+          ];
+          if (!extraKeys.some((key) => next[key] !== undefined)) continue;
+          for (const key of extraKeys) delete next[key];
+          changed = true;
+        }
       }
       return next;
     });
@@ -150,6 +229,16 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
     const current = answers[question.id];
     const items = Array.isArray(current) ? current : [];
     setAnswer(question.id, items.filter((_, itemIndex) => itemIndex !== index));
+  };
+
+  const fillDemoData = () => {
+    setAnswers(buildDemoAnswers());
+    setTitle(DEMO_TITLE);
+    setComment(DEMO_COMMENT);
+    setFiles((current) => (current.length > 0 ? current : [createDemoPdf()]));
+    setInvalidIds([]);
+    setUploadInvalid({ title: false, files: false });
+    setError(null);
   };
 
   const handleSubmit = async () => {
@@ -493,6 +582,17 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
         <footer className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 px-4 sm:px-7 py-3.5 sm:py-4 border-t border-slate-200 bg-white">
           <p className="m-0 text-slate-500 text-[11px]">La información y los documentos serán revisados por el administrador del CEISH.</p>
           <div className="flex justify-end gap-2.5">
+            {import.meta.env.DEV && (
+              <button
+                className={btnClass('ghost')}
+                type="button"
+                onClick={fillDemoData}
+                disabled={submitting}
+                title="Solo aparece en desarrollo. Rellena el cuestionario para probar el envío."
+              >
+                Rellenar prueba
+              </button>
+            )}
             <button className={btnClass('outline')} type="button" onClick={onCancel} disabled={submitting}>
               Cancelar
             </button>
