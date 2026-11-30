@@ -4,7 +4,7 @@ import {
   isQuestionnaireAnswerEmpty,
   questionnaireQuestions,
   type QuestionnaireAnswers,
-} from '../../../shared/questionnaire';
+} from '../questionnaire';
 
 interface Props {
   answers: QuestionnaireAnswers | null | undefined;

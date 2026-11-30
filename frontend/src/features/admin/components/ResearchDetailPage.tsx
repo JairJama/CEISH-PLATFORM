@@ -5,7 +5,7 @@ import type { User } from '../../../shared/types/platform.types';
 import { isQuestionnaireConflictedMember } from '../../../shared/questionnaire';
 import { workflowService, type AdminResearchItem } from '../../../services/workflowService';
 import { ResearchRow } from './ResearchManagementPanel';
-import { QuestionnaireReview } from './QuestionnaireReview';
+import { QuestionnaireReview } from '../../../shared/components/QuestionnaireReview';
 import { btnClass, pageLayout, spinnerClass } from '../../../shared/components/common/ui';
 import { cn } from '../../../utils/cn';
 

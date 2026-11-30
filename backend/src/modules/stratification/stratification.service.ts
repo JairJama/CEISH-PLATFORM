@@ -80,6 +80,7 @@ export class StratificationService {
         document_name: sa.submission.documentName,
         researcher_name: sa.submission.student.name,
         researcher_email: sa.submission.student.email,
+        questionnaire: sa.submission.questionnaire,
         classification_status: sa.submission.classificationStatus,
         final_risk_level: sa.submission.riskLevel,
         documents: sa.submission.documents.map((d) => ({

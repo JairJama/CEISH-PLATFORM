@@ -53,6 +53,7 @@ export interface StratificationTask {
   document_name: string;
   researcher_name: string;
   researcher_email: string;
+  questionnaire: Record<string, string | string[]> | null;
   classification_status: string;
   final_risk_level: RiskLevel | null;
   documents: WorkflowDocument[];
