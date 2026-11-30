@@ -11,7 +11,7 @@ import type { QuestionnaireAnswers } from '../../shared/questionnaire';
 import { btnClass, pageLayout, spinnerClass } from '../../shared/components/common/ui';
 import { cn } from '../../utils/cn';
 
-type ModalMode = 'create' | 'edit' | null;
+type ModalMode = 'edit' | null;
 type ResearchTab = 'create' | 'active';
 
 export function SubmissionPage() {
@@ -22,8 +22,8 @@ export function SubmissionPage() {
   const [editingSubmission, setEditingSubmission] = useState<StudentSubmission | null>(null);
   const [correctionSubmission, setCorrectionSubmission] = useState<StudentSubmission | null>(null);
   const [activeTab, setActiveTab] = useState<ResearchTab>('create');
-  const [pendingUpload, setPendingUpload] = useState<{ files: File[]; title: string; comment: string } | null>(null);
   const [questionnaireOpen, setQuestionnaireOpen] = useState(false);
+  const [createdCode, setCreatedCode] = useState<string | null>(null);
 
   const reloadSubmissions = async () => {
     setSubmissions(await submissionsService.getAllForStudent());
@@ -37,17 +37,10 @@ export function SubmissionPage() {
   }, [currentUser.id]);
 
   const handleConfirm = async (files: File[], title: string, comment: string) => {
-    if (modalMode === 'create') {
-      setPendingUpload({ files, title, comment });
-      setModalMode(null);
-      setQuestionnaireOpen(true);
-      return;
-    }
+    if (!editingSubmission) return;
     try {
-      if (modalMode === 'edit' && editingSubmission) {
-        const sub = await submissionsService.updateWithDocuments(editingSubmission.id, title, files, comment);
-        setSubmissions((current) => current.map((item) => item.id === sub.id ? sub : item));
-      }
+      const sub = await submissionsService.updateWithDocuments(editingSubmission.id, title, files, comment);
+      setSubmissions((current) => current.map((item) => item.id === sub.id ? sub : item));
       setModalMode(null);
       setEditingSubmission(null);
     } catch (e) {
@@ -55,18 +48,22 @@ export function SubmissionPage() {
     }
   };
 
-  const handleQuestionnaireSubmit = async (questionnaire: QuestionnaireAnswers) => {
-    if (!pendingUpload) return;
+  const handleQuestionnaireSubmit = async (payload: {
+    answers: QuestionnaireAnswers;
+    files: File[];
+    title: string;
+    comment: string;
+  }) => {
     const sub = await submissionsService.createWithDocuments(
       currentUser.id,
       'general',
-      pendingUpload.title,
-      pendingUpload.files,
-      pendingUpload.comment,
-      questionnaire,
+      payload.title,
+      payload.files,
+      payload.comment,
+      payload.answers,
     );
     setSubmissions((current) => [sub, ...current]);
-    setPendingUpload(null);
+    setCreatedCode(sub.researchCode);
     setQuestionnaireOpen(false);
     setActiveTab('active');
   };
@@ -152,6 +149,22 @@ export function SubmissionPage() {
           </button>
         </div>
 
+        {createdCode && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3.5 py-3 border border-emerald-200 rounded-[7px] bg-emerald-50 text-emerald-900 text-[13px]">
+            <p className="m-0">
+              Investigación registrada. Tu código CEISH es{' '}
+              <strong className="font-bold tracking-[0.04em]">{createdCode}</strong>. Guárdalo para futuras consultas.
+            </p>
+            <button
+              className="self-start sm:self-auto border-0 bg-transparent text-emerald-800 text-[11px] font-bold cursor-pointer hover:underline"
+              type="button"
+              onClick={() => setCreatedCode(null)}
+            >
+              Cerrar aviso
+            </button>
+          </div>
+        )}
+
         {activeTab === 'create' ? (
           <section className="max-w-[1040px] w-full mx-auto" aria-labelledby="research-type-heading">
             <div className="mb-5 text-center">
@@ -170,7 +183,7 @@ export function SubmissionPage() {
                 </p>
                 <button
                   className={btnClass('primary', 'w-full mt-auto')}
-                  onClick={() => { setEditingSubmission(null); setModalMode('create'); }}
+                  onClick={() => setQuestionnaireOpen(true)}
                   type="button"
                 >
                   Subir investigación
@@ -216,18 +229,18 @@ export function SubmissionPage() {
         )}
       </div>
 
-      {modalMode && (
+      {modalMode === 'edit' && editingSubmission && (
         <UploadModal
-          mode={modalMode}
-          initialTitle={editingSubmission?.title}
-          initialComment={editingSubmission?.comment}
+          mode="edit"
+          initialTitle={editingSubmission.title}
+          initialComment={editingSubmission.comment}
           onConfirm={handleConfirm}
-          onCancel={() => setModalMode(null)}
+          onCancel={() => { setModalMode(null); setEditingSubmission(null); }}
         />
       )}
       {questionnaireOpen && (
         <QuestionnaireModal
-          onCancel={() => { setQuestionnaireOpen(false); setPendingUpload(null); }}
+          onCancel={() => setQuestionnaireOpen(false)}
           onSubmit={handleQuestionnaireSubmit}
         />
       )}

@@ -1,5 +1,6 @@
 import {
   formatQuestionnaireAnswer,
+  isQuestionVisible,
   isQuestionnaireAnswerEmpty,
   questionnaireQuestions,
   type QuestionnaireAnswers,
@@ -11,7 +12,10 @@ interface Props {
 
 export function QuestionnaireReview({ answers }: Props) {
   const safeAnswers = answers ?? {};
-  const answered = questionnaireQuestions.filter(
+  const visibleQuestions = questionnaireQuestions.filter((question) =>
+    isQuestionVisible(question, safeAnswers),
+  );
+  const answered = visibleQuestions.filter(
     (question) => !isQuestionnaireAnswerEmpty(safeAnswers[question.id]),
   ).length;
 
@@ -30,7 +34,7 @@ export function QuestionnaireReview({ answers }: Props) {
           </h2>
         </div>
         <span className="px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-bold self-start">
-          {answered}/{questionnaireQuestions.length} respondidas
+          {answered}/{visibleQuestions.length} respondidas
         </span>
       </div>
 
@@ -38,7 +42,7 @@ export function QuestionnaireReview({ answers }: Props) {
         <p className="text-slate-500 text-[13px]">Esta investigación no tiene respuestas registradas.</p>
       ) : (
         <ol className="grid gap-2.5 m-0 p-0 list-none">
-          {questionnaireQuestions.map((question) => (
+          {visibleQuestions.map((question) => (
             <li key={question.id} className="px-3.5 py-3 border border-slate-200 rounded-md bg-slate-50">
               <div className="flex items-start gap-2.5">
                 <span className="grid w-6 h-6 shrink-0 place-items-center rounded-md bg-white border border-red-200 text-[#ef3e3a] text-[10px] font-extrabold">

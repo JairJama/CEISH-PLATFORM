@@ -17,17 +17,41 @@ import {
 const RESEARCH_TYPES = ["general", "scientific", "clinical", "social"] as const;
 type ResearchType = (typeof RESEARCH_TYPES)[number];
 
-const REQUIRED_QUESTIONNAIRE_IDS = [
-  "q1",
-  ...Array.from({ length: 68 }, (_, index) => `q${index + 3}`),
-];
+const QUESTIONNAIRE_IDS = Array.from(
+  { length: 68 },
+  (_, index) => `q${index + 3}`,
+).filter((id) => id !== "q36");
+
+const CONDITIONAL_QUESTIONNAIRE_IDS: Record<
+  string,
+  (answers: Record<string, unknown>) => boolean
+> = {
+  q6: (answers) => normalizeAnswer(answers.q5) === "SÍ",
+  q7: (answers) => normalizeAnswer(answers.q5) === "SÍ",
+  q15: (answers) => normalizeAnswer(answers.q14) === "SÍ",
+  q55: (answers) => normalizeAnswer(answers.q53).startsWith("PRIMARIA"),
+  q56: (answers) => normalizeAnswer(answers.q53).startsWith("SECUNDARIA"),
+};
+
+function normalizeAnswer(value: unknown): string {
+  return typeof value === "string" ? value.trim().toUpperCase() : "";
+}
+
+function isRequiredQuestionnaireId(
+  id: string,
+  answers: Record<string, unknown>,
+): boolean {
+  if (id === "q1" || id === "q36") return false;
+  return CONDITIONAL_QUESTIONNAIRE_IDS[id]?.(answers) ?? true;
+}
 
 function isFilledAnswer(value: unknown): boolean {
   if (typeof value === "string") return value.trim().length > 0;
   return (
     Array.isArray(value) &&
     value.length > 0 &&
-    value.every((item) => typeof item === "string")
+    value.every((item) => typeof item === "string") &&
+    value.some((item) => item.trim().length > 0)
   );
 }
 
@@ -40,8 +64,9 @@ function validateQuestionnaire(
     );
   }
   const answers = value as Record<string, unknown>;
-  const missing = REQUIRED_QUESTIONNAIRE_IDS.filter(
-    (id) => !isFilledAnswer(answers[id]),
+  const missing = QUESTIONNAIRE_IDS.filter(
+    (id) =>
+      isRequiredQuestionnaireId(id, answers) && !isFilledAnswer(answers[id]),
   );
   if (missing.length > 0) {
     throw new BadRequestException(
@@ -227,8 +252,8 @@ export class SubmissionsService {
     return this.prisma
       .$transaction(async (tx) => {
         let createdSubmission: any = null;
-        for (let attempt = 0; attempt < 20; attempt++) {
-          const researchCode = `CEISH-${randomInt(100_000).toString().padStart(5, "0")}`;
+        for (let attempt = 0; attempt < 50; attempt++) {
+          const researchCode = `CEISH-${randomInt(10_000).toString().padStart(4, "0")}`;
           const exists = await tx.submission.findUnique({
             where: { researchCode },
           });

@@ -2,7 +2,12 @@ export type QuestionnaireAnswer = string | string[];
 
 export type QuestionnaireAnswers = Record<string, QuestionnaireAnswer>;
 
-export type QuestionnaireQuestionType = 'text' | 'textarea' | 'date' | 'single' | 'multiple';
+export type QuestionnaireQuestionType = 'text' | 'textarea' | 'date' | 'single' | 'multiple' | 'cards';
+
+export interface QuestionnaireQuestionVisibility {
+  questionId: string;
+  equals: string;
+}
 
 export interface QuestionnaireQuestion {
   id: string;
@@ -12,23 +17,20 @@ export interface QuestionnaireQuestion {
   options?: string[];
   allowOther?: boolean;
   required?: boolean;
+  showIf?: QuestionnaireQuestionVisibility;
+  calculator?: boolean;
 }
 
 export const OTHER_OPTION = 'Otras';
 
 export const OTHER_ANSWER_SUFFIX = '_other';
 
+export const SAMPLE_SIZE_SUFFIX = '_sample';
+
 export const questionnaireQuestions: QuestionnaireQuestion[] = [
   {
-    id: 'q1',
-    number: 1,
-    type: 'text',
-    required: true,
-    label: 'CÓDIGO CEISH-ULEAM (solo escriba el número con los 4 dígitos, por ejemplo: 0325)',
-  },
-  {
     id: 'q3',
-    number: 3,
+    number: 1,
     type: 'single',
     required: true,
     label: 'PROCESO QUE SOLICITA',
@@ -37,7 +39,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q4',
-    number: 4,
+    number: 2,
     type: 'multiple',
     required: true,
     label:
@@ -56,7 +58,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q5',
-    number: 5,
+    number: 3,
     type: 'single',
     required: true,
     label:
@@ -65,9 +67,10 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q6',
-    number: 6,
+    number: 4,
     type: 'multiple',
     required: true,
+    showIf: { questionId: 'q5', equals: 'SÍ' },
     label:
       'SELECCIONE CUÁL DE LOS SIGUIENTES CONFLICTOS DE INTERÉS APLICA PARA SU PROTOCOLO. PUEDE SELECCIONAR MÁS DE UNO',
     options: [
@@ -82,14 +85,15 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q7',
-    number: 7,
+    number: 5,
     type: 'text',
     required: true,
+    showIf: { questionId: 'q5', equals: 'SÍ' },
     label: 'DETALLE LA FORMA DE MITIGAR EL/LOS POSIBLES CONFLICTOS DE INTERÉS',
   },
   {
     id: 'q8',
-    number: 8,
+    number: 6,
     type: 'date',
     required: true,
     label:
@@ -97,14 +101,14 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q9',
-    number: 9,
+    number: 7,
     type: 'date',
     required: true,
     label: 'FECHA DE FIN DEL PROTOCOLO (corresponde a la fecha en la cual usted entrega su producto final)',
   },
   {
     id: 'q10',
-    number: 10,
+    number: 8,
     type: 'text',
     required: true,
     label:
@@ -112,7 +116,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q11',
-    number: 11,
+    number: 9,
     type: 'single',
     required: true,
     label:
@@ -122,7 +126,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q12',
-    number: 12,
+    number: 10,
     type: 'single',
     required: true,
     label:
@@ -131,15 +135,17 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q13',
-    number: 13,
-    type: 'text',
+    number: 11,
+    type: 'single',
     required: true,
     label:
       'INSTITUCIÓN PARTICIPANTE PRINCIPAL (es aquella que lidera la ejecución de la investigación, no donde se realiza la investigación)',
+    options: ['ULEAM'],
+    allowOther: true,
   },
   {
     id: 'q14',
-    number: 14,
+    number: 12,
     type: 'single',
     required: true,
     label:
@@ -148,15 +154,16 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q15',
-    number: 15,
-    type: 'text',
+    number: 13,
+    type: 'cards',
     required: true,
+    showIf: { questionId: 'q14', equals: 'SÍ' },
     label:
-      'DETALLE EL NOMBRE DE LA/S INSTITUCIÓN/ES PARTICIPANTE/S ANEXAS (son aquellas que participan en la ejecución de la investigación, no donde se realiza la investigación). Si son más de una, use ";" para separar los nombres',
+      'DETALLE EL NOMBRE DE LA/S INSTITUCIÓN/ES PARTICIPANTE/S ANEXAS (son aquellas que participan en la ejecución de la investigación, no donde se realiza la investigación). Agrega una tarjeta por institución',
   },
   {
     id: 'q16',
-    number: 16,
+    number: 14,
     type: 'single',
     required: true,
     label: '¿LOS SUJETOS DE ESTUDIO SON MIEMBROS DE LA COMUNIDAD UNIVERSITARIA?',
@@ -164,7 +171,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q17',
-    number: 17,
+    number: 15,
     type: 'single',
     required: true,
     label: '¿LOS SUJETOS DE ESTUDIO PERTENECEN A UNA INSTITUCIÓN?',
@@ -172,7 +179,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q18',
-    number: 18,
+    number: 16,
     type: 'text',
     required: true,
     label:
@@ -180,14 +187,14 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q19',
-    number: 19,
-    type: 'text',
+    number: 17,
+    type: 'cards',
     required: true,
-    label: 'DETALLE EL NOMBRE DE LA/S INSTITUCIÓN/ES DONDE EJECUTARÁ SU ESTUDIO',
+    label: 'DETALLE EL NOMBRE DE LA/S INSTITUCIÓN/ES DONDE EJECUTARÁ SU ESTUDIO. Agrega una tarjeta por institución',
   },
   {
     id: 'q20',
-    number: 20,
+    number: 18,
     type: 'single',
     required: true,
     label: 'TIPO DE FINANCIAMIENTO',
@@ -195,28 +202,28 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q21',
-    number: 21,
+    number: 19,
     type: 'text',
     required: true,
     label: 'MONTO DEL FINANCIAMIENTO',
   },
   {
     id: 'q22',
-    number: 22,
+    number: 20,
     type: 'text',
     required: true,
     label: '¿CUÁL ES EL TÍTULO DE SU PROTOCOLO?',
   },
   {
     id: 'q23',
-    number: 23,
+    number: 21,
     type: 'text',
     required: true,
     label: '¿CUÁL ES EL OBJETIVO GENERAL DE SU PROTOCOLO?',
   },
   {
     id: 'q24',
-    number: 24,
+    number: 22,
     type: 'single',
     required: true,
     label: 'SU INVESTIGACIÓN ES:',
@@ -227,7 +234,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q25',
-    number: 25,
+    number: 23,
     type: 'single',
     required: true,
     label: 'TIPO DE INVESTIGACIÓN SECUNDARIA',
@@ -235,7 +242,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q26',
-    number: 26,
+    number: 24,
     type: 'single',
     required: true,
     label: 'TIPO DE INVESTIGACIÓN PRIMARIA',
@@ -247,7 +254,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q27',
-    number: 27,
+    number: 25,
     type: 'single',
     required: true,
     label: 'SU INVESTIGACIÓN PRIMARIA OBSERVACIONAL TIENE UN ENFOQUE',
@@ -255,7 +262,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q28',
-    number: 28,
+    number: 26,
     type: 'single',
     required: true,
     label:
@@ -272,7 +279,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q29',
-    number: 29,
+    number: 27,
     type: 'single',
     required: true,
     label:
@@ -287,7 +294,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q30',
-    number: 30,
+    number: 28,
     type: 'single',
     required: true,
     label: 'SU INVESTIGACIÓN PRIMARIA DE INTERVENCIÓN CORRESPONDE CON EL SIGUIENTE DISEÑO',
@@ -296,7 +303,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q31',
-    number: 31,
+    number: 29,
     type: 'single',
     required: true,
     label: 'SU INVESTIGACIÓN PRIMARIA DE ENSAYO CLÍNICO CORRESPONDE CON EL SIGUIENTE DISEÑO',
@@ -309,7 +316,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q32',
-    number: 32,
+    number: 30,
     type: 'single',
     required: true,
     label:
@@ -318,14 +325,14 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q33',
-    number: 33,
+    number: 31,
     type: 'text',
     required: true,
     label: 'DETALLE EL NOMBRE DE SU PATROCINADOR/PROMOTOR',
   },
   {
     id: 'q34',
-    number: 34,
+    number: 32,
     type: 'single',
     required: true,
     label:
@@ -338,7 +345,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q35',
-    number: 35,
+    number: 33,
     type: 'single',
     required: true,
     label:
@@ -350,24 +357,17 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
     ],
   },
   {
-    id: 'q36',
-    number: 36,
-    type: 'single',
-    required: true,
-    label: 'Seleccione una opción',
-    options: ['Opción 1', 'Opción 2'],
-  },
-  {
     id: 'q37',
-    number: 37,
+    number: 34,
     type: 'textarea',
     required: true,
+    calculator: true,
     label:
-      'DEFINA LA POBLACIÓN DE ESTUDIO Y SU MUESTRA (quiénes y cuántos son la población de estudio o universo, cuántos son los sujetos seleccionados o muestra y cuál es la técnica de muestreo). Ejemplo para estudios cuantitativos: "La población de estudio corresponde a niños de entre 8 a 12 años que asisten a la Unidad Educativa Julio Jaramillo, que según la institución corresponden a 235 estudiantes, de los cuales, acorde con una calculadora del tamaño muestral y considerando un intervalo de confianza del 95% y un margen de error del 5%, se definió una muestra de 147 estudiantes seleccionados por un muestreo por conveniencia". Ejemplo para estudios cualitativos: "La población de estudio está compuesta por 300 profesionales que trabajan en el área de gestión de recursos humanos en 80 empresas de la ciudad de Portoviejo. Dado el enfoque cualitativo, la muestra no busca ser representativa numéricamente, sino que se seleccionará con base en criterios específicos relacionados con la experiencia y el conocimiento profundo del fenómeno de interés. Se elegirá una muestra por conveniencia de 12 profesionales". Recuerde que esto solo es una guía de criterios mínimos',
+      'DEFINA LA POBLACIÓN DE ESTUDIO Y SU MUESTRA (quiénes y cuántos son la población de estudio o universo, cuántos son los sujetos seleccionados o muestra y cuál es la técnica de muestreo). Si tu estudio es cuantitativo, puedes calcular el tamaño de muestra con la calculadora integrada',
   },
   {
     id: 'q38',
-    number: 38,
+    number: 35,
     type: 'single',
     required: true,
     label:
@@ -386,7 +386,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q39',
-    number: 39,
+    number: 36,
     type: 'multiple',
     required: true,
     label: 'SU POBLACIÓN INCLUYE EL SIGUIENTE GRUPO ETARIO',
@@ -394,7 +394,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q40',
-    number: 40,
+    number: 37,
     type: 'single',
     required: true,
     label: 'SU POBLACIÓN INCLUYE PUEBLOS Y NACIONALIDADES INDÍGENAS',
@@ -402,7 +402,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q41',
-    number: 41,
+    number: 38,
     type: 'single',
     required: true,
     label: '¿USA MUESTRAS BIOLÓGICAS?',
@@ -410,7 +410,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q42',
-    number: 42,
+    number: 39,
     type: 'single',
     required: true,
     label: 'LA MUESTRA BIOLÓGICA QUE EMPLEARÁ EN EL ESTUDIO',
@@ -421,7 +421,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q43',
-    number: 43,
+    number: 40,
     type: 'single',
     required: true,
     label:
@@ -430,7 +430,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q44',
-    number: 44,
+    number: 41,
     type: 'single',
     required: true,
     label: '¿LA MUESTRA BIOLÓGICA ES RECOLECTADA ÚNICAMENTE CON EL PROPÓSITO DE ESTA INVESTIGACIÓN?',
@@ -438,7 +438,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q45',
-    number: 45,
+    number: 42,
     type: 'single',
     required: true,
     label:
@@ -457,7 +457,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q46',
-    number: 46,
+    number: 43,
     type: 'single',
     required: true,
     label:
@@ -478,7 +478,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q47',
-    number: 47,
+    number: 44,
     type: 'single',
     required: true,
     label:
@@ -487,7 +487,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q48',
-    number: 48,
+    number: 45,
     type: 'single',
     required: true,
     label:
@@ -496,7 +496,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q49',
-    number: 49,
+    number: 46,
     type: 'single',
     required: true,
     label:
@@ -505,7 +505,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q50',
-    number: 50,
+    number: 47,
     type: 'text',
     required: true,
     label:
@@ -513,7 +513,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q51',
-    number: 51,
+    number: 48,
     type: 'text',
     required: true,
     label:
@@ -521,7 +521,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q52',
-    number: 52,
+    number: 49,
     type: 'text',
     required: true,
     label:
@@ -529,7 +529,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q53',
-    number: 53,
+    number: 50,
     type: 'single',
     required: true,
     label: 'SU MÉTODO DE RECOLECCIÓN DE DATOS ES:',
@@ -540,8 +540,8 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q54',
-    number: 54,
-    type: 'multiple',
+    number: 51,
+    type: 'single',
     required: true,
     label: 'SI EL MÉTODO DE RECOLECCIÓN ES PRIMARIO, LA INFORMACIÓN SE RECOLECTARÁ DE FORMA',
     options: [
@@ -553,18 +553,26 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q55',
-    number: 55,
+    number: 52,
     type: 'single',
     required: true,
+    showIf: {
+      questionId: 'q53',
+      equals: 'PRIMARIA (DATOS RECOLECTADOS DIRECTAMENTE DE LA FUENTE ORIGINAL)',
+    },
     label:
       'SI SU MÉTODO DE RECOLECCIÓN DE DATOS ES PRIMARIO, ¿SU INSTRUMENTO DE RECOLECCIÓN DE DATOS INCLUYE LA APLICACIÓN DE UNA HISTORIA CLÍNICA?',
     options: ['SÍ', 'NO'],
   },
   {
     id: 'q56',
-    number: 56,
+    number: 53,
     type: 'single',
     required: true,
+    showIf: {
+      questionId: 'q53',
+      equals: 'SECUNDARIA (DATOS PREVIAMENTE RECOLECTADOS)',
+    },
     label: 'SI EL MÉTODO DE RECOLECCIÓN ES SECUNDARIO, LOS DATOS SE OBTIENEN A PARTIR DE:',
     options: [
       'DATOS ABIERTOS O PÚBLICOS',
@@ -575,7 +583,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q57',
-    number: 57,
+    number: 54,
     type: 'single',
     required: true,
     label:
@@ -584,14 +592,14 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q58',
-    number: 58,
-    type: 'text',
+    number: 55,
+    type: 'cards',
     required: true,
-    label: 'DEFINA CUÁL/ES ES/SON EL/LOS DATO/S SENSIBLE/S EN SU PROTOCOLO',
+    label: 'DEFINA CUÁL/ES ES/SON EL/LOS DATO/S SENSIBLE/S EN SU PROTOCOLO. Agrega una tarjeta por dato',
   },
   {
     id: 'q59',
-    number: 59,
+    number: 56,
     type: 'single',
     required: true,
     label:
@@ -600,7 +608,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q60',
-    number: 60,
+    number: 57,
     type: 'single',
     required: true,
     label:
@@ -609,7 +617,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q61',
-    number: 61,
+    number: 58,
     type: 'single',
     required: true,
     label: 'EL INSTRUMENTO DE RECOLECCIÓN DE DATOS ES',
@@ -617,7 +625,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q62',
-    number: 62,
+    number: 59,
     type: 'single',
     required: true,
     label: 'SI EL INSTRUMENTO DE RECOLECCIÓN DE DATOS ES IDENTIFICATIVO, LOS DATOS IDENTIFICATIVOS SERÁN',
@@ -625,14 +633,14 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q63',
-    number: 63,
+    number: 60,
     type: 'text',
     required: true,
     label: 'DETALLE POR QUÉ ES IMPORTANTE QUE LA INFORMACIÓN RECOLECTADA SEA IDENTIFICATIVA',
   },
   {
     id: 'q64',
-    number: 64,
+    number: 61,
     type: 'single',
     required: true,
     label: 'EL DESTINO FINAL DE LOS DATOS RECOLECTADOS SERÁ:',
@@ -643,7 +651,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q65',
-    number: 65,
+    number: 62,
     type: 'text',
     required: true,
     label:
@@ -651,7 +659,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q66',
-    number: 66,
+    number: 63,
     type: 'multiple',
     required: true,
     label:
@@ -666,7 +674,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q67',
-    number: 67,
+    number: 64,
     type: 'single',
     required: true,
     label: '¿CONSIDERA USTED QUE LA EJECUCIÓN DE SU PROTOCOLO IMPLICA ALGÚN TIPO DE RIESGO?',
@@ -674,7 +682,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q68',
-    number: 68,
+    number: 65,
     type: 'multiple',
     required: true,
     label: 'SELECCIONE CUÁL ES EL TIPO DE RIESGO',
@@ -683,14 +691,14 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q69',
-    number: 69,
+    number: 66,
     type: 'textarea',
     required: true,
     label: 'DETALLE EL RIESGO Y LA FORMA QUE HA CONTEMPLADO PARA MITIGARLO',
   },
   {
     id: 'q70',
-    number: 70,
+    number: 67,
     type: 'single',
     required: true,
     label:
@@ -730,9 +738,17 @@ export function questionnaireQuestionById(id: string): QuestionnaireQuestion | u
   return questionnaireQuestions.find((question) => question.id === id);
 }
 
+export function isQuestionVisible(
+  question: QuestionnaireQuestion,
+  answers: QuestionnaireAnswers,
+): boolean {
+  if (!question.showIf) return true;
+  return answers[question.showIf.questionId] === question.showIf.equals;
+}
+
 export function isQuestionnaireAnswerEmpty(answer: QuestionnaireAnswer | undefined): boolean {
   if (answer === undefined) return true;
-  if (Array.isArray(answer)) return answer.length === 0;
+  if (Array.isArray(answer)) return !answer.some((item) => item.trim().length > 0);
   return answer.trim().length === 0;
 }
 
@@ -741,14 +757,72 @@ export function hasOtherAnswer(answers: QuestionnaireAnswers, questionId: string
   return Array.isArray(value) ? value.includes(OTHER_OPTION) : value === OTHER_OPTION;
 }
 
+const PERSON_TITLES = new Set([
+  'od',
+  'dra',
+  'dr',
+  'ing',
+  'abg',
+  'sra',
+  'sr',
+  'lcd',
+  'lcda',
+  'mg',
+  'mgs',
+  'phd',
+]);
+
+function normalizePersonName(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((token) => token && !PERSON_TITLES.has(token))
+    .join(' ')
+    .trim();
+}
+
+export function questionnaireConflictMembers(answers: QuestionnaireAnswers): string[] {
+  const raw = answers.q4;
+  const selections = Array.isArray(raw) ? raw : typeof raw === 'string' ? [raw] : [];
+  const other = answers.q4_other;
+  if (typeof other === 'string' && other.trim()) selections.push(other);
+  return selections
+    .filter((value) => value.trim().toUpperCase() !== 'NO APLICA')
+    .map(normalizePersonName)
+    .filter((value) => value.length >= 5);
+}
+
+export function isQuestionnaireConflictedMember(
+  memberName: string,
+  answers: QuestionnaireAnswers,
+): boolean {
+  const normalized = normalizePersonName(memberName);
+  if (normalized.length < 5) return false;
+  return questionnaireConflictMembers(answers).some(
+    (conflict) => conflict.includes(normalized) || normalized.includes(conflict),
+  );
+}
+
 export function formatQuestionnaireAnswer(
   question: QuestionnaireQuestion,
   answers: QuestionnaireAnswers,
 ): string {
   const value = answers[question.id];
-  const base = Array.isArray(value) ? value.join(', ') : value ?? '';
+  const base = Array.isArray(value)
+    ? value.filter((item) => item.trim().length > 0).join(question.type === 'cards' ? '\n' : ', ')
+    : value ?? '';
   const other = answers[`${question.id}${OTHER_ANSWER_SUFFIX}`];
-  if (!question.allowOther || !hasOtherAnswer(answers, question.id)) return base;
-  const otherText = typeof other === 'string' && other.trim() ? other.trim() : 'Sin detalle';
-  return base.replace(OTHER_OPTION, `Otras: ${otherText}`);
+  let formatted = base;
+  if (question.allowOther && hasOtherAnswer(answers, question.id)) {
+    const otherText = typeof other === 'string' && other.trim() ? other.trim() : 'Sin detalle';
+    formatted = base.replace(OTHER_OPTION, `Otras: ${otherText}`);
+  }
+  const sample = answers[`${question.id}${SAMPLE_SIZE_SUFFIX}`];
+  if (question.calculator && typeof sample === 'string' && sample.trim()) {
+    formatted = `${formatted}${formatted ? '\n' : ''}Tamaño de muestra: ${sample.trim()}`;
+  }
+  return formatted;
 }

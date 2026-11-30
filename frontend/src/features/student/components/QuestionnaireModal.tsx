@@ -2,7 +2,9 @@ import { useMemo, useRef, useState } from 'react';
 import {
   OTHER_ANSWER_SUFFIX,
   OTHER_OPTION,
+  SAMPLE_SIZE_SUFFIX,
   hasOtherAnswer,
+  isQuestionVisible,
   isQuestionnaireAnswerEmpty,
   questionnaireQuestions,
   type QuestionnaireAnswer,
@@ -11,10 +13,17 @@ import {
 } from '../../../shared/questionnaire';
 import { btnClass } from '../../../shared/components/common/ui';
 import { cn } from '../../../utils/cn';
+import { ResearchUploadFields } from './ResearchUploadFields';
+import { SampleSizeCalculator } from './SampleSizeCalculator';
 
 interface Props {
   onCancel: () => void;
-  onSubmit: (answers: QuestionnaireAnswers) => Promise<void>;
+  onSubmit: (payload: {
+    answers: QuestionnaireAnswers;
+    files: File[];
+    title: string;
+    comment: string;
+  }) => Promise<void>;
 }
 
 function answerId(question: QuestionnaireQuestion): string {
@@ -22,6 +31,7 @@ function answerId(question: QuestionnaireQuestion): string {
 }
 
 function questionHasError(question: QuestionnaireQuestion, answers: QuestionnaireAnswers): boolean {
+  if (!isQuestionVisible(question, answers)) return false;
   if (isQuestionnaireAnswerEmpty(answers[question.id])) return true;
   if (question.allowOther && hasOtherAnswer(answers, question.id)) {
     const detail = answers[`${question.id}${OTHER_ANSWER_SUFFIX}`];
@@ -30,21 +40,73 @@ function questionHasError(question: QuestionnaireQuestion, answers: Questionnair
   return false;
 }
 
+function buildAnswers(
+  questions: QuestionnaireQuestion[],
+  answers: QuestionnaireAnswers,
+): QuestionnaireAnswers {
+  const sanitized: QuestionnaireAnswers = {};
+  for (const question of questions) {
+    const value = answers[question.id];
+    if (value === undefined) continue;
+
+    if (question.type === 'cards' && Array.isArray(value)) {
+      const items = value.map((item) => item.trim()).filter((item) => item.length > 0);
+      if (items.length > 0) sanitized[question.id] = items;
+      continue;
+    }
+
+    sanitized[question.id] = value;
+
+    if (question.allowOther && hasOtherAnswer(answers, question.id)) {
+      const detail = answers[`${question.id}${OTHER_ANSWER_SUFFIX}`];
+      if (typeof detail === 'string' && detail.trim()) {
+        sanitized[`${question.id}${OTHER_ANSWER_SUFFIX}`] = detail.trim();
+      }
+    }
+
+    if (question.calculator) {
+      const sample = answers[`${question.id}${SAMPLE_SIZE_SUFFIX}`];
+      if (typeof sample === 'string' && sample.trim()) {
+        sanitized[`${question.id}${SAMPLE_SIZE_SUFFIX}`] = sample.trim();
+      }
+    }
+  }
+  return sanitized;
+}
+
 export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
   const [answers, setAnswers] = useState<QuestionnaireAnswers>({});
+  const [files, setFiles] = useState<File[]>([]);
+  const [title, setTitle] = useState('');
+  const [comment, setComment] = useState('');
   const [invalidIds, setInvalidIds] = useState<string[]>([]);
+  const [uploadInvalid, setUploadInvalid] = useState({ title: false, files: false });
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const uploadRef = useRef<HTMLElement>(null);
 
-  const answeredCount = useMemo(
-    () => questionnaireQuestions.filter((question) => !questionHasError(question, answers)).length,
+  const visibleQuestions = useMemo(
+    () => questionnaireQuestions.filter((question) => isQuestionVisible(question, answers)),
     [answers],
   );
-  const progress = Math.round((answeredCount / questionnaireQuestions.length) * 100);
+  const answeredCount = visibleQuestions.filter((question) => !questionHasError(question, answers)).length;
+  const progress = visibleQuestions.length > 0
+    ? Math.round((answeredCount / visibleQuestions.length) * 100)
+    : 0;
 
   const setAnswer = (questionId: string, value: QuestionnaireAnswer) => {
-    setAnswers((current) => ({ ...current, [questionId]: value }));
+    setAnswers((current) => {
+      const next = { ...current, [questionId]: value };
+      for (const question of questionnaireQuestions) {
+        if (question.showIf?.questionId !== questionId) continue;
+        if (isQuestionVisible(question, next)) continue;
+        delete next[question.id];
+        delete next[`${question.id}${OTHER_ANSWER_SUFFIX}`];
+        delete next[`${question.id}${SAMPLE_SIZE_SUFFIX}`];
+      }
+      return next;
+    });
     setInvalidIds((current) => current.filter((id) => id !== questionId));
     setError(null);
   };
@@ -71,22 +133,56 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
     }
   };
 
+  const updateCard = (question: QuestionnaireQuestion, index: number, value: string) => {
+    const current = answers[question.id];
+    const items = Array.isArray(current) && current.length > 0 ? [...current] : [''];
+    items[index] = value;
+    setAnswer(question.id, items);
+  };
+
+  const addCard = (question: QuestionnaireQuestion) => {
+    const current = answers[question.id];
+    const items = Array.isArray(current) ? current : [];
+    setAnswer(question.id, [...items, '']);
+  };
+
+  const removeCard = (question: QuestionnaireQuestion, index: number) => {
+    const current = answers[question.id];
+    const items = Array.isArray(current) ? current : [];
+    setAnswer(question.id, items.filter((_, itemIndex) => itemIndex !== index));
+  };
+
   const handleSubmit = async () => {
-    const invalid = questionnaireQuestions
+    const invalid = visibleQuestions
       .filter((question) => questionHasError(question, answers))
       .map((question) => question.id);
-    if (invalid.length > 0) {
+    const missingTitle = title.trim().length === 0;
+    const missingFiles = files.length === 0;
+
+    setUploadInvalid({ title: missingTitle, files: missingFiles });
+
+    if (invalid.length > 0 || missingTitle || missingFiles) {
       setInvalidIds(invalid);
-      setError(`Faltan ${invalid.length} respuesta(s) obligatoria(s). Revisa las preguntas marcadas.`);
-      document.getElementById(answerId(questionnaireQuestions.find((q) => q.id === invalid[0])!))
-        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const missingData = invalid.length + (missingTitle ? 1 : 0) + (missingFiles ? 1 : 0);
+      setError(`Faltan ${missingData} dato(s) obligatorio(s). Revisa lo marcado en el cuestionario y en la sección de documentos.`);
+      if (invalid.length > 0) {
+        document.getElementById(answerId(questionnaireQuestions.find((q) => q.id === invalid[0])!))
+          ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } else {
+        uploadRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
       return;
     }
 
     setSubmitting(true);
     setError(null);
     try {
-      await onSubmit(answers);
+      await onSubmit({
+        answers: buildAnswers(visibleQuestions, answers),
+        files,
+        title: title.trim(),
+        comment: comment.trim(),
+      });
     } catch (cause) {
       setError((cause as Error).message || 'No se pudo enviar la investigación.');
       bodyRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
@@ -101,7 +197,7 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
   return (
     <div className="fixed inset-0 z-[1200] flex items-center justify-center sm:p-4 bg-slate-900/55 backdrop-blur-[6px]" role="presentation">
       <section
-        className="flex flex-col w-screen h-[100dvh] sm:w-[min(1180px,97vw)] sm:h-[min(94vh,1020px)] overflow-hidden sm:border sm:border-slate-200 sm:rounded-[14px] bg-slate-50 shadow-2xl text-slate-900"
+        className="flex flex-col w-screen h-[100dvh] sm:w-[min(1440px,98vw)] sm:h-[min(96vh,1100px)] overflow-hidden sm:border sm:border-slate-200 sm:rounded-[14px] bg-slate-50 shadow-2xl text-slate-900"
         role="dialog"
         aria-modal="true"
         aria-labelledby="questionnaire-title"
@@ -115,7 +211,7 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
               Cuestionario de investigación
             </h2>
             <p className="mt-1.5 text-slate-500 text-[13px]">
-              Completa las {questionnaireQuestions.length} preguntas obligatorias antes de enviar tu investigación.
+              Completa las preguntas aplicables y adjunta la documentación al final antes de enviar tu investigación.
             </p>
           </div>
           <button
@@ -133,7 +229,7 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
 
         <div
           className="flex items-center gap-3 px-4 sm:px-7 py-2.5 sm:py-3 border-b border-slate-200 bg-white text-slate-500 text-[11px]"
-          aria-label={`${answeredCount} de ${questionnaireQuestions.length} preguntas respondidas`}
+          aria-label={`${answeredCount} de ${visibleQuestions.length} preguntas respondidas`}
         >
           <div className="flex-1 h-1.5 overflow-hidden rounded-full bg-slate-200">
             <span
@@ -141,7 +237,7 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
               style={{ width: `${progress}%` }}
             />
           </div>
-          <strong className="text-slate-900 text-[11px]">{answeredCount}/{questionnaireQuestions.length}</strong>
+          <strong className="text-slate-900 text-[11px]">{answeredCount}/{visibleQuestions.length}</strong>
           <span>{progress}% completado</span>
         </div>
 
@@ -155,142 +251,247 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
         )}
 
         <div className="flex-1 overflow-y-auto px-3.5 sm:px-7 pt-4 sm:pt-[22px] pb-3" ref={bodyRef}>
-          <ol className="grid gap-3.5 max-w-[980px] mx-auto p-0 list-none">
-            {questionnaireQuestions.map((question) => {
-              const isInvalid = invalidIds.includes(question.id);
-              const value = answers[question.id];
-              return (
-                <li
-                  className={cn(
-                    'p-3.5 sm:p-[18px] border rounded-[10px] bg-white shadow-2xs transition-all',
-                    isInvalid
-                      ? 'border-red-400 ring-3 ring-[#ef3e3a]/15'
-                      : 'border-slate-200',
-                  )}
-                  id={answerId(question)}
-                  key={question.id}
-                >
-                  <div className="flex items-start gap-3">
-                    <span className="grid shrink-0 w-7 h-7 place-items-center border border-red-200 rounded-[7px] bg-red-50 text-[#ef3e3a] text-[12px] font-extrabold">
-                      {question.number}
-                    </span>
-                    <div>
-                      <p className="m-0 text-slate-900 text-[13px] font-semibold leading-relaxed break-words">
-                        {question.label}
-                      </p>
-                      <span className="block mt-1 text-slate-400 text-[10px] tracking-[0.04em] uppercase">
-                        Respuesta necesaria
+          <div className="max-w-[1040px] mx-auto">
+            <ol className="grid gap-3.5 p-0 list-none">
+              {visibleQuestions.map((question) => {
+                const isInvalid = invalidIds.includes(question.id);
+                const value = answers[question.id];
+                const cardItems = Array.isArray(value) ? value : [];
+                const cardRows = cardItems.length > 0 ? cardItems : [''];
+
+                return (
+                  <li
+                    className={cn(
+                      'p-3.5 sm:p-[18px] border rounded-[10px] bg-white shadow-2xs transition-all',
+                      isInvalid
+                        ? 'border-red-400 ring-3 ring-[#ef3e3a]/15'
+                        : 'border-slate-200',
+                    )}
+                    id={answerId(question)}
+                    key={question.id}
+                  >
+                    <div className="flex items-start gap-3">
+                      <span className="grid shrink-0 w-7 h-7 place-items-center border border-red-200 rounded-[7px] bg-red-50 text-[#ef3e3a] text-[12px] font-extrabold">
+                        {question.number}
                       </span>
+                      <div>
+                        <p className="m-0 text-slate-900 text-[13px] font-semibold leading-relaxed break-words">
+                          {question.label}
+                        </p>
+                        <span className="block mt-1 text-slate-400 text-[10px] tracking-[0.04em] uppercase">
+                          Respuesta necesaria
+                        </span>
+                      </div>
                     </div>
-                  </div>
 
-                  {question.type === 'single' && (
-                    <div className="grid gap-2 mt-3.5 sm:pl-10" role="radiogroup" aria-label={`Pregunta ${question.number}`}>
-                      {[...(question.options ?? []), ...(question.allowOther ? [OTHER_OPTION] : [])].map((option) => {
-                        const selected = value === option;
-                        return (
-                          <label
-                            className={cn(
-                              'flex items-start gap-2.5 px-3 py-2.5 border rounded-[7px] text-[12px] leading-normal cursor-pointer transition-colors',
-                              selected
-                                ? 'border-[#ef3e3a] bg-red-50/70 text-slate-900 font-medium'
-                                : 'border-slate-200 bg-slate-50/60 text-slate-700 hover:border-slate-300 hover:bg-slate-100/70',
-                            )}
-                            key={option}
+                    {question.type === 'single' && (
+                      <div className="grid gap-2 mt-3.5 sm:pl-10" role="radiogroup" aria-label={`Pregunta ${question.number}`}>
+                        {[...(question.options ?? []), ...(question.allowOther ? [OTHER_OPTION] : [])].map((option) => {
+                          const selected = value === option;
+                          return (
+                            <label
+                              className={cn(
+                                'flex items-start gap-2.5 px-3 py-2.5 border rounded-[7px] text-[12px] leading-normal cursor-pointer transition-colors',
+                                selected
+                                  ? 'border-[#ef3e3a] bg-red-50/70 text-slate-900 font-medium'
+                                  : 'border-slate-200 bg-slate-50/60 text-slate-700 hover:border-slate-300 hover:bg-slate-100/70',
+                              )}
+                              key={option}
+                            >
+                              <input
+                                type="radio"
+                                name={question.id}
+                                value={option}
+                                checked={selected}
+                                onChange={() => setAnswer(question.id, option)}
+                                className="shrink-0 mt-0.5 accent-[#ef3e3a]"
+                              />
+                              <span>{option}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {question.type === 'multiple' && (
+                      <div className="grid gap-2 mt-3.5 sm:pl-10" aria-label={`Pregunta ${question.number}`}>
+                        {[...(question.options ?? []), ...(question.allowOther ? [OTHER_OPTION] : [])].map((option) => {
+                          const selected = Array.isArray(value) && value.includes(option);
+                          return (
+                            <label
+                              className={cn(
+                                'flex items-start gap-2.5 px-3 py-2.5 border rounded-[7px] text-[12px] leading-normal cursor-pointer transition-colors',
+                                selected
+                                  ? 'border-[#ef3e3a] bg-red-50/70 text-slate-900 font-medium'
+                                  : 'border-slate-200 bg-slate-50/60 text-slate-700 hover:border-slate-300 hover:bg-slate-100/70',
+                              )}
+                              key={option}
+                            >
+                              <input
+                                type="checkbox"
+                                value={option}
+                                checked={selected}
+                                onChange={() => toggleMultiple(question, option)}
+                                className="shrink-0 mt-0.5 accent-[#ef3e3a]"
+                              />
+                              <span>{option}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {question.type === 'cards' && (
+                      <div className="flex flex-col gap-2 mt-3.5 sm:pl-10" aria-label={`Pregunta ${question.number}`}>
+                        {cardRows.map((item, index) => (
+                          <div
+                            className="flex items-center gap-2 p-2.5 border border-slate-200 rounded-[7px] bg-slate-50/60"
+                            key={`${question.id}-card-${index}`}
                           >
+                            <span className="grid shrink-0 w-6 h-6 place-items-center rounded-full border border-red-200 bg-white text-[#ef3e3a] text-[10px] font-extrabold">
+                              {index + 1}
+                            </span>
                             <input
-                              type="radio"
-                              name={question.id}
-                              value={option}
-                              checked={selected}
-                              onChange={() => setAnswer(question.id, option)}
-                              className="shrink-0 mt-0.5 accent-[#ef3e3a]"
+                              className="flex-1 w-full px-2.5 py-2 border border-slate-300 rounded-[7px] bg-white text-slate-900 text-[12px] outline-none transition focus:border-[#ef3e3a] focus:ring-3 focus:ring-[#ef3e3a]/15 placeholder:text-slate-400"
+                              type="text"
+                              value={item}
+                              onChange={(event) => updateCard(question, index, event.target.value)}
+                              placeholder="Escribe el nombre y agrega otra tarjeta si es necesario"
                             />
-                            <span>{option}</span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  {question.type === 'multiple' && (
-                    <div className="grid gap-2 mt-3.5 sm:pl-10" aria-label={`Pregunta ${question.number}`}>
-                      {[...(question.options ?? []), ...(question.allowOther ? [OTHER_OPTION] : [])].map((option) => {
-                        const selected = Array.isArray(value) && value.includes(option);
-                        return (
-                          <label
-                            className={cn(
-                              'flex items-start gap-2.5 px-3 py-2.5 border rounded-[7px] text-[12px] leading-normal cursor-pointer transition-colors',
-                              selected
-                                ? 'border-[#ef3e3a] bg-red-50/70 text-slate-900 font-medium'
-                                : 'border-slate-200 bg-slate-50/60 text-slate-700 hover:border-slate-300 hover:bg-slate-100/70',
+                            {cardItems.length > 0 && (
+                              <button
+                                className="grid shrink-0 w-8 h-8 place-items-center border border-slate-300 rounded-[7px] bg-white text-slate-500 cursor-pointer transition-colors hover:border-red-300 hover:bg-red-50 hover:text-[#d92f2c]"
+                                type="button"
+                                onClick={() => removeCard(question, index)}
+                                aria-label={`Quitar elemento ${index + 1}`}
+                              >
+                                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                                  <path d="M3.5 3.5l7 7M10.5 3.5l-7 7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+                                </svg>
+                              </button>
                             )}
-                            key={option}
-                          >
-                            <input
-                              type="checkbox"
-                              value={option}
-                              checked={selected}
-                              onChange={() => toggleMultiple(question, option)}
-                              className="shrink-0 mt-0.5 accent-[#ef3e3a]"
-                            />
-                            <span>{option}</span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  )}
+                          </div>
+                        ))}
+                        <button
+                          className={btnClass('outline', 'self-start')}
+                          type="button"
+                          onClick={() => addCard(question)}
+                        >
+                          <svg width="13" height="13" viewBox="0 0 13 13" fill="none" aria-hidden="true">
+                            <path d="M6.5 2v9M2 6.5h9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                          </svg>
+                          Agregar otra
+                        </button>
+                      </div>
+                    )}
 
-                  {question.type === 'text' && (
-                    <input
-                      className={inputBaseClass}
-                      type="text"
-                      value={typeof value === 'string' ? value : ''}
-                      onChange={(event) => setAnswer(question.id, event.target.value)}
-                      placeholder="Escriba su respuesta"
-                    />
-                  )}
+                    {question.type === 'text' && (
+                      <input
+                        className={inputBaseClass}
+                        type="text"
+                        value={typeof value === 'string' ? value : ''}
+                        onChange={(event) => setAnswer(question.id, event.target.value)}
+                        placeholder="Escriba su respuesta"
+                      />
+                    )}
 
-                  {question.type === 'textarea' && (
-                    <textarea
-                      className={cn(inputBaseClass, 'min-h-[110px] resize-y leading-relaxed')}
-                      value={typeof value === 'string' ? value : ''}
-                      onChange={(event) => setAnswer(question.id, event.target.value)}
-                      placeholder="Escriba su respuesta"
-                      rows={5}
-                    />
-                  )}
+                    {question.type === 'textarea' && (
+                      <textarea
+                        className={cn(inputBaseClass, 'min-h-[110px] resize-y leading-relaxed')}
+                        value={typeof value === 'string' ? value : ''}
+                        onChange={(event) => setAnswer(question.id, event.target.value)}
+                        placeholder="Escriba su respuesta"
+                        rows={5}
+                      />
+                    )}
 
-                  {question.type === 'date' && (
-                    <input
-                      className={cn(inputBaseClass, 'max-w-[240px]')}
-                      type="date"
-                      value={typeof value === 'string' ? value : ''}
-                      onChange={(event) => setAnswer(question.id, event.target.value)}
-                    />
-                  )}
+                    {question.type === 'date' && (
+                      <input
+                        className={cn(inputBaseClass, 'max-w-[240px]')}
+                        type="date"
+                        value={typeof value === 'string' ? value : ''}
+                        onChange={(event) => setAnswer(question.id, event.target.value)}
+                      />
+                    )}
 
-                  {question.allowOther && hasOtherAnswer(answers, question.id) && (
-                    <input
-                      className={cn(inputBaseClass, 'border-red-300 bg-red-50/40')}
-                      type="text"
-                      value={typeof answers[`${question.id}${OTHER_ANSWER_SUFFIX}`] === 'string'
-                        ? answers[`${question.id}${OTHER_ANSWER_SUFFIX}`] as string
-                        : ''}
-                      onChange={(event) => setOtherAnswer(question.id, event.target.value)}
-                      placeholder="Detalle la opción Otras"
-                    />
-                  )}
+                    {question.calculator && (
+                      <SampleSizeCalculator
+                        sampleSize={typeof answers[`${question.id}${SAMPLE_SIZE_SUFFIX}`] === 'string'
+                          ? answers[`${question.id}${SAMPLE_SIZE_SUFFIX}`] as string
+                          : ''}
+                        onSampleSizeChange={(sampleSize) => setAnswer(`${question.id}${SAMPLE_SIZE_SUFFIX}`, sampleSize)}
+                      />
+                    )}
 
-                  {isInvalid && <p className="mt-2.5 text-[#d92f2c] text-[11px] font-medium">Esta pregunta es obligatoria.</p>}
-                </li>
-              );
-            })}
-          </ol>
+                    {question.allowOther && hasOtherAnswer(answers, question.id) && (
+                      <input
+                        className={cn(inputBaseClass, 'border-red-300 bg-red-50/40')}
+                        type="text"
+                        value={typeof answers[`${question.id}${OTHER_ANSWER_SUFFIX}`] === 'string'
+                          ? answers[`${question.id}${OTHER_ANSWER_SUFFIX}`] as string
+                          : ''}
+                        onChange={(event) => setOtherAnswer(question.id, event.target.value)}
+                        placeholder="Detalle la opción Otras"
+                      />
+                    )}
+
+                    {isInvalid && <p className="mt-2.5 text-[#d92f2c] text-[11px] font-medium">Esta pregunta es obligatoria.</p>}
+                  </li>
+                );
+              })}
+            </ol>
+
+            <section
+              className={cn(
+                'mt-4 p-3.5 sm:p-[18px] border rounded-[10px] bg-white shadow-2xs',
+                uploadInvalid.title || uploadInvalid.files
+                  ? 'border-red-400 ring-3 ring-[#ef3e3a]/15'
+                  : 'border-slate-200',
+              )}
+              ref={uploadRef}
+              aria-labelledby="questionnaire-upload-title"
+            >
+              <div className="flex items-start gap-3">
+                <span className="grid shrink-0 w-7 h-7 place-items-center border border-red-200 rounded-[7px] bg-red-50 text-[#ef3e3a] text-[12px] font-extrabold">
+                  +
+                </span>
+                <div>
+                  <h3 className="m-0 text-slate-900 text-[13px] font-semibold" id="questionnaire-upload-title">
+                    Documentos de la investigación
+                  </h3>
+                  <p className="m-0 mt-1 text-slate-500 text-[11px]">
+                    Este es el último paso: adjunta el protocolo y todos los documentos Word o PDF que formen parte de tu investigación.
+                  </p>
+                </div>
+              </div>
+              <div className="mt-4 sm:pl-10">
+                <ResearchUploadFields
+                  title={title}
+                  comment={comment}
+                  files={files}
+                  onTitleChange={(value) => {
+                    setTitle(value);
+                    setUploadInvalid((current) => ({ ...current, title: false }));
+                    setError(null);
+                  }}
+                  onCommentChange={setComment}
+                  onFilesChange={(nextFiles) => {
+                    setFiles(nextFiles);
+                    setUploadInvalid((current) => ({ ...current, files: false }));
+                    setError(null);
+                  }}
+                  titleError={uploadInvalid.title}
+                  filesError={uploadInvalid.files}
+                  disabled={submitting}
+                  idPrefix="questionnaire-research"
+                />
+              </div>
+            </section>
+          </div>
         </div>
 
         <footer className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 px-4 sm:px-7 py-3.5 sm:py-4 border-t border-slate-200 bg-white">
-          <p className="m-0 text-slate-500 text-[11px]">La información del cuestionario será revisada por el administrador del CEISH.</p>
+          <p className="m-0 text-slate-500 text-[11px]">La información y los documentos serán revisados por el administrador del CEISH.</p>
           <div className="flex justify-end gap-2.5">
             <button className={btnClass('outline')} type="button" onClick={onCancel} disabled={submitting}>
               Cancelar

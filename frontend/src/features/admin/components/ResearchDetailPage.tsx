@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { platformService } from '../../../shared/services/platformService';
 import type { User } from '../../../shared/types/platform.types';
+import { isQuestionnaireConflictedMember } from '../../../shared/questionnaire';
 import { workflowService, type AdminResearchItem } from '../../../services/workflowService';
 import { ResearchRow } from './ResearchManagementPanel';
 import { QuestionnaireReview } from './QuestionnaireReview';
@@ -107,7 +108,13 @@ export function ResearchDetailPage() {
           </div>
         </div>
 
-        <ResearchRow research={research} members={members} onChanged={reload} />
+        <ResearchRow
+          research={research}
+          members={research.questionnaire
+            ? members.filter((member) => !isQuestionnaireConflictedMember(member.name, research.questionnaire!))
+            : members}
+          onChanged={reload}
+        />
         <QuestionnaireReview answers={research.questionnaire} />
       </div>
     </div>
