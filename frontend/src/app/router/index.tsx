@@ -13,6 +13,7 @@ import { ResearchManagementPanel } from '../../features/admin/components/Researc
 import { ResearchDetailPage } from '../../features/admin/components/ResearchDetailPage';
 import { StratificationDashboard } from '../../features/evaluator/StratificationDashboard';
 import { QualificationDashboard } from '../../features/evaluator/QualificationDashboard';
+import { QuestionnairePage } from '../../shared/components/QuestionnairePage';
 
 function RootRedirect() {
   const currentUser = useAuthStore((s) => s.currentUser);
@@ -49,11 +50,13 @@ export function AppRouter() {
           <Route path="/investigador" element={<RequireRole role="student"><SubmissionPage /></RequireRole>} />
           <Route path="/evaluador" element={<RequireRole role="evaluator"><EvaluatorDashboard /></RequireRole>} />
           <Route path="/evaluador/estratificacion" element={<RequireRole role="evaluator"><StratificationDashboard /></RequireRole>} />
+          <Route path="/evaluador/estratificacion/:submissionId/cuestionario" element={<RequireRole role="evaluator"><QuestionnairePage /></RequireRole>} />
           <Route path="/evaluador/calificacion" element={<RequireRole role="evaluator"><QualificationDashboard /></RequireRole>} />
           <Route path="/admin" element={<RequireRole role="admin"><AdminDashboard /></RequireRole>} />
           <Route path="/admin/solicitudes" element={<RequireRole role="admin"><RegistrationRequestsPanel /></RequireRole>} />
           <Route path="/admin/investigaciones" element={<RequireRole role="admin"><ResearchManagementPanel /></RequireRole>} />
           <Route path="/admin/investigaciones/:submissionId" element={<RequireRole role="admin"><ResearchDetailPage /></RequireRole>} />
+          <Route path="/admin/investigaciones/:submissionId/cuestionario" element={<RequireRole role="admin"><QuestionnairePage /></RequireRole>} />
         </Route>
 
         {/* Root redirect */}

@@ -110,7 +110,11 @@ export function AppShell() {
   }
 
   const navItems = ROLE_NAV[currentUser.role];
-  const activeItem = navItems.find((item) => location.pathname === item.to) ?? navItems[0];
+  const activeItem = [...navItems]
+    .reverse()
+    .find((item) => location.pathname === item.to || location.pathname.startsWith(`${item.to}/`))
+    ?? navItems[0];
+  const onQuestionnaire = location.pathname.includes('/cuestionario');
 
   return (
     <div className="flex flex-col md:flex-row h-[100dvh] overflow-hidden bg-slate-50 text-slate-900">
@@ -168,7 +172,7 @@ export function AppShell() {
             <NavLink
               key={item.to}
               to={item.to}
-              end
+              end={item.to === '/admin' || item.to === '/evaluador' || item.to === '/investigador'}
               className={({ isActive }) =>
                 cn(
                   'shrink-0 flex items-center gap-2.5 md:gap-3 min-h-[38px] md:min-h-[40px] px-3 py-2 rounded-[7px] text-[12.5px] md:text-[13px] font-medium no-underline transition-colors border-b-2 md:border-b-0 md:border-l-2',
@@ -211,7 +215,15 @@ export function AppShell() {
           <div className="flex items-center gap-3 text-slate-500 text-[11px]">
             <span>Panel</span>
             <b className="text-slate-300 text-[17px] font-normal">›</b>
-            <strong className="text-slate-800 font-semibold">{activeItem.label}</strong>
+            {onQuestionnaire ? (
+              <>
+                <span className="text-slate-600">{activeItem.label}</span>
+                <b className="text-slate-300 text-[17px] font-normal">›</b>
+                <strong className="text-slate-800 font-semibold">Cuestionario</strong>
+              </>
+            ) : (
+              <strong className="text-slate-800 font-semibold">{activeItem.label}</strong>
+            )}
           </div>
           <div className="flex items-center gap-5">
             <button

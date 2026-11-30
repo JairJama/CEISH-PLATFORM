@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import {
   workflowService,
   type Annex27Payload,
@@ -7,7 +8,6 @@ import {
 } from '../../services/workflowService';
 import { storageService } from '../../services/storage';
 import { DocumentModal } from '../../shared/components/DocumentModal';
-import { QuestionnaireReview } from '../../shared/components/QuestionnaireReview';
 import { badgeClass, btnClass, pageLayout, spinnerClass } from '../../shared/components/common/ui';
 import { cn } from '../../utils/cn';
 
@@ -546,7 +546,12 @@ function StratificationCard({ task, onSaved }: { task: StratificationTask; onSav
         </div>
 
         <ResearchDocuments task={task} />
-        <QuestionnaireReview answers={task.questionnaire} />
+        <Link
+          className={btnClass('outline', 'self-start no-underline')}
+          to={`/evaluador/estratificacion/${task.submission_id}/cuestionario`}
+        >
+          Observar cuestionario
+        </Link>
         <Annex11Editor task={task} onSaved={onSaved} />
         <AnnexPreview task={task} />
         <AnnexDocumentActions task={task} />

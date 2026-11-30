@@ -5,7 +5,6 @@ import type { User } from '../../../shared/types/platform.types';
 import { isQuestionnaireConflictedMember } from '../../../shared/questionnaire';
 import { workflowService, type AdminResearchItem } from '../../../services/workflowService';
 import { ResearchRow } from './ResearchManagementPanel';
-import { QuestionnaireReview } from '../../../shared/components/QuestionnaireReview';
 import { btnClass, pageLayout, spinnerClass } from '../../../shared/components/common/ui';
 import { cn } from '../../../utils/cn';
 
@@ -115,7 +114,12 @@ export function ResearchDetailPage() {
             : members}
           onChanged={reload}
         />
-        <QuestionnaireReview answers={research.questionnaire} />
+        <Link
+          className={btnClass('outline', 'self-start no-underline')}
+          to={`/admin/investigaciones/${research.submission_id}/cuestionario`}
+        >
+          Observar cuestionario
+        </Link>
       </div>
     </div>
   );
