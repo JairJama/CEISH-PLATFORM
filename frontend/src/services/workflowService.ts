@@ -106,6 +106,26 @@ export interface QualificationAnnex {
   documentReady: boolean;
 }
 
+export interface CommitteeResearch {
+  id: string;
+  researchCode: string;
+  title: string;
+  researcherId: string;
+  researcherName: string;
+}
+
+export interface CommitteeDistribution {
+  members: Array<{
+    id: string;
+    name: string;
+    email: string;
+    stratification: CommitteeResearch[];
+    evaluation: CommitteeResearch[];
+  }>;
+  active: number;
+  evaluating: number;
+}
+
 export interface AdminResearchItem {
   submission_id: string;
   document_name: string;
@@ -154,6 +174,10 @@ async function apiPost<T>(path: string, body: unknown): Promise<T> {
 export const workflowService = {
   getRegistrationRequests(): Promise<RegistrationRequestItem[]> {
     return apiGet('/api/registration-requests');
+  },
+
+  getCommitteeDistribution(): Promise<CommitteeDistribution> {
+    return apiGet('/api/admin/committee-distribution');
   },
 
   getAdminResearch(): Promise<AdminResearchItem[]> {

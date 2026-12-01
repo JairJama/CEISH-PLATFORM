@@ -36,6 +36,12 @@ class CreateAssignmentDto {
 export class AdminController {
   constructor(private readonly adminService: AdminService) {}
 
+  @Get("admin/committee-distribution")
+  @Roles("admin")
+  async getCommitteeDistribution() {
+    return this.adminService.getCommitteeDistribution();
+  }
+
   @Get("admin/research")
   @Roles("admin")
   async listAdminResearch() {

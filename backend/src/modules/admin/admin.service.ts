@@ -21,9 +21,101 @@ const CEISH_INTERNAL_ROLES = [
   "miembro_ceish",
 ];
 
+export interface CommitteeResearch {
+  id: string;
+  researchCode: string;
+  title: string;
+  researcherId: string;
+  researcherName: string;
+}
+
 @Injectable()
 export class AdminService {
   constructor(private readonly prisma: PrismaService) {}
+
+  async getCommitteeDistribution() {
+    const [members, submissions] = await this.prisma.$transaction(
+      [
+        this.prisma.user.findMany({
+          where: { role: { name: { in: CEISH_INTERNAL_ROLES } } },
+          select: { id: true, name: true, email: true },
+          orderBy: { name: "asc" },
+        }),
+        this.prisma.submission.findMany({
+          where: {
+            classificationStatus: { not: "cancelled" },
+            OR: [
+              { qualificationCase: null, status: { not: "reviewed" } },
+              {
+                qualificationCase: {
+                  status: { notIn: ["approved", "cancelled", "expired"] },
+                },
+              },
+            ],
+          },
+          select: {
+            id: true,
+            researchCode: true,
+            title: true,
+            classificationStatus: true,
+            riskLevel: true,
+            student: {
+              select: {
+                id: true,
+                name: true,
+                studentAssignments: { select: { teacherId: true } },
+              },
+            },
+            stratifications: {
+              where: { decidedAt: null },
+              select: { stratifierId: true },
+            },
+            qualificationCase: { select: { qualifierId: true } },
+          },
+          orderBy: { submittedAt: "desc" },
+        }),
+      ],
+      { isolationLevel: "RepeatableRead" },
+    );
+
+    const rows = members.map((member) => ({
+      ...member,
+      stratification: [] as CommitteeResearch[],
+      evaluation: [] as CommitteeResearch[],
+    }));
+    const membersById = new Map(rows.map((member) => [member.id, member]));
+    let evaluating = 0;
+
+    for (const submission of submissions) {
+      const research = {
+        id: submission.id,
+        researchCode: submission.researchCode,
+        title: submission.title,
+        researcherId: submission.student.id,
+        researcherName: submission.student.name,
+      };
+
+      if (submission.classificationStatus === "classified") {
+        evaluating++;
+        if (submission.qualificationCase) {
+          membersById
+            .get(submission.qualificationCase.qualifierId)
+            ?.evaluation.push(research);
+        } else if (submission.riskLevel !== "no-risk") {
+          // Revisión por etapas: sus permisos siguen la asignación general del investigador.
+          for (const { teacherId } of submission.student.studentAssignments) {
+            membersById.get(teacherId)?.evaluation.push(research);
+          }
+        }
+      } else if (submission.classificationStatus !== "awaiting-assignment") {
+        for (const { stratifierId } of submission.stratifications) {
+          membersById.get(stratifierId)?.stratification.push(research);
+        }
+      }
+    }
+
+    return { members: rows, active: submissions.length, evaluating };
+  }
 
   async listAdminResearch() {
     const submissions = await this.prisma.submission.findMany({
