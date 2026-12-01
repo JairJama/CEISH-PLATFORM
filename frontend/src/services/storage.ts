@@ -40,6 +40,8 @@ export const storageService = {
   async uploadDocument(file: File): Promise<UploadResult> {
     const form = new FormData();
     form.append('file', file);
+    // El campo de texto de multipart conserva el nombre UTF-8 completo.
+    form.append('documentName', file.name);
     const res = await apiFetch('/api/upload', { method: 'POST', body: form });
     if (!res.ok) await unwrapError(res);
     return res.json() as Promise<UploadResult>;

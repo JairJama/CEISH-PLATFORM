@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  Body,
   Controller,
   ForbiddenException,
   Get,
@@ -22,16 +23,28 @@ import { SubmissionsService } from "./submissions.service";
 
 const MAX_BYTES = 15 * 1024 * 1024; // 15 MB
 
-/**
- * Busboy/Multer may expose an UTF-8 filename as a Latin-1 string because the
- * multipart `filename` parameter has no declared charset. Only decode strings
- * with the characteristic mojibake markers and keep valid names unchanged.
- */
-function normalizeUploadFilename(filename: string): string {
-  if (!/[ÃÂâ]/.test(filename)) return filename;
+const utf8FilenameDecoder = new TextDecoder("utf-8", {
+  fatal: true,
+  ignoreBOM: true,
+});
 
-  const decoded = Buffer.from(filename, "latin1").toString("utf8");
-  return decoded.includes("�") ? filename : decoded;
+function decodeMultipartFilename(filename: string): string {
+  // Compatibilidad con clientes que solo envían filename, que Multer lee como Latin-1.
+  if (/[^\u0000-\u00ff]/u.test(filename)) return filename;
+  try {
+    return utf8FilenameDecoder.decode(Buffer.from(filename, "latin1"));
+  } catch {
+    return filename;
+  }
+}
+
+function documentDisposition(filename: string, inline: boolean): string {
+  const fallback = filename.replace(/[^\x20-\x7e]|["\\]/gu, "_");
+  const utf8 = encodeURIComponent(filename).replace(
+    /[!'()*]/g,
+    (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
+  );
+  return `${inline ? "inline" : "attachment"}; filename="${fallback}"; filename*=UTF-8''${utf8}`;
 }
 
 @Controller()
@@ -45,7 +58,10 @@ export class StorageController {
   @Post("upload")
   @Roles("student")
   @UseInterceptors(FileInterceptor("file", { limits: { fileSize: MAX_BYTES } }))
-  async uploadFile(@UploadedFile() file: Express.Multer.File) {
+  async uploadFile(
+    @UploadedFile() file: Express.Multer.File,
+    @Body("documentName") documentName?: unknown,
+  ) {
     if (!file) {
       throw new BadRequestException("No se recibió ningún archivo");
     }
@@ -54,9 +70,16 @@ export class StorageController {
         "El archivo supera el límite de 15 MB",
       );
     }
-    const originalName = normalizeUploadFilename(file.originalname);
-    const ext = originalName.toLowerCase().match(/\.(docx?|pdf)$/)?.[0];
-    if (!ext) {
+    const originalName =
+      typeof documentName === "string"
+        ? documentName
+        : decodeMultipartFilename(file.originalname);
+
+    if (/[\\/\p{Cc}]/u.test(originalName) || [...originalName].length > 255) {
+      throw new BadRequestException("El nombre del archivo no es válido");
+    }
+    const ext = file.originalname.toLowerCase().match(/\.(docx?|pdf)$/)?.[0];
+    if (!ext || !originalName.toLowerCase().endsWith(ext)) {
       throw new BadRequestException(
         "Solo se permiten documentos Word (.doc, .docx) o PDF",
       );
@@ -154,27 +177,18 @@ export class StorageController {
       const isDocx = filename.toLowerCase().endsWith(".docx");
       const isDoc = filename.toLowerCase().endsWith(".doc");
 
-      if (isDocx) {
-        res.setHeader(
-          "Content-Type",
-          "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        );
-        res.setHeader(
-          "Content-Disposition",
-          `attachment; filename="${encodeURIComponent(filename)}"`,
-        );
-      } else if (isDoc) {
-        res.setHeader("Content-Type", "application/msword");
-        res.setHeader(
-          "Content-Disposition",
-          `attachment; filename="${encodeURIComponent(filename)}"`,
-        );
-      } else {
-        res.setHeader("Content-Type", "application/pdf");
-        res.setHeader("Content-Disposition", "inline");
-      }
+      const mimeType = isDocx
+        ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        : isDoc
+          ? "application/msword"
+          : "application/pdf";
 
-      (stream as any).pipe(res);
+      res.setHeader("Content-Type", mimeType);
+      res.setHeader(
+        "Content-Disposition",
+        documentDisposition(filename, !isDocx && !isDoc),
+      );
+      stream.pipe(res);
     } catch {
       throw new NotFoundException(
         "El documento no existe en el almacenamiento",

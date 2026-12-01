@@ -72,17 +72,6 @@ const STAGE_NAMES = ['Estructura', 'Metodología', 'Resultados', 'Formato'];
 const num = (v: number | string | null): number | undefined =>
   v == null ? undefined : Number(v);
 
-function repairMojibake(value: string): string {
-  if (!/[ÃÂâ]/.test(value)) return value;
-  try {
-    const bytes = Uint8Array.from(value, (character) => character.charCodeAt(0));
-    const decoded = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-    return decoded.includes('�') ? value : decoded;
-  } catch {
-    return value;
-  }
-}
-
 function mapRole(dbRole: string): UserRole {
   const normalized = dbRole.trim().toLowerCase().replace(/[\s-]+/g, '_');
   return ['teacher', 'evaluator', 'member', 'miembro', 'ceish', 'ceish_member', 'miembro_ceish'].includes(normalized)
@@ -104,22 +93,22 @@ function mapSubmission(d: SubmissionDTO): StudentSubmission {
     studentId: d.student_id,
     researchCode: d.research_code,
     researchType: d.research_type,
-    title: repairMojibake(d.title),
-    documentName: repairMojibake(d.document_name),
+    title: d.title,
+    documentName: d.document_name,
     documents: d.documents.map((document) => ({
       id: document.id,
-      name: repairMojibake(document.document_name),
+      name: document.document_name,
       mimeType: document.mime_type,
       sizeBytes: Number(document.size_bytes),
       uploadedAt: document.uploaded_at,
     })),
     annex11Status: d.annex_11_status ?? undefined,
-    comment: repairMojibake(d.comment),
+    comment: d.comment,
     status: mapSubStatus(d.status),
     submittedAt: d.submitted_at,
     reviewedAt: d.reviewed_at ?? undefined,
     grade: num(d.grade),
-    finalComment: d.final_comment ? repairMojibake(d.final_comment) : undefined,
+    finalComment: d.final_comment || undefined,
     classificationStatus: d.classification_status,
     riskLevel: d.risk_level ?? undefined,
     classifiedAt: d.classified_at ?? undefined,

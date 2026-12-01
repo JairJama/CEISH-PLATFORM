@@ -21,6 +21,8 @@ Las principales rutas de dominio son:
 | `/api/annexes/*`, `/api/assignments/*`, `/api/admin/*` | `annexes`, `admin` | Por rol y pertenencia al flujo |
 | `/api/admin/committee-distribution` | `admin` | Solo administración. Devuelve la carga actual por miembro y etapa. |
 
+La carga `POST /api/upload` acepta el campo de texto `documentName` en UTF-8 junto con el archivo multipart. Las descargas directas incluyen el nombre UTF-8 en `Content-Disposition`.
+
 NestJS normaliza errores como JSON. El cliente HTTP compartido prioriza el mensaje de validación y conserva el contrato legible por las pantallas. Para cambios de respuesta o rutas, actualiza ambos lados en una misma rama y registra el cambio aquí.
 
 ## Infraestructura y entorno
@@ -29,7 +31,7 @@ Compose define PostgreSQL (puerto host 5433), MinIO (9000/9001), creación del b
 
 La app lee el `.env` de la raíz. Si NestJS corre directamente desde `backend/`, usa su `.env.example` o carga `../.env`; su URL de PostgreSQL debe apuntar a `localhost:5433`. Dentro de Compose, el hostname es `postgres` y el puerto `5432`. MinIO usa `localhost` desde el host y `minio` desde Compose. No compartas ni subas `.env`.
 
-PostgreSQL ejecuta el esquema y seed inicial solo al crear el volumen vacío. En instalaciones existentes, aplica los archivos SQL nuevos mediante `node scripts/migrate.mjs` desde la raíz. Las migraciones ejecutadas son inmutables.
+PostgreSQL ejecuta el esquema y seed inicial solo al crear el volumen vacío. En instalaciones existentes, aplica los archivos SQL nuevos mediante `node scripts/migrate.mjs` desde la raíz. Las migraciones ejecutadas son inmutables. La migración `014-repair-research-utf8.sql` repara texto legado de investigaciones y nombres de documentos en bases existentes.
 
 ## Revisión de cambios
 
