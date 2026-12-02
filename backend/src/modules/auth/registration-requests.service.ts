@@ -13,6 +13,12 @@ type RegistrationRequestRecord = {
   reviewedAt: Date | null;
 };
 
+const STATUS_SORT_PRIORITY: Record<string, number> = {
+  pending: 0,
+  rejected: 1,
+  approved: 2,
+};
+
 function mapRegistrationRequest(request: RegistrationRequestRecord) {
   return {
     id: request.id,
@@ -44,9 +50,14 @@ export class RegistrationRequestsService {
         createdAt: true,
         reviewedAt: true,
       },
-      orderBy: [{ status: "asc" }, { createdAt: "desc" }],
+      orderBy: { createdAt: "desc" },
     });
-    return requests.map(mapRegistrationRequest);
+    const sorted = requests.sort(
+      (a, b) =>
+        (STATUS_SORT_PRIORITY[a.status] ?? 99) -
+        (STATUS_SORT_PRIORITY[b.status] ?? 99),
+    );
+    return sorted.map(mapRegistrationRequest);
   }
 
   async reviewRequest(

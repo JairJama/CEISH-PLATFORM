@@ -21,6 +21,7 @@ export function RegistrationRequestsPanel() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [type, setType] = useState<'all' | 'internal' | 'external'>('all');
+  const [status, setStatus] = useState<'all' | keyof typeof STATUS_LABEL>('all');
 
   useEffect(() => {
     void workflowService.getRegistrationRequests()
@@ -44,8 +45,14 @@ export function RegistrationRequestsPanel() {
 
   const pendingCount = requests.filter((request) => request.status === 'pending').length;
   const filteredRequests = requests.filter((request) => {
-    const matchesSearch = `${request.name} ${request.email}`.toLowerCase().includes(search.toLowerCase());
-    return matchesSearch && (type === 'all' || request.researcher_type === type);
+    const matchesSearch = `${request.name} ${request.email} ${request.cedula ?? ''}`
+      .toLowerCase()
+      .includes(search.toLowerCase());
+    return (
+      matchesSearch &&
+      (type === 'all' || request.researcher_type === type) &&
+      (status === 'all' || request.status === status)
+    );
   });
 
   return (
@@ -67,9 +74,19 @@ export function RegistrationRequestsPanel() {
               className="w-full px-3 py-2 border border-slate-300 rounded-[7px] bg-white text-slate-900 text-[13px] outline-none focus:border-[#ef3e3a] focus:ring-2 focus:ring-[#ef3e3a]/15 placeholder:text-slate-400"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Buscar por nombre o correo..."
+              placeholder="Buscar por nombre, correo o cédula..."
             />
           </label>
+          <select
+            className="w-full sm:w-auto px-3 py-2 border border-slate-300 rounded-[7px] bg-white text-slate-900 text-[13px] outline-none focus:border-[#ef3e3a]"
+            value={status}
+            onChange={(event) => setStatus(event.target.value as typeof status)}
+          >
+            <option value="all">Todos los estados</option>
+            <option value="pending">Pendiente</option>
+            <option value="approved">Aprobada</option>
+            <option value="rejected">Rechazada</option>
+          </select>
           <select
             className="w-full sm:w-auto px-3 py-2 border border-slate-300 rounded-[7px] bg-white text-slate-900 text-[13px] outline-none focus:border-[#ef3e3a]"
             value={type}
