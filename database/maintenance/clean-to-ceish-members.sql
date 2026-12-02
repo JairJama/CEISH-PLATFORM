@@ -1,8 +1,8 @@
 -- ==========================================================================
 -- CEISH Platform — Limpieza operativa
 --
--- Elimina datos generados durante las pruebas y conserva las once cuentas
--- demo iniciales: un administrador, siete miembros CEISH y tres investigadores.
+-- Elimina datos generados durante las pruebas y conserva las doce cuentas
+-- demo iniciales: un administrador, ocho miembros CEISH y tres investigadores.
 -- No modifica el esquema, las migraciones ni roles.
 --
 -- IMPORTANTE: este archivo elimina datos de forma permanente. Ejecútalo solo
@@ -23,21 +23,23 @@ SELECT accounts.id::uuid,
        roles.id
   FROM (VALUES
     ('a0000000-0000-0000-0000-000000000001', 'Admin Demo', 'admin@ceish.edu', 'scrypt$ceish-demo-salt$004b4334e2bed3392d1bde96cc8e586ce71017f4d2e41f6881ebd61330157250233389a55c5a3d120e024b589df757924ae011001fe61d34b1f46259a9db27cd', 'admin'),
-    ('b0000000-0000-0000-0000-000000000002', 'Miembro CEISH Demo', 'miembro@ceish.edu', 'scrypt$ceish-demo-salt$004b4334e2bed3392d1bde96cc8e586ce71017f4d2e41f6881ebd61330157250233389a55c5a3d120e024b589df757924ae011001fe61d34b1f46259a9db27cd', 'teacher'),
-    ('b0000000-0000-0000-0000-000000000003', 'Miembro CEISH 01', 'miembro01@ceish.edu', 'scrypt$ceish-demo-salt$004b4334e2bed3392d1bde96cc8e586ce71017f4d2e41f6881ebd61330157250233389a55c5a3d120e024b589df757924ae011001fe61d34b1f46259a9db27cd', 'teacher'),
-    ('b0000000-0000-0000-0000-000000000004', 'Miembro CEISH 02', 'miembro02@ceish.edu', 'scrypt$ceish-demo-salt$004b4334e2bed3392d1bde96cc8e586ce71017f4d2e41f6881ebd61330157250233389a55c5a3d120e024b589df757924ae011001fe61d34b1f46259a9db27cd', 'teacher'),
-    ('b0000000-0000-0000-0000-000000000005', 'Miembro CEISH 03', 'miembro03@ceish.edu', 'scrypt$ceish-demo-salt$004b4334e2bed3392d1bde96cc8e586ce71017f4d2e41f6881ebd61330157250233389a55c5a3d120e024b589df757924ae011001fe61d34b1f46259a9db27cd', 'teacher'),
-    ('b0000000-0000-0000-0000-000000000006', 'Miembro CEISH 04', 'miembro04@ceish.edu', 'scrypt$ceish-demo-salt$004b4334e2bed3392d1bde96cc8e586ce71017f4d2e41f6881ebd61330157250233389a55c5a3d120e024b589df757924ae011001fe61d34b1f46259a9db27cd', 'teacher'),
-    ('b0000000-0000-0000-0000-000000000007', 'Miembro CEISH 05', 'miembro05@ceish.edu', 'scrypt$ceish-demo-salt$004b4334e2bed3392d1bde96cc8e586ce71017f4d2e41f6881ebd61330157250233389a55c5a3d120e024b589df757924ae011001fe61d34b1f46259a9db27cd', 'teacher'),
-    ('b0000000-0000-0000-0000-000000000008', 'Miembro CEISH 06', 'miembro06@ceish.edu', 'scrypt$ceish-demo-salt$004b4334e2bed3392d1bde96cc8e586ce71017f4d2e41f6881ebd61330157250233389a55c5a3d120e024b589df757924ae011001fe61d34b1f46259a9db27cd', 'teacher'),
+    ('b0000000-0000-0000-0000-000000000002', 'Annabell Cedeño', 'annabell@ceish.edu', 'scrypt$ceish-demo-salt$004b4334e2bed3392d1bde96cc8e586ce71017f4d2e41f6881ebd61330157250233389a55c5a3d120e024b589df757924ae011001fe61d34b1f46259a9db27cd', 'teacher'),
+    ('b0000000-0000-0000-0000-000000000003', 'Mabel Sánchez', 'mabel@ceish.edu', 'scrypt$ceish-demo-salt$004b4334e2bed3392d1bde96cc8e586ce71017f4d2e41f6881ebd61330157250233389a55c5a3d120e024b589df757924ae011001fe61d34b1f46259a9db27cd', 'teacher'),
+    ('b0000000-0000-0000-0000-000000000004', 'Verónica Franco', 'veronica@ceish.edu', 'scrypt$ceish-demo-salt$004b4334e2bed3392d1bde96cc8e586ce71017f4d2e41f6881ebd61330157250233389a55c5a3d120e024b589df757924ae011001fe61d34b1f46259a9db27cd', 'teacher'),
+    ('b0000000-0000-0000-0000-000000000005', 'Yuri Medrano', 'yuri@ceish.edu', 'scrypt$ceish-demo-salt$004b4334e2bed3392d1bde96cc8e586ce71017f4d2e41f6881ebd61330157250233389a55c5a3d120e024b589df757924ae011001fe61d34b1f46259a9db27cd', 'teacher'),
+    ('b0000000-0000-0000-0000-000000000006', 'José Hualpa', 'jose@ceish.edu', 'scrypt$ceish-demo-salt$004b4334e2bed3392d1bde96cc8e586ce71017f4d2e41f6881ebd61330157250233389a55c5a3d120e024b589df757924ae011001fe61d34b1f46259a9db27cd', 'teacher'),
+    ('b0000000-0000-0000-0000-000000000007', 'Holger Vélez', 'holger@ceish.edu', 'scrypt$ceish-demo-salt$004b4334e2bed3392d1bde96cc8e586ce71017f4d2e41f6881ebd61330157250233389a55c5a3d120e024b589df757924ae011001fe61d34b1f46259a9db27cd', 'teacher'),
+    ('b0000000-0000-0000-0000-000000000008', 'Yessica Álvarez', 'yessica@ceish.edu', 'scrypt$ceish-demo-salt$004b4334e2bed3392d1bde96cc8e586ce71017f4d2e41f6881ebd61330157250233389a55c5a3d120e024b589df757924ae011001fe61d34b1f46259a9db27cd', 'teacher'),
+    ('b0000000-0000-0000-0000-000000000009', 'Juan Sierra', 'sierra@ceish.edu', 'scrypt$ceish-demo-salt$004b4334e2bed3392d1bde96cc8e586ce71017f4d2e41f6881ebd61330157250233389a55c5a3d120e024b589df757924ae011001fe61d34b1f46259a9db27cd', 'teacher'),
     ('c0000000-0000-0000-0000-000000000001', 'Juan Pérez', 'juan@ceish.edu', 'scrypt$ceish-demo-salt$004b4334e2bed3392d1bde96cc8e586ce71017f4d2e41f6881ebd61330157250233389a55c5a3d120e024b589df757924ae011001fe61d34b1f46259a9db27cd', 'student'),
     ('c0000000-0000-0000-0000-000000000002', 'María López', 'maria@ceish.edu', 'scrypt$ceish-demo-salt$004b4334e2bed3392d1bde96cc8e586ce71017f4d2e41f6881ebd61330157250233389a55c5a3d120e024b589df757924ae011001fe61d34b1f46259a9db27cd', 'student'),
     ('c0000000-0000-0000-0000-000000000003', 'Carlos Ruiz', 'carlos@ceish.edu', 'scrypt$ceish-demo-salt$004b4334e2bed3392d1bde96cc8e586ce71017f4d2e41f6881ebd61330157250233389a55c5a3d120e024b589df757924ae011001fe61d34b1f46259a9db27cd', 'student')
   ) AS accounts(id, name, email, password, role_name)
   CROSS JOIN roles
  WHERE roles.name = accounts.role_name
-ON CONFLICT (email) DO UPDATE
+ON CONFLICT (id) DO UPDATE
   SET name = EXCLUDED.name,
+      email = EXCLUDED.email,
       password = EXCLUDED.password,
       role_id = EXCLUDED.role_id,
       auth_session_version = 0;
@@ -46,18 +48,19 @@ ON CONFLICT (email) DO UPDATE
 DO $$
 DECLARE
   expected_member_emails CONSTANT text[] := ARRAY[
-    'miembro@ceish.edu',
-    'miembro01@ceish.edu',
-    'miembro02@ceish.edu',
-    'miembro03@ceish.edu',
-    'miembro04@ceish.edu',
-    'miembro05@ceish.edu',
-    'miembro06@ceish.edu'
+    'annabell@ceish.edu',
+    'mabel@ceish.edu',
+    'veronica@ceish.edu',
+    'yuri@ceish.edu',
+    'jose@ceish.edu',
+    'holger@ceish.edu',
+    'yessica@ceish.edu',
+    'sierra@ceish.edu'
   ];
 BEGIN
-  IF (SELECT count(*) FROM users WHERE email = ANY (expected_member_emails)) <> 7 THEN
+  IF (SELECT count(*) FROM users WHERE email = ANY (expected_member_emails)) <> 8 THEN
     RAISE EXCEPTION
-      'Limpieza cancelada: no se encontraron los siete miembros CEISH esperados por correo';
+      'Limpieza cancelada: no se encontraron los ocho miembros CEISH esperados por correo';
   END IF;
 END $$;
 
@@ -84,13 +87,14 @@ RESTART IDENTITY;
 DELETE FROM users
  WHERE email <> ALL (ARRAY[
   'admin@ceish.edu',
-  'miembro@ceish.edu',
-   'miembro01@ceish.edu',
-   'miembro02@ceish.edu',
-   'miembro03@ceish.edu',
-   'miembro04@ceish.edu',
-   'miembro05@ceish.edu',
-  'miembro06@ceish.edu',
+  'annabell@ceish.edu',
+   'mabel@ceish.edu',
+   'veronica@ceish.edu',
+   'yuri@ceish.edu',
+   'jose@ceish.edu',
+   'holger@ceish.edu',
+  'yessica@ceish.edu',
+  'sierra@ceish.edu',
   'juan@ceish.edu',
   'maria@ceish.edu',
  'carlos@ceish.edu'
@@ -103,7 +107,7 @@ SELECT users.id, 'internal', ''
 
 COMMIT;
 
--- Comprobación esperada: 11 usuarios (1 admin, 7 miembros y 3 investigadores).
+-- Comprobación esperada: 12 usuarios (1 admin, 8 miembros y 3 investigadores).
 SELECT roles.name AS rol, count(*) AS cuentas
   FROM users
   JOIN roles ON roles.id = users.role_id
