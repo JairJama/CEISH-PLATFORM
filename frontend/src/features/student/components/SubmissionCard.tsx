@@ -250,7 +250,7 @@ export function SubmissionCard({ submission, isLeader, onView, onDownload, onEdi
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
               <path d="M9.5 2.5l2 2-7 7H2.5v-2l7-7z" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
-            Reemplazar documentos
+            Gestionar documentos
           </button>
           <button className={btnClass('dangerOutline')} onClick={onDelete} type="button">
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none">

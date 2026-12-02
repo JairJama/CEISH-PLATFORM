@@ -239,22 +239,25 @@ export const platformService = {
 
   async updateSubmission(
     id: string,
-    patch: {
-      title?: string;
-      comment?: string;
-      documents?: Array<{
-        documentName: string;
-        documentPath: string;
-        mimeType: string;
-        sizeBytes: number;
-      }>;
-    },
+    patch: { title?: string; comment?: string },
   ): Promise<StudentSubmission> {
     const data = await apiSend<SubmissionDTO>('PATCH', `/api/submissions/${id}`, {
       title: patch.title,
       comment: patch.comment,
-      documents: patch.documents,
     });
+    return mapSubmission(data);
+  },
+
+  async addSubmissionDocument(
+    submissionId: string,
+    doc: { documentName: string; documentPath: string; mimeType: string; sizeBytes: number },
+  ): Promise<StudentSubmission> {
+    const data = await apiSend<SubmissionDTO>('POST', `/api/submissions/${submissionId}/documents`, doc);
+    return mapSubmission(data);
+  },
+
+  async removeSubmissionDocument(submissionId: string, documentId: string): Promise<StudentSubmission> {
+    const data = await apiSend<SubmissionDTO>('DELETE', `/api/submissions/${submissionId}/documents/${documentId}`);
     return mapSubmission(data);
   },
 

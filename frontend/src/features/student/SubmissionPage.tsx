@@ -39,16 +39,9 @@ export function SubmissionPage() {
     });
   }, [currentUser.id]);
 
-  const handleConfirm = async (files: File[], title: string, comment: string) => {
-    if (!editingSubmission) return;
-    try {
-      const sub = await submissionsService.updateWithDocuments(editingSubmission.id, title, files, comment);
-      setSubmissions((current) => current.map((item) => item.id === sub.id ? sub : item));
-      setModalMode(null);
-      setEditingSubmission(null);
-    } catch (e) {
-      window.alert(`No se pudo enviar la investigación: ${(e as Error).message}`);
-    }
+  const handleSubmissionChanged = (updated: StudentSubmission) => {
+    setSubmissions((current) => current.map((item) => item.id === updated.id ? updated : item));
+    setEditingSubmission(updated);
   };
 
   const handleQuestionnaireSubmit = async (payload: {
@@ -246,10 +239,8 @@ export function SubmissionPage() {
 
       {modalMode === 'edit' && editingSubmission && (
         <UploadModal
-          mode="edit"
-          initialTitle={editingSubmission.title}
-          initialComment={editingSubmission.comment}
-          onConfirm={handleConfirm}
+          submission={editingSubmission}
+          onChanged={handleSubmissionChanged}
           onCancel={() => { setModalMode(null); setEditingSubmission(null); }}
         />
       )}

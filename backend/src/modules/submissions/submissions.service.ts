@@ -8,6 +8,7 @@ import {
 import { randomInt } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../common/prisma/prisma.service";
+import { MinioService } from "../../common/minio/minio.service";
 import {
   isConflictedMember,
   questionnaireConflictMembers,
@@ -163,17 +164,21 @@ export interface CreateSubmissionDto {
 export interface UpdateSubmissionDto {
   title?: string;
   comment?: string;
-  documents?: Array<{
-    documentName: string;
-    documentPath: string;
-    mimeType: string;
-    sizeBytes: number;
-  }>;
+}
+
+export interface SubmissionDocumentDto {
+  documentName: string;
+  documentPath: string;
+  mimeType: string;
+  sizeBytes: number;
 }
 
 @Injectable()
 export class SubmissionsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly minioService: MinioService,
+  ) {}
 
   async findMissingCedulas(cedulas: string[]): Promise<string[]> {
     const unique = Array.from(
@@ -487,11 +492,15 @@ export class SubmissionsService {
       .then((id) => this.getSubmissionById(id));
   }
 
-  async updateSubmission(id: string, dto: UpdateSubmissionDto, userId: string) {
+  private async getEditableSubmissionOrThrow(
+    id: string,
+    userId: string,
+    forbiddenMessage: string,
+  ) {
     const current = await this.prisma.submission.findUnique({ where: { id } });
     if (!current) throw new NotFoundException("Entrega no encontrada");
     if (current.studentId !== userId)
-      throw new ForbiddenException("No puedes modificar esta entrega");
+      throw new ForbiddenException(forbiddenMessage);
     if (
       !["awaiting-assignment", "awaiting-first"].includes(
         current.classificationStatus,
@@ -501,59 +510,98 @@ export class SubmissionsService {
         "No se puede modificar una entrega cuya estratificación ya comenzó",
       );
     }
-    if (dto.documents && dto.documents.length === 0) {
-      throw new BadRequestException(
-        "Debes adjuntar al menos un documento al reemplazar la documentación",
-      );
-    }
+    return current;
+  }
 
-    const primaryDoc = dto.documents?.[0];
+  async updateSubmission(id: string, dto: UpdateSubmissionDto, userId: string) {
+    await this.getEditableSubmissionOrThrow(
+      id,
+      userId,
+      "No puedes modificar esta entrega",
+    );
 
-    await this.prisma.$transaction(async (tx) => {
-      await tx.submission.update({
-        where: { id },
-        data: {
-          title: dto.title?.trim() ?? undefined,
-          comment: dto.comment !== undefined ? dto.comment : undefined,
-          documentName: primaryDoc?.documentName ?? undefined,
-          documentPath: primaryDoc?.documentPath ?? undefined,
-        },
-      });
-
-      if (dto.documents && dto.documents.length > 0) {
-        await tx.submissionDocument.deleteMany({ where: { submissionId: id } });
-        for (const doc of dto.documents) {
-          await tx.submissionDocument.create({
-            data: {
-              submissionId: id,
-              documentName: doc.documentName,
-              documentPath: doc.documentPath,
-              mimeType: doc.mimeType,
-              sizeBytes: BigInt(doc.sizeBytes),
-            },
-          });
-        }
-      }
+    await this.prisma.submission.update({
+      where: { id },
+      data: {
+        title: dto.title?.trim() ?? undefined,
+        comment: dto.comment !== undefined ? dto.comment : undefined,
+      },
     });
 
     return this.getSubmissionById(id);
   }
 
-  async deleteSubmission(id: string, userId: string) {
-    const current = await this.prisma.submission.findUnique({ where: { id } });
-    if (!current) throw new NotFoundException("Entrega no encontrada");
-    if (current.studentId !== userId)
-      throw new ForbiddenException("No puedes eliminar esta entrega");
-    if (
-      !["awaiting-assignment", "awaiting-first"].includes(
-        current.classificationStatus,
-      )
-    ) {
-      throw new ConflictException(
-        "No se puede eliminar una entrega cuya estratificación ya comenzó",
-      );
+  async addDocument(id: string, userId: string, doc: SubmissionDocumentDto) {
+    const current = await this.getEditableSubmissionOrThrow(
+      id,
+      userId,
+      "No puedes modificar esta entrega",
+    );
+
+    await this.prisma.submissionDocument.create({
+      data: {
+        submissionId: id,
+        documentName: doc.documentName,
+        documentPath: doc.documentPath,
+        mimeType: doc.mimeType,
+        sizeBytes: BigInt(doc.sizeBytes),
+      },
+    });
+
+    if (!current.documentPath) {
+      await this.prisma.submission.update({
+        where: { id },
+        data: {
+          documentName: doc.documentName,
+          documentPath: doc.documentPath,
+        },
+      });
     }
 
+    return this.getSubmissionById(id);
+  }
+
+  async removeDocument(id: string, documentId: string, userId: string) {
+    const current = await this.getEditableSubmissionOrThrow(
+      id,
+      userId,
+      "No puedes modificar esta entrega",
+    );
+
+    const documents = await this.prisma.submissionDocument.findMany({
+      where: { submissionId: id },
+    });
+    const target = documents.find((d) => d.id === documentId);
+    if (!target) throw new NotFoundException("Documento no encontrado");
+    if (documents.length <= 1) {
+      throw new BadRequestException("Debes mantener al menos un documento");
+    }
+
+    await this.prisma.submissionDocument.delete({ where: { id: documentId } });
+    await this.minioService.removeObject(target.documentPath);
+
+    if (current.documentPath === target.documentPath) {
+      const next = documents.find((d) => d.id !== documentId);
+      if (next) {
+        await this.prisma.submission.update({
+          where: { id },
+          data: {
+            documentName: next.documentName,
+            documentPath: next.documentPath,
+          },
+        });
+      }
+    }
+
+    return this.getSubmissionById(id);
+  }
+
+  async deleteSubmission(id: string, userId: string) {
+    await this.getEditableSubmissionOrThrow(
+      id,
+      userId,
+      "No puedes eliminar esta entrega",
+    );
     await this.prisma.submission.delete({ where: { id } });
     return { ok: true };
   }

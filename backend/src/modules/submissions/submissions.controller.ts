@@ -14,7 +14,11 @@ import {
   Query,
   UseGuards,
 } from "@nestjs/common";
-import { SubmissionsService, UpdateSubmissionDto } from "./submissions.service";
+import {
+  SubmissionsService,
+  UpdateSubmissionDto,
+  SubmissionDocumentDto,
+} from "./submissions.service";
 import { AuthGuard, RolesGuard } from "../../common/guards";
 import { CurrentUser, Roles } from "../../common/decorators";
 import type { SessionUser } from "../../common/auth/session.util";
@@ -131,6 +135,35 @@ export class SubmissionsController {
     @Body() body: UpdateSubmissionDto,
   ) {
     return this.submissionsService.updateSubmission(id, body, user.id);
+  }
+
+  @Post(":id/documents")
+  @Roles("student")
+  @HttpCode(HttpStatus.CREATED)
+  async addDocument(
+    @Param("id") id: string,
+    @CurrentUser() user: SessionUser,
+    @Body() body: SubmissionDocumentDto,
+  ) {
+    if (
+      !body.documentName ||
+      !body.documentPath ||
+      !body.mimeType ||
+      !body.sizeBytes
+    ) {
+      throw new BadRequestException("Los datos del documento son requeridos");
+    }
+    return this.submissionsService.addDocument(id, user.id, body);
+  }
+
+  @Delete(":id/documents/:documentId")
+  @Roles("student")
+  async removeDocument(
+    @Param("id") id: string,
+    @Param("documentId") documentId: string,
+    @CurrentUser() user: SessionUser,
+  ) {
+    return this.submissionsService.removeDocument(id, documentId, user.id);
   }
 
   @Delete(":id")
