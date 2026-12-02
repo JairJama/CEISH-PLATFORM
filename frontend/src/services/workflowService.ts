@@ -212,10 +212,6 @@ export const workflowService = {
     return apiPost(`/api/stratifications/${id}/conflict`, declaration);
   },
 
-  updateAnnex11(id: string, data: Record<string, unknown>): Promise<{ message: string }> {
-    return apiPatch(`/api/stratifications/${id}/annex-11`, { data });
-  },
-
   getAnnexDocumentUrl(id: string): Promise<{ url: string; documentName: string }> {
     return apiGet(`/api/annexes/${id}/document`);
   },

@@ -9,13 +9,12 @@ import { DocumentModal } from '../../shared/components/DocumentModal';
 import { badgeClass, btnClass, pageLayout, spinnerClass } from '../../shared/components/common/ui';
 import { cn } from '../../utils/cn';
 import {
-  Annex11Form,
   Annex27Form,
   ConflictForm,
 } from './components/stratification/StratificationForms';
 
 type FilterMode = 'all' | 'pending' | 'completed';
-type WorkspaceTab = 'workflow' | 'documents' | 'annex11';
+type WorkspaceTab = 'workflow' | 'documents';
 
 interface ViewingDocument {
   url: string;
@@ -192,25 +191,6 @@ function StratificationWorkspace({
               </p>
             </div>
           </div>
-
-          <button
-            type="button"
-            onClick={() => setTab('annex11')}
-            className={cn(
-              'flex items-center gap-2.5 px-3 py-2.5 rounded-lg border text-left text-[12px] transition-colors',
-              tab === 'annex11'
-                ? 'border-[#ef3e3a]/50 bg-red-50/40 text-slate-900'
-                : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100',
-            )}
-          >
-            <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-slate-200 text-slate-700 text-[11px] font-bold shrink-0">
-              3
-            </span>
-            <div className="min-w-0">
-              <p className="font-semibold truncate">Anexo 11 · Borrador</p>
-              <p className="text-[11px] text-slate-500 truncate">Se emite al aprobar</p>
-            </div>
-          </button>
         </div>
 
         {/* Pestañas del workspace */}
@@ -250,20 +230,6 @@ function StratificationWorkspace({
             >
               {task.documents.length + generatedAnnexes.length}
             </span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'annex11'}
-            onClick={() => setTab('annex11')}
-            className={cn(
-              'px-3.5 py-2 rounded-lg text-[12px] font-semibold transition-colors',
-              tab === 'annex11'
-                ? 'bg-slate-900 text-white'
-                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
-            )}
-          >
-            Borrador Anexo 11
           </button>
         </div>
       </section>
@@ -573,8 +539,6 @@ function StratificationWorkspace({
           </section>
         </div>
       )}
-
-      {tab === 'annex11' && <Annex11Form task={task} onSaved={onSaved} />}
     </div>
   );
 }
