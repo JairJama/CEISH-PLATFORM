@@ -123,6 +123,10 @@ export class RegistrationRequestsService {
                 data: { userId: user.id, linkedAt: new Date() },
               });
             }
+
+            await tx.registrationApprovalEmail.create({
+              data: { registrationRequestId: request.id },
+            });
           }
 
           const reviewed = await tx.registrationRequest.update({

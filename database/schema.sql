@@ -54,6 +54,15 @@ CREATE TABLE registration_requests (
 
 CREATE INDEX idx_registration_requests_status ON registration_requests(status);
 
+CREATE TABLE registration_approval_emails (
+  registration_request_id UUID PRIMARY KEY REFERENCES registration_requests(id) ON DELETE CASCADE,
+  next_attempt_at TIMESTAMPTZ(3) NOT NULL DEFAULT NOW(),
+  sent_at TIMESTAMPTZ
+);
+
+CREATE INDEX idx_registration_approval_emails_due
+  ON registration_approval_emails(sent_at, next_attempt_at);
+
 CREATE TABLE researcher_profiles (
   user_id         UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   researcher_type VARCHAR(20) NOT NULL
