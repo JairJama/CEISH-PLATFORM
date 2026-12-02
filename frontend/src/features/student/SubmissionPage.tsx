@@ -7,7 +7,9 @@ import { UploadModal } from './components/UploadModal';
 import { CorrectionUploadModal } from './components/CorrectionUploadModal';
 import { QuestionnaireModal } from './components/QuestionnaireModal';
 import { workflowService } from '../../services/workflowService';
+import { storageService } from '../../services/storage';
 import type { QuestionnaireAnswers } from '../../shared/questionnaire';
+import { DocumentModal } from '../../shared/components/DocumentModal';
 import { btnClass, pageLayout, spinnerClass } from '../../shared/components/common/ui';
 import { cn } from '../../utils/cn';
 
@@ -24,6 +26,7 @@ export function SubmissionPage() {
   const [activeTab, setActiveTab] = useState<ResearchTab>('create');
   const [questionnaireOpen, setQuestionnaireOpen] = useState(false);
   const [createdCode, setCreatedCode] = useState<string | null>(null);
+  const [viewingDoc, setViewingDoc] = useState<{ url: string; name: string; downloadUrl: string } | null>(null);
 
   const reloadSubmissions = async () => {
     setSubmissions(await submissionsService.getAllForStudent());
@@ -68,12 +71,22 @@ export function SubmissionPage() {
     setActiveTab('active');
   };
 
-  const handleView = async (documentId: string) => {
+  const handleView = (documentId: string, documentName: string) => {
+    setViewingDoc({
+      url: submissionsService.getResearchDocumentRawUrl(documentId),
+      downloadUrl: submissionsService.getResearchDocumentRawUrl(documentId, true),
+      name: documentName,
+    });
+  };
+
+  const handleDownload = async (documentId: string, documentName: string) => {
     try {
-      const url = await submissionsService.getResearchDocumentUrl(documentId);
-      window.open(url, '_blank', 'noopener');
+      await storageService.downloadFromApi(
+        submissionsService.getResearchDocumentRawUrl(documentId, true),
+        documentName,
+      );
     } catch (e) {
-      window.alert(`No se pudo abrir el documento: ${(e as Error).message}`);
+      window.alert(`No se pudo descargar el documento: ${(e as Error).message}`);
     }
   };
 
@@ -203,6 +216,7 @@ export function SubmissionPage() {
                 key={submission.id}
                 submission={submission}
                 onView={handleView}
+                onDownload={(docId, docName) => void handleDownload(docId, docName)}
                 onEdit={() => { setEditingSubmission(submission); setModalMode('edit'); }}
                 onDelete={() => void handleDelete(submission)}
                 onSubmitCorrections={() => setCorrectionSubmission(submission)}
@@ -248,6 +262,15 @@ export function SubmissionPage() {
         <CorrectionUploadModal
           onConfirm={handleCorrection}
           onCancel={() => setCorrectionSubmission(null)}
+        />
+      )}
+      {viewingDoc && (
+        <DocumentModal
+          url={viewingDoc.url}
+          downloadUrl={viewingDoc.downloadUrl}
+          name={viewingDoc.name}
+          subtitle="Documentación enviada"
+          onClose={() => setViewingDoc(null)}
         />
       )}
     </div>

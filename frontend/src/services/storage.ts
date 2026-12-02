@@ -62,8 +62,29 @@ export const storageService = {
     return data.url;
   },
 
-  /** Ruta (mismo origen) que transmite el PDF; apta para incrustar en el visor. */
-  getRawUrl(submissionId: string): string {
-    return `/api/documents/${submissionId}/raw`;
+  /** Ruta del mismo origen para previsualizar o descargar un archivo de entrega. */
+  getResearchDocumentRawUrl(documentId: string, download = false): string {
+    return `/api/submission-documents/${documentId}/raw${download ? '?download=1' : ''}`;
+  },
+
+  /** Ruta (mismo origen) que transmite el documento principal; apta para incrustar o descargar. */
+  getRawUrl(submissionId: string, download = false): string {
+    return `/api/documents/${submissionId}/raw${download ? '?download=1' : ''}`;
+  },
+
+  /** Descarga un archivo protegido por sesión mediante fetch + blob para conservar nombre y errores legibles. */
+  async downloadFromApi(url: string, filename: string): Promise<void> {
+    const res = await apiFetch(url);
+    if (!res.ok) await unwrapError(res);
+    const blob = await res.blob();
+    const objectUrl = URL.createObjectURL(blob);
+    const link = window.document.createElement('a');
+    link.href = objectUrl;
+    link.download = filename;
+    link.rel = 'noopener';
+    window.document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
   },
 };

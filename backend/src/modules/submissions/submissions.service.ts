@@ -533,6 +533,11 @@ export class SubmissionsService {
       await this.prisma.stratificationAssignment.findFirst({
         where: { stratifierId: userId, submissionId },
       });
-    return !!hasStratAssignment;
+    if (hasStratAssignment) return true;
+
+    const hasQualAssignment = await this.prisma.qualificationCase.findFirst({
+      where: { qualifierId: userId, submissionId },
+    });
+    return !!hasQualAssignment;
   }
 }

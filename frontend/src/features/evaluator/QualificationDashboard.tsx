@@ -1,10 +1,24 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
-  ANNEX_12_SECTIONS,
-  type Annex12ChecklistItem,
-} from '../../shared/annex12';
-import { workflowService, type QualificationAnnex, type QualificationTask } from '../../services/workflowService';
+  workflowService,
+  type QualificationAnnex,
+  type QualificationTask,
+} from '../../services/workflowService';
+import { storageService } from '../../services/storage';
+import { DocumentModal } from '../../shared/components/DocumentModal';
 import { badgeClass, btnClass, pageLayout, spinnerClass } from '../../shared/components/common/ui';
+import { cn } from '../../utils/cn';
+import { QualificationChecklistForm } from './components/qualification/QualificationChecklistForm';
+
+type FilterMode = 'all' | 'reviewable' | 'waiting' | 'closed';
+type WorkspaceTab = 'evaluation' | 'history';
+
+interface ViewingDocument {
+  url: string;
+  downloadUrl: string;
+  name: string;
+  subtitle?: string;
+}
 
 const STATUS_LABEL = {
   'pending-review': 'Pendiente de revisión',
@@ -15,311 +29,383 @@ const STATUS_LABEL = {
   expired: 'Anulada por vencimiento',
 } as const;
 
-type Decision = 'approved' | 'corrections-required' | 'cancelled';
-type DraftChecklistItem = Annex12ChecklistItem;
-
-function createDraftChecklist(): DraftChecklistItem[] {
-  return ANNEX_12_SECTIONS.flatMap((section) => section.criteria.map((criterion) => ({
-    ...criterion,
-    component: section.component,
-    result: 'does-not-comply',
-    observations: '',
-  })));
+function statusVariant(
+  status: QualificationTask['status'],
+): 'success' | 'warning' | 'danger' | 'info' | 'neutral' {
+  if (status === 'approved') return 'success';
+  if (status === 'cancelled' || status === 'expired') return 'danger';
+  if (status === 'resubmitted') return 'info';
+  if (status === 'corrections-required' || status === 'pending-review') return 'warning';
+  return 'neutral';
 }
 
 function annexDecisionLabel(decision: string | null): string {
-  if (decision === 'approved') return 'Sin observaciones';
-  if (decision === 'cancelled') return 'Con observaciones · caso cerrado';
-  if (decision === 'corrections-required') return 'Con observaciones';
+  if (decision === 'approved') return 'Sin observaciones · Aprobada';
+  if (decision === 'cancelled') return 'Con observaciones · Caso cerrado';
+  if (decision === 'corrections-required') return 'Con observaciones · Correcciones';
   return 'Documento emitido';
 }
 
-function QualificationCard({ task, onChanged }: { task: QualificationTask; onChanged: () => Promise<void> }) {
-  const [decision, setDecision] = useState<Decision | null>(null);
-  const [observations, setObservations] = useState('');
-  const [checklist, setChecklist] = useState<DraftChecklistItem[]>(createDraftChecklist);
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+function annexTitle(annex: QualificationAnnex): string {
+  if (annex.annexNumber === 11) return 'Anexo 11 · Resolución de aprobación';
+  if (annex.annexNumber === 13) return 'Anexo 13 · Resolución de cierre';
+  return `Anexo 12 · Checklist de evaluación${annex.revisionNumber ? ` (Revisión ${annex.revisionNumber})` : ''}`;
+}
+
+function QualificationWorkspace({
+  task,
+  onChanged,
+  onOpenDocument,
+}: {
+  task: QualificationTask;
+  onChanged: () => Promise<void>;
+  onOpenDocument: (doc: ViewingDocument) => void;
+}) {
+  const [tab, setTab] = useState<WorkspaceTab>('evaluation');
+  const [docError, setDocError] = useState<string | null>(null);
+
   const reviewable = task.status === 'pending-review' || task.status === 'resubmitted';
   const closed = ['approved', 'cancelled', 'expired'].includes(task.status);
-  const compliantCriteria = checklist.filter((item) => item.result === 'complies').length;
 
-  const updateCriterion = (id: string, update: Partial<Pick<DraftChecklistItem, 'result' | 'observations'>>) => {
-    setChecklist((current) => current.map((item) => item.id === id ? { ...item, ...update } : item));
-  };
-
-  const submitReview = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!decision) {
-      setMessage('Selecciona el resultado de la evaluación.');
-      return;
-    }
-    const hasRejectedCriterion = checklist.some((item) => item.result === 'does-not-comply');
-    if (decision === 'approved' && hasRejectedCriterion) {
-      setMessage('No puedes aprobar mientras existan criterios marcados como “No cumple”.');
-      return;
-    }
-    if (decision !== 'approved' && (!hasRejectedCriterion || !observations.trim())) {
-      setMessage('Marca al menos un criterio como “No cumple” y describe las observaciones.');
-      return;
-    }
-    setSaving(true);
-    setMessage(null);
+  const handleDownload = async (url: string, filename: string) => {
+    setDocError(null);
     try {
-      const result = await workflowService.reviewQualification(
-        task.id,
-        decision,
-        observations,
-        checklist as Annex12ChecklistItem[],
-      );
-      setMessage(result.message);
-      setDecision(null);
-      setObservations('');
-      setChecklist(createDraftChecklist());
-      await onChanged();
+      await storageService.downloadFromApi(url, filename);
     } catch (cause) {
-      setMessage((cause as Error).message);
-    } finally {
-      setSaving(false);
+      setDocError((cause as Error).message);
     }
   };
 
-  const openCorrection = async () => {
-    try {
-      const url = await workflowService.getCorrectionDocumentUrl(task.cycle_id);
-      window.open(url, '_blank', 'noopener');
-    } catch (cause) {
-      setMessage((cause as Error).message);
-    }
+  const openAnnexModal = (annex: QualificationAnnex) => {
+    const filename = annex.documentName || `Anexo-${annex.annexNumber}.docx`;
+    onOpenDocument({
+      url: workflowService.getAnnexDocumentRawUrl(annex.id),
+      downloadUrl: workflowService.getAnnexDocumentRawUrl(annex.id, true),
+      name: filename,
+      subtitle: annexTitle(annex),
+    });
   };
 
-  const openAnnex = async (annex: QualificationAnnex, download: boolean) => {
-    try {
-      const document = await workflowService.getAnnexDocumentUrl(annex.id);
-      if (download) {
-        const link = window.document.createElement('a');
-        link.href = document.url;
-        link.download = document.documentName;
-        link.rel = 'noopener';
-        link.click();
-      } else {
-        window.open(document.url, '_blank', 'noopener');
-      }
-    } catch (cause) {
-      setMessage((cause as Error).message);
-    }
+  const downloadAnnex = (annex: QualificationAnnex) => {
+    const filename = annex.documentName || `Anexo-${annex.annexNumber}.docx`;
+    void handleDownload(workflowService.getAnnexDocumentRawUrl(annex.id, true), filename);
   };
 
   return (
-    <details className="group open:col-span-full relative flex flex-col gap-3.5 p-[18px] bg-white border border-slate-200 rounded-[9px] shadow-xs">
-      <summary className="flex flex-col sm:flex-row justify-between items-start gap-3 sm:gap-4 pb-3 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-        <div>
-          <span className="text-[10px] font-bold text-[#ef3e3a] uppercase tracking-[0.08em]">
-            Ciclo {task.current_cycle}
-          </span>
-          <h2 className="mt-1 text-[16px] font-semibold text-slate-900">{task.document_name}</h2>
-          <p className="mt-0.5 text-[12px] text-slate-500">{task.researcher_name} · {task.researcher_email}</p>
-        </div>
-        <div className="flex items-center gap-2.5 self-end sm:self-start">
-          <span className={badgeClass(task.status === 'approved' ? 'success' : closed ? 'neutral' : 'warning')}>
-            {STATUS_LABEL[task.status]}
-          </span>
-          <span className="text-[11px] text-slate-500 font-medium whitespace-nowrap">
-            <span className="group-open:hidden">Abrir carpeta ›</span>
-            <span className="hidden group-open:inline">Cerrar carpeta ‹</span>
-          </span>
-        </div>
-      </summary>
-
-      <div className="flex flex-col gap-3.5 pt-3.5 border-t border-slate-200">
-        {task.status === 'corrections-required' && (
-          <div className="flex flex-col gap-1.5 p-3 bg-amber-50 border border-amber-200 rounded-md text-[13px] text-amber-900">
-            <strong>Observaciones enviadas</strong>
-            <p>{task.observations}</p>
-            {task.correction_due_at && (
-              <span className="text-[11px]">Plazo: {new Date(task.correction_due_at).toLocaleDateString('es-EC')}</span>
-            )}
-          </div>
-        )}
-
-        {task.status === 'resubmitted' && task.correction_document_name && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 p-3 bg-red-50/70 border border-red-200 rounded-md">
-            <div className="flex flex-col gap-0.5 text-[13px] text-slate-800">
-              <strong>Informe recibido</strong>
-              <span className="text-[12px] text-slate-600">{task.correction_document_name}</span>
+    <div className="flex flex-col gap-4 min-w-0">
+      {/* Cabecera y barra de documentos */}
+      <section className="p-5 bg-white border border-slate-200 rounded-xl shadow-xs flex flex-col gap-4">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2 mb-1.5">
+              <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-extrabold tracking-[0.06em] uppercase">
+                Ciclo {task.current_cycle}
+              </span>
+              <span className={badgeClass(statusVariant(task.status))}>
+                {STATUS_LABEL[task.status]}
+              </span>
             </div>
-            <button className={btnClass('outline')} onClick={() => void openCorrection()} type="button">
-              Ver correcciones
-            </button>
+            <h2 className="text-[18px] sm:text-[20px] font-semibold text-slate-900 leading-snug">
+              {task.document_name}
+            </h2>
+            <p className="mt-1 text-[12px] text-slate-500">
+              Investigador: <strong className="text-slate-700 font-medium">{task.researcher_name}</strong> · {task.researcher_email}
+            </p>
           </div>
-        )}
+        </div>
 
-        {reviewable && (
-          <form className="flex flex-col items-start gap-3" onSubmit={submitReview}>
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 sm:gap-4 w-full pb-2.5 border-b border-slate-200">
-              <div className="flex flex-col gap-0.5">
-                <span className="text-[#ef3e3a] text-[10px] font-extrabold tracking-[0.1em] uppercase">Anexo 12</span>
-                <strong className="text-slate-900 text-[14px]">Checklist de evaluación del proyecto</strong>
+        {/* Documentos principales del caso */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-3 border-t border-slate-200">
+          <div className="flex items-center justify-between gap-3 p-3 rounded-lg border border-slate-200 bg-slate-50/70">
+            <div className="min-w-0">
+              <span className="text-[10px] font-bold uppercase tracking-[0.05em] text-slate-500 block">
+                Protocolo de investigación
+              </span>
+              <p className="text-[12.5px] font-semibold text-slate-900 truncate" title={task.document_name}>
+                {task.document_name}
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                className={btnClass('outline', 'min-h-[28px] px-2.5 py-1 text-[11.5px]')}
+                onClick={() =>
+                  onOpenDocument({
+                    url: storageService.getRawUrl(task.submission_id),
+                    downloadUrl: storageService.getRawUrl(task.submission_id, true),
+                    name: task.document_name,
+                    subtitle: `Protocolo de investigación · ${task.researcher_name}`,
+                  })
+                }
+              >
+                Visualizar
+              </button>
+              <button
+                type="button"
+                className={btnClass('ghost', 'min-h-[28px] px-2 py-1')}
+                title="Descargar investigación"
+                aria-label={`Descargar ${task.document_name}`}
+                onClick={() =>
+                  void handleDownload(
+                    storageService.getRawUrl(task.submission_id, true),
+                    task.document_name,
+                  )
+                }
+              >
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M8 2.5V10.5M8 10.5L5 7.5M8 10.5L11 7.5M3 13.5H13" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          {task.correction_document_name && (
+            <div className="flex items-center justify-between gap-3 p-3 rounded-lg border border-indigo-200 bg-indigo-50/50">
+              <div className="min-w-0">
+                <span className="text-[10px] font-bold uppercase tracking-[0.05em] text-indigo-700 block">
+                  Informe de correcciones recibido
+                </span>
+                <p
+                  className="text-[12.5px] font-semibold text-slate-900 truncate"
+                  title={task.correction_document_name}
+                >
+                  {task.correction_document_name}
+                </p>
               </div>
-              <small className="text-slate-500 text-[11px]">
-                {compliantCriteria} de {checklist.length} criterios cumplen
-              </small>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  className={btnClass('outline', 'min-h-[28px] px-2.5 py-1 text-[11.5px]')}
+                  onClick={() =>
+                    onOpenDocument({
+                      url: workflowService.getCorrectionDocumentRawUrl(task.cycle_id),
+                      downloadUrl: workflowService.getCorrectionDocumentRawUrl(task.cycle_id, true),
+                      name: task.correction_document_name!,
+                      subtitle: `Informe de correcciones · Ciclo ${task.current_cycle}`,
+                    })
+                  }
+                >
+                  Visualizar
+                </button>
+                <button
+                  type="button"
+                  className={btnClass('ghost', 'min-h-[28px] px-2 py-1')}
+                  title="Descargar informe de correcciones"
+                  aria-label={`Descargar ${task.correction_document_name}`}
+                  onClick={() =>
+                    void handleDownload(
+                      workflowService.getCorrectionDocumentRawUrl(task.cycle_id, true),
+                      task.correction_document_name!,
+                    )
+                  }
+                >
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <path d="M8 2.5V10.5M8 10.5L5 7.5M8 10.5L11 7.5M3 13.5H13" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </button>
+              </div>
             </div>
+          )}
+        </div>
 
-            <div className="flex flex-col gap-3 w-full">
-              {ANNEX_12_SECTIONS.map((section) => (
-                <section className="overflow-hidden border border-slate-200 rounded-md bg-white" key={section.component}>
-                  <h3 className="flex items-center justify-between gap-3 px-3 py-2.5 bg-red-50/80 border-b border-red-200 text-[#d92f2c] text-[11px] font-bold tracking-[0.04em] uppercase">
-                    <span>{section.component}</span>
-                    <small className="text-slate-500 text-[10px] font-semibold tracking-normal normal-case">
-                      {section.criteria.length} {section.criteria.length === 1 ? 'criterio' : 'criterios'}
-                    </small>
-                  </h3>
-                  {section.criteria.map((criterion) => {
-                    const item = checklist.find((current) => current.id === criterion.id)!;
-                    return (
-                      <div
-                        className="grid grid-cols-1 md:grid-cols-[minmax(240px,1.35fr)_minmax(150px,0.5fr)_minmax(220px,1fr)] items-center gap-3.5 px-3.5 py-3 border-t border-slate-200 first-of-type:border-t-0"
-                        key={criterion.id}
-                      >
-                        <p className="text-slate-700 text-[12px] leading-snug">{criterion.characteristic}</p>
-                        <label className="flex flex-col gap-1 items-start justify-center min-h-[56px] px-3 py-2.5 border border-slate-200 rounded bg-slate-50 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={item.result === 'complies'}
-                            onChange={(event) => updateCriterion(criterion.id, {
-                              result: event.target.checked ? 'complies' : 'does-not-comply',
-                            })}
-                            disabled={saving}
-                            className="w-[17px] h-[17px] mb-0.5 accent-[#ef3e3a]"
-                          />
-                          <span className="text-slate-800 text-[12px] font-semibold">Cumple</span>
-                          <small className="text-slate-500 text-[10px] font-medium">Sin marca: no cumple</small>
-                        </label>
-                        <label className="flex flex-col gap-1 text-slate-500 text-[10px] font-bold tracking-[0.04em] uppercase">
-                          Observación del criterio
-                          <input
-                            className="w-full h-9 px-2.5 border border-slate-300 rounded bg-white text-slate-900 text-[12px] font-normal tracking-normal normal-case outline-none transition focus:border-[#ef3e3a] focus:ring-2 focus:ring-[#ef3e3a]/15"
-                            value={item.observations}
-                            onChange={(event) => updateCriterion(criterion.id, { observations: event.target.value })}
-                            placeholder="Opcional"
-                            disabled={saving}
-                          />
-                        </label>
-                      </div>
-                    );
-                  })}
-                </section>
-              ))}
-            </div>
-
-            <fieldset className="flex flex-wrap gap-2 m-0 p-0 border-0 w-full" disabled={saving}>
-              <legend className="w-full mb-1.5 text-[12px] font-bold text-slate-800">
-                Resultado de esta evaluación
-              </legend>
-              <label className="flex items-center gap-2 px-3 py-2 border border-slate-300 rounded-md bg-white text-[12px] text-slate-700 cursor-pointer hover:border-slate-400">
-                <input
-                  type="radio"
-                  name={`decision-${task.id}`}
-                  checked={decision === 'corrections-required'}
-                  onChange={() => setDecision('corrections-required')}
-                  className="accent-[#ef3e3a]"
-                />
-                Emitir Anexo 12 con observaciones y solicitar correcciones
-              </label>
-              <label className="flex items-center gap-2 px-3 py-2 border border-slate-300 rounded-md bg-white text-[12px] text-slate-700 cursor-pointer hover:border-slate-400">
-                <input
-                  type="radio"
-                  name={`decision-${task.id}`}
-                  checked={decision === 'approved'}
-                  onChange={() => setDecision('approved')}
-                  className="accent-[#ef3e3a]"
-                />
-                Emitir Anexo 12 sin observaciones y Anexo 11 de aprobación
-              </label>
-              {task.status === 'resubmitted' && (
-                <label className="flex items-center gap-2 px-3 py-2 border border-slate-300 rounded-md bg-white text-[12px] text-slate-700 cursor-pointer hover:border-slate-400">
-                  <input
-                    type="radio"
-                    name={`decision-${task.id}`}
-                    checked={decision === 'cancelled'}
-                    onChange={() => setDecision('cancelled')}
-                    className="accent-[#ef3e3a]"
-                  />
-                  Emitir Anexo 12 con observaciones y Anexo 13 para cerrar el caso
-                </label>
-              )}
-            </fieldset>
-
-            {decision && decision !== 'approved' && (
-              <label className="flex flex-col gap-1.5 w-full max-w-[680px] text-[11px] font-bold text-slate-500 uppercase tracking-[0.06em]">
-                Observaciones generales
-                <textarea
-                  className="w-full px-3 py-2.5 resize-y border border-slate-300 rounded-md bg-white text-slate-900 text-[13px] font-normal leading-normal normal-case tracking-normal outline-none focus:border-[#ef3e3a] focus:ring-2 focus:ring-[#ef3e3a]/15"
-                  value={observations}
-                  onChange={(event) => setObservations(event.target.value)}
-                  rows={4}
-                  placeholder="Detalla las correcciones pendientes y su fundamento..."
-                  disabled={saving}
-                />
-              </label>
+        {/* Pestañas */}
+        <div className="flex flex-wrap gap-1.5 pt-1 border-t border-slate-200" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'evaluation'}
+            onClick={() => setTab('evaluation')}
+            className={cn(
+              'px-3.5 py-2 rounded-lg text-[12px] font-semibold transition-colors',
+              tab === 'evaluation'
+                ? 'bg-slate-900 text-white'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
             )}
-
-            <button className={btnClass('primary')} type="submit" disabled={saving}>
-              {saving ? 'Emitiendo anexos...' : 'Registrar evaluación y emitir anexos'}
-            </button>
-          </form>
-        )}
-
-        {(task.annexes ?? []).length > 0 && (
-          <section
-            className="flex flex-col gap-2.5 p-3.5 border border-red-200 rounded-md bg-red-50/50"
-            aria-label="Historial de anexos de evaluación"
           >
-            <div className="flex items-center justify-between gap-3">
-              <strong className="text-slate-800 text-[12px]">Historial documental</strong>
-              <span className="text-slate-500 text-[11px]">{task.annexes.length} anexos emitidos</span>
+            {reviewable ? 'Checklist Anexo 12 y decisión' : 'Estado de calificación'}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'history'}
+            onClick={() => setTab('history')}
+            className={cn(
+              'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-[12px] font-semibold transition-colors',
+              tab === 'history'
+                ? 'bg-slate-900 text-white'
+                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+            )}
+          >
+            Historial documental
+            <span
+              className={cn(
+                'px-1.5 py-0.5 rounded-full text-[10px] font-bold',
+                tab === 'history' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700',
+              )}
+            >
+              {task.annexes?.length ?? 0}
+            </span>
+          </button>
+        </div>
+      </section>
+
+      {docError && (
+        <div className={pageLayout.alertError} role="alert">
+          {docError}
+        </div>
+      )}
+
+      {tab === 'evaluation' && (
+        <>
+          {task.status === 'corrections-required' && (
+            <section className="p-5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <strong className="text-[14px]">Observaciones enviadas al investigador</strong>
+                {task.correction_due_at && (
+                  <span className={badgeClass('warning')}>
+                    Plazo límite: {new Date(task.correction_due_at).toLocaleDateString('es-EC')}
+                  </span>
+                )}
+              </div>
+              <p className="text-[13px] leading-relaxed whitespace-pre-wrap">{task.observations}</p>
+              <p className="text-[12px] text-amber-800">
+                Cuando el investigador cargue su informe de correcciones, el caso volverá a habilitarse para un nuevo ciclo de evaluación.
+              </p>
+            </section>
+          )}
+
+          {closed && (
+            <section
+              className={cn(
+                'p-5 sm:p-6 rounded-xl border bg-white shadow-xs flex flex-col gap-4',
+                task.status === 'approved' ? 'border-emerald-200' : 'border-red-200',
+              )}
+            >
+              <div>
+                <span className={badgeClass(statusVariant(task.status))}>
+                  {STATUS_LABEL[task.status]}
+                </span>
+                <h3 className="mt-2 text-[17px] font-semibold text-slate-900">
+                  {task.status === 'approved'
+                    ? 'Investigación aprobada por el CEISH'
+                    : task.status === 'cancelled'
+                      ? 'Caso cerrado con observaciones'
+                      : 'Evaluación anulada por vencimiento del plazo'}
+                </h3>
+                {task.observations && (
+                  <p className="mt-1.5 text-[13px] text-slate-600 whitespace-pre-wrap">
+                    {task.observations}
+                  </p>
+                )}
+              </div>
+
+              {(task.annexes ?? []).length > 0 && (
+                <div className="flex flex-col gap-2 pt-3 border-t border-slate-200">
+                  <span className="text-[11px] font-bold uppercase tracking-[0.05em] text-slate-500">
+                    Documentos finales emitidos
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {task.annexes.map((annex) => (
+                      <div
+                        key={annex.id}
+                        className="flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-slate-50"
+                      >
+                        <span className="text-[12px] font-semibold text-slate-800">
+                          Anexo {annex.annexNumber}
+                          {annex.revisionNumber ? ` · Rev. ${annex.revisionNumber}` : ''}
+                        </span>
+                        <button
+                          type="button"
+                          className={btnClass('outline', 'min-h-[26px] px-2 py-1 text-[11px]')}
+                          onClick={() => openAnnexModal(annex)}
+                        >
+                          Visualizar
+                        </button>
+                        <button
+                          type="button"
+                          className={btnClass('primary', 'min-h-[26px] px-2 py-1 text-[11px]')}
+                          onClick={() => downloadAnnex(annex)}
+                        >
+                          Descargar
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+
+          {reviewable && (
+            <QualificationChecklistForm task={task} onChanged={onChanged} />
+          )}
+        </>
+      )}
+
+      {tab === 'history' && (
+        <section className="p-5 bg-white border border-slate-200 rounded-xl shadow-xs flex flex-col gap-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="text-[15px] font-semibold text-slate-900">
+                Historial documental de evaluación
+              </h3>
+              <p className="text-[12px] text-slate-500">
+                Cada ciclo conserva sus emisiones independientes de Anexo 12, Anexo 11 o Anexo 13.
+              </p>
             </div>
-            <ol className="flex flex-col gap-2 list-none m-0 p-0">
+            <span className={badgeClass('neutral')}>
+              {task.annexes?.length ?? 0} documento(s)
+            </span>
+          </div>
+
+          {(task.annexes ?? []).length === 0 ? (
+            <p className="text-[13px] text-slate-500 py-3">
+              Aún no se han emitido anexos de evaluación para esta investigación.
+            </p>
+          ) : (
+            <ol className="flex flex-col gap-2.5 list-none m-0 p-0">
               {task.annexes.map((annex) => (
                 <li
                   key={annex.id}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-red-200/80"
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-slate-200 bg-slate-50/70"
                 >
-                  <div className="flex flex-col gap-0.5">
-                    <strong className="text-slate-900 text-[12px]">
-                      Anexo {annex.annexNumber}{annex.revisionNumber ? ` · Revisión ${annex.revisionNumber}` : ''}
-                    </strong>
-                    <span className="text-slate-500 text-[11px]">
-                      {annexDecisionLabel(annex.decision)} · {new Date(annex.createdAt).toLocaleString('es-EC')}
+                  <div className="flex items-start gap-3 min-w-0">
+                    <span className="px-2 py-1 rounded-md border border-indigo-200 bg-indigo-50 text-indigo-700 text-[10px] font-extrabold shrink-0">
+                      DOCX
                     </span>
+                    <div className="min-w-0">
+                      <strong className="text-[13px] text-slate-900 block truncate">
+                        {annexTitle(annex)}
+                      </strong>
+                      <span className="text-[11.5px] text-slate-500 block mt-0.5">
+                        {annexDecisionLabel(annex.decision)} ·{' '}
+                        {new Date(annex.createdAt).toLocaleString('es-EC')}
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    <button className={btnClass('outline', 'min-h-[28px] px-2.5 py-1')} type="button" onClick={() => void openAnnex(annex, false)}>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      className={btnClass('outline', 'min-h-[30px]')}
+                      onClick={() => openAnnexModal(annex)}
+                    >
                       Visualizar
                     </button>
-                    <button className={btnClass('primary', 'min-h-[28px] px-2.5 py-1')} type="button" onClick={() => void openAnnex(annex, true)}>
+                    <button
+                      type="button"
+                      className={btnClass('primary', 'min-h-[30px]')}
+                      onClick={() => downloadAnnex(annex)}
+                    >
                       Descargar
                     </button>
                   </div>
                 </li>
               ))}
             </ol>
-          </section>
-        )}
-
-        <div className="flex flex-wrap gap-2 pt-1 border-t border-slate-200">
-          <button
-            className={btnClass('outline')}
-            onClick={() => window.open(`/api/documents/${task.submission_id}/raw`, '_blank', 'noopener')}
-            type="button"
-          >
-            Ver investigación
-          </button>
-        </div>
-        {message && <p className="text-[12px] text-slate-600" role="status">{message}</p>}
-      </div>
-    </details>
+          )}
+        </section>
+      )}
+    </div>
   );
 }
 
@@ -327,17 +413,45 @@ export function QualificationDashboard() {
   const [tasks, setTasks] = useState<QualificationTask[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState<FilterMode>('all');
+  const [search, setSearch] = useState('');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [viewingDoc, setViewingDoc] = useState<ViewingDocument | null>(null);
 
   const reload = async () => setTasks(await workflowService.getQualificationTasks());
 
   useEffect(() => {
-    void workflowService.getQualificationTasks()
+    void workflowService
+      .getQualificationTasks()
       .then(setTasks)
       .catch((cause: Error) => setError(cause.message))
       .finally(() => setLoading(false));
   }, []);
 
-  const openCount = tasks.filter((task) => !['approved', 'cancelled', 'expired'].includes(task.status)).length;
+  const counts = useMemo(() => {
+    const reviewable = tasks.filter((t) => t.status === 'pending-review' || t.status === 'resubmitted').length;
+    const waiting = tasks.filter((t) => t.status === 'corrections-required').length;
+    const closed = tasks.filter((t) => ['approved', 'cancelled', 'expired'].includes(t.status)).length;
+    return { all: tasks.length, reviewable, waiting, closed };
+  }, [tasks]);
+
+  const filteredTasks = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return tasks.filter((task) => {
+      if (filter === 'reviewable' && task.status !== 'pending-review' && task.status !== 'resubmitted') return false;
+      if (filter === 'waiting' && task.status !== 'corrections-required') return false;
+      if (filter === 'closed' && !['approved', 'cancelled', 'expired'].includes(task.status)) return false;
+      if (!q) return true;
+      return `${task.document_name} ${task.researcher_name} ${task.researcher_email}`
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [filter, search, tasks]);
+
+  const selectedTask = useMemo(() => {
+    if (!filteredTasks.length) return null;
+    return filteredTasks.find((t) => t.id === selectedId) ?? filteredTasks[0];
+  }, [filteredTasks, selectedId]);
 
   return (
     <div className={pageLayout.root}>
@@ -345,27 +459,136 @@ export function QualificationDashboard() {
         <div>
           <span className={pageLayout.kicker}>ESPACIO CEISH</span>
           <h1 className={pageLayout.title}>Calificación de investigaciones</h1>
-          <p className={pageLayout.subtitle}>{openCount} investigaciones activas</p>
+          <p className={pageLayout.subtitle}>
+            {counts.reviewable} listas para evaluar · {counts.waiting} esperando correcciones · {counts.closed} finalizadas
+          </p>
         </div>
       </div>
+
       <div className={pageLayout.body}>
-        {error && <div className={pageLayout.alertError} role="alert">{error}</div>}
+        {error && (
+          <div className={pageLayout.alertError} role="alert">
+            {error}
+          </div>
+        )}
+
         {loading ? (
           <div className={pageLayout.loading}>
             <div className={spinnerClass} />
-            <span>Cargando...</span>
+            <span>Cargando investigaciones para calificar...</span>
           </div>
         ) : tasks.length === 0 ? (
           <div className={pageLayout.emptyState}>
             <p className={pageLayout.emptyTitle}>No tienes investigaciones para calificar</p>
-            <p className={pageLayout.emptyDesc}>Las investigaciones clasificadas sin riesgo aparecerán aquí.</p>
+            <p className={pageLayout.emptyDesc}>
+              Las investigaciones clasificadas sin riesgo aparecerán aquí.
+            </p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 xl:grid-cols-[repeat(auto-fit,minmax(430px,1fr))] items-start gap-3.5">
-            {tasks.map((task) => <QualificationCard key={`${task.id}-${task.updated_at}`} task={task} onChanged={reload} />)}
-          </div>
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-3 p-3 bg-white border border-slate-200 rounded-xl shadow-xs">
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar calificaciones">
+                {(
+                  [
+                    { key: 'all', label: `Todas (${counts.all})` },
+                    { key: 'reviewable', label: `Por evaluar (${counts.reviewable})` },
+                    { key: 'waiting', label: `Correcciones (${counts.waiting})` },
+                    { key: 'closed', label: `Finalizadas (${counts.closed})` },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => setFilter(item.key)}
+                    className={cn(
+                      'px-3 py-1.5 rounded-lg text-[12px] font-semibold transition-colors',
+                      filter === item.key
+                        ? 'bg-[#ef3e3a] text-white shadow-xs'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900',
+                    )}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Buscar por documento o investigador..."
+                className="w-full sm:w-[290px] h-9 px-3 border border-slate-300 rounded-lg bg-slate-50 text-[12.5px] text-slate-900 outline-none focus:bg-white focus:border-[#ef3e3a] focus:ring-2 focus:ring-[#ef3e3a]/15 placeholder:text-slate-400"
+              />
+            </div>
+
+            {filteredTasks.length === 0 ? (
+              <div className={pageLayout.emptyState}>
+                <p className={pageLayout.emptyTitle}>No hay coincidencias con el filtro</p>
+                <p className={pageLayout.emptyDesc}>
+                  Prueba limpiar el texto de búsqueda o cambiar a “Todas”.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] gap-5 items-start">
+                <aside className="flex flex-col gap-2.5 lg:sticky lg:top-4" aria-label="Listado de calificaciones">
+                  {filteredTasks.map((task) => {
+                    const active = selectedTask?.id === task.id;
+                    return (
+                      <button
+                        key={task.id}
+                        type="button"
+                        onClick={() => setSelectedId(task.id)}
+                        className={cn(
+                          'w-full text-left p-4 rounded-xl border transition-all flex flex-col gap-2',
+                          active
+                            ? 'bg-white border-[#ef3e3a] ring-2 ring-[#ef3e3a]/15 shadow-sm'
+                            : 'bg-white border-slate-200 hover:border-slate-300 hover:shadow-xs',
+                        )}
+                      >
+                        <div className="flex items-center justify-between gap-2 w-full">
+                          <span className="text-[10px] font-extrabold tracking-[0.06em] text-slate-500 uppercase">
+                            Ciclo {task.current_cycle}
+                          </span>
+                          <span className={badgeClass(statusVariant(task.status))}>
+                            {STATUS_LABEL[task.status]}
+                          </span>
+                        </div>
+                        <p className="text-[13.5px] font-semibold text-slate-900 line-clamp-2 leading-snug">
+                          {task.document_name}
+                        </p>
+                        <div className="flex items-center justify-between gap-2 text-[11.5px] text-slate-500">
+                          <span className="truncate">{task.researcher_name}</span>
+                          <span className="shrink-0 font-medium">
+                            {task.annexes?.length ?? 0} anexo(s)
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </aside>
+
+                {selectedTask && (
+                  <QualificationWorkspace
+                    key={`${selectedTask.id}-${selectedTask.updated_at}`}
+                    task={selectedTask}
+                    onChanged={reload}
+                    onOpenDocument={setViewingDoc}
+                  />
+                )}
+              </div>
+            )}
+          </>
         )}
       </div>
+
+      {viewingDoc && (
+        <DocumentModal
+          url={viewingDoc.url}
+          downloadUrl={viewingDoc.downloadUrl}
+          name={viewingDoc.name}
+          subtitle={viewingDoc.subtitle}
+          onClose={() => setViewingDoc(null)}
+        />
+      )}
     </div>
   );
 }

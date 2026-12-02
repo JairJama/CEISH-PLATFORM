@@ -5,10 +5,14 @@ import {
   Get,
   NotFoundException,
   Param,
+  Query,
+  Res,
   UseGuards,
 } from "@nestjs/common";
+import type { Response } from "express";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { MinioService } from "../../common/minio/minio.service";
+import { streamMinioDocument } from "../../common/minio/document-stream.util";
 import { AnnexDocumentService } from "../../common/annexes/annex-document.service";
 import { AuthGuard, RolesGuard } from "../../common/guards";
 import { CurrentUser } from "../../common/decorators";
@@ -23,11 +27,7 @@ export class AnnexesController {
     private readonly annexDocumentService: AnnexDocumentService,
   ) {}
 
-  @Get(":id/document")
-  async getAnnexDocument(
-    @Param("id") id: string,
-    @CurrentUser() user: SessionUser,
-  ) {
+  private async resolveAuthorizedAnnexDocument(id: string, user: SessionUser) {
     let annex = await this.prisma.researchAnnex.findUnique({
       where: { id },
       include: {
@@ -128,10 +128,39 @@ export class AnnexesController {
       );
     }
 
-    const url = await this.minioService.getPresignedUrl(annex.documentPath);
+    return {
+      documentPath: annex.documentPath,
+      documentName: annex.documentName ?? `Anexo-${annex.annexNumber}.docx`,
+    };
+  }
+
+  @Get(":id/document")
+  async getAnnexDocument(
+    @Param("id") id: string,
+    @CurrentUser() user: SessionUser,
+  ) {
+    const resolved = await this.resolveAuthorizedAnnexDocument(id, user);
+    const url = await this.minioService.getPresignedUrl(resolved.documentPath);
     return {
       url,
-      documentName: annex.documentName,
+      documentName: resolved.documentName,
     };
+  }
+
+  @Get(":id/document/raw")
+  async getAnnexDocumentRaw(
+    @Param("id") id: string,
+    @CurrentUser() user: SessionUser,
+    @Query("download") download: string | undefined,
+    @Res() res: Response,
+  ) {
+    const resolved = await this.resolveAuthorizedAnnexDocument(id, user);
+    await streamMinioDocument(
+      res,
+      this.minioService,
+      resolved.documentPath,
+      resolved.documentName,
+      download === "1" || download === "true",
+    );
   }
 }

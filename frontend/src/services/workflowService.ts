@@ -219,6 +219,10 @@ export const workflowService = {
     return apiGet(`/api/annexes/${id}/document`);
   },
 
+  getAnnexDocumentRawUrl(id: string, download = false): string {
+    return `/api/annexes/${id}/document/raw${download ? '?download=1' : ''}`;
+  },
+
   saveNoRiskDecision(id: string, annex27: Annex27Payload): Promise<{ result: string; message: string }> {
     return apiPatch(`/api/stratifications/${id}`, { annex27 });
   },
@@ -247,5 +251,9 @@ export const workflowService = {
   async getCorrectionDocumentUrl(cycleId: string): Promise<string> {
     const response = await apiGet<{ url: string }>(`/api/qualification-corrections/${cycleId}`);
     return response.url;
+  },
+
+  getCorrectionDocumentRawUrl(cycleId: string, download = false): string {
+    return `/api/qualification-corrections/${cycleId}/raw${download ? '?download=1' : ''}`;
   },
 };

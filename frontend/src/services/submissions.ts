@@ -73,4 +73,8 @@ export const submissionsService = {
   getResearchDocumentUrl(documentId: string): Promise<string> {
     return storageService.getResearchDocumentUrl(documentId);
   },
+
+  getResearchDocumentRawUrl(documentId: string, download = false): string {
+    return storageService.getResearchDocumentRawUrl(documentId, download);
+  },
 };

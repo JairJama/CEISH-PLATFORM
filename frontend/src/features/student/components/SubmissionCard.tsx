@@ -4,7 +4,8 @@ import { cn } from '../../../utils/cn';
 
 interface Props {
   submission: StudentSubmission;
-  onView: (documentId: string) => void;
+  onView: (documentId: string, documentName: string) => void;
+  onDownload: (documentId: string, documentName: string) => void;
   onEdit: () => void;
   onDelete: () => void;
   onSubmitCorrections: () => void;
@@ -67,7 +68,7 @@ const FILE_KIND_CLASSES = {
   DOC: 'border-slate-300 bg-slate-100 text-slate-700',
 } as const;
 
-export function SubmissionCard({ submission, onView, onEdit, onDelete, onSubmitCorrections }: Props) {
+export function SubmissionCard({ submission, onView, onDownload, onEdit, onDelete, onSubmitCorrections }: Props) {
   const status = STATUS_CONFIG[submission.status];
   const isReviewed = submission.status === 'reviewed';
   const canModify = submission.classificationStatus === 'awaiting-assignment'
@@ -134,9 +135,26 @@ export function SubmissionCard({ submission, onView, onEdit, onDelete, onSubmitC
                   <strong className="truncate text-slate-900 text-[12px]">{document.name}</strong>
                   <span className="text-slate-500 text-[10px]">{(document.sizeBytes / 1024 / 1024).toFixed(2)} MB</span>
                 </div>
-                <button className={btnClass('outline', 'min-h-[28px] px-2.5 py-1 shrink-0')} type="button" onClick={() => onView(document.id)}>
-                  Abrir
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    className={btnClass('outline', 'min-h-[28px] px-2.5 py-1')}
+                    type="button"
+                    onClick={() => onView(document.id, document.name)}
+                  >
+                    Visualizar
+                  </button>
+                  <button
+                    className={btnClass('ghost', 'min-h-[28px] px-2 py-1')}
+                    type="button"
+                    title="Descargar documento"
+                    aria-label={`Descargar ${document.name}`}
+                    onClick={() => onDownload(document.id, document.name)}
+                  >
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                      <path d="M8 2.5V10.5M8 10.5L5 7.5M8 10.5L11 7.5M3 13.5H13" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  </button>
+                </div>
               </li>
             );
           })}

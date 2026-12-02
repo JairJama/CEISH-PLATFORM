@@ -8,6 +8,7 @@ import {
   Param,
   PayloadTooLargeException,
   Post,
+  Query,
   Res,
   UploadedFile,
   UseGuards,
@@ -19,6 +20,7 @@ import { AuthGuard, RolesGuard } from "../../common/guards";
 import { CurrentUser, Roles } from "../../common/decorators";
 import type { SessionUser } from "../../common/auth/session.util";
 import { MinioService } from "../../common/minio/minio.service";
+import { streamMinioDocument } from "../../common/minio/document-stream.util";
 import { SubmissionsService } from "./submissions.service";
 
 const MAX_BYTES = 15 * 1024 * 1024; // 15 MB
@@ -36,15 +38,6 @@ function decodeMultipartFilename(filename: string): string {
   } catch {
     return filename;
   }
-}
-
-function documentDisposition(filename: string, inline: boolean): string {
-  const fallback = filename.replace(/[^\x20-\x7e]|["\\]/gu, "_");
-  const utf8 = encodeURIComponent(filename).replace(
-    /[!'()*]/g,
-    (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
-  );
-  return `${inline ? "inline" : "attachment"}; filename="${fallback}"; filename*=UTF-8''${utf8}`;
 }
 
 @Controller()
@@ -128,6 +121,36 @@ export class StorageController {
     return { url };
   }
 
+  @Get("submission-documents/:id/raw")
+  async getSubmissionDocumentRaw(
+    @Param("id") id: string,
+    @CurrentUser() user: SessionUser,
+    @Query("download") download: string | undefined,
+    @Res() res: Response,
+  ) {
+    const doc = await this.submissionsService.getSubmissionDocument(id);
+    if (!doc) throw new NotFoundException("Documento no encontrado");
+
+    const canAccess = await this.submissionsService.canAccessSubmission(
+      user.id,
+      user.role,
+      doc.submissionId,
+    );
+    if (!canAccess) {
+      throw new ForbiddenException(
+        "No tienes permiso para consultar este documento",
+      );
+    }
+
+    await streamMinioDocument(
+      res,
+      this.minioService,
+      doc.documentPath,
+      doc.documentName || "documento",
+      download === "1" || download === "true",
+    );
+  }
+
   @Get("documents/:id")
   async getDocumentUrl(
     @Param("id") submissionId: string,
@@ -155,6 +178,7 @@ export class StorageController {
   async getDocumentRaw(
     @Param("id") submissionId: string,
     @CurrentUser() user: SessionUser,
+    @Query("download") download: string | undefined,
     @Res() res: Response,
   ) {
     const canAccess = await this.submissionsService.canAccessSubmission(
@@ -171,28 +195,12 @@ export class StorageController {
     if (!sub || !sub.document_path)
       throw new NotFoundException("La entrega no tiene documento asociado");
 
-    try {
-      const stream = await this.minioService.getObjectStream(sub.document_path);
-      const filename = sub.document_name || "documento";
-      const isDocx = filename.toLowerCase().endsWith(".docx");
-      const isDoc = filename.toLowerCase().endsWith(".doc");
-
-      const mimeType = isDocx
-        ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-        : isDoc
-          ? "application/msword"
-          : "application/pdf";
-
-      res.setHeader("Content-Type", mimeType);
-      res.setHeader(
-        "Content-Disposition",
-        documentDisposition(filename, !isDocx && !isDoc),
-      );
-      stream.pipe(res);
-    } catch {
-      throw new NotFoundException(
-        "El documento no existe en el almacenamiento",
-      );
-    }
+    await streamMinioDocument(
+      res,
+      this.minioService,
+      sub.document_path,
+      sub.document_name || "documento",
+      download === "1" || download === "true",
+    );
   }
 }

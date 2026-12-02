@@ -2,6 +2,8 @@ import { useState, useEffect, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import type { User } from '../../../shared/types/platform.types';
 import { workflowService, type AdminResearchItem } from '../../../services/workflowService';
+import { storageService } from '../../../services/storage';
+import { DocumentModal } from '../../../shared/components/DocumentModal';
 import { badgeClass, btnClass, pageLayout, spinnerClass } from '../../../shared/components/common/ui';
 import { cn } from '../../../utils/cn';
 
@@ -25,6 +27,12 @@ export function ResearchRow({
 }) {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [viewingDoc, setViewingDoc] = useState<{
+    url: string;
+    downloadUrl: string;
+    name: string;
+    subtitle?: string;
+  } | null>(null);
   const canReassign = research.classification_status === 'awaiting-first' && !research.stratification_decided_at;
   const canReassignQualifier = Boolean(research.qualifier_id)
     && !['approved', 'cancelled', 'expired'].includes(research.qualification_status ?? '');
@@ -79,22 +87,28 @@ export function ResearchRow({
     }
   };
 
-  const openAnnex = async (annexId: string, download: boolean) => {
+  const openAnnex = async (
+    annex: AdminResearchItem['annexes'][number],
+    download: boolean,
+  ) => {
     setMessage(null);
-    try {
-      const document = await workflowService.getAnnexDocumentUrl(annexId);
-      if (download) {
-        const link = window.document.createElement('a');
-        link.href = document.url;
-        link.download = document.documentName;
-        link.rel = 'noopener';
-        link.click();
-      } else {
-        window.open(document.url, '_blank', 'noopener');
+    const rawUrl = workflowService.getAnnexDocumentRawUrl(annex.id);
+    const downloadUrl = workflowService.getAnnexDocumentRawUrl(annex.id, true);
+    const filename = annex.documentName || `Anexo-${annex.annexNumber}.docx`;
+    if (download) {
+      try {
+        await storageService.downloadFromApi(downloadUrl, filename);
+      } catch (cause) {
+        setMessage((cause as Error).message);
       }
-    } catch (cause) {
-      setMessage((cause as Error).message);
+      return;
     }
+    setViewingDoc({
+      url: rawUrl,
+      downloadUrl,
+      name: filename,
+      subtitle: `Anexo ${annex.annexNumber}${annex.revisionNumber ? ` · Revisión ${annex.revisionNumber}` : ''}`,
+    });
   };
 
   return (
@@ -188,7 +202,14 @@ export function ResearchRow({
         <div className="flex flex-wrap gap-2 pt-0.5">
           <button
             className={btnClass('outline')}
-            onClick={() => window.open(`/api/documents/${research.submission_id}/raw`, '_blank', 'noopener')}
+            onClick={() =>
+              setViewingDoc({
+                url: storageService.getRawUrl(research.submission_id),
+                downloadUrl: storageService.getRawUrl(research.submission_id, true),
+                name: research.document_name,
+                subtitle: `Investigación · ${research.researcher_name}`,
+              })
+            }
             type="button"
           >
             Ver investigación
@@ -215,10 +236,10 @@ export function ResearchRow({
                     {annex.createdAt ? ` · ${new Date(annex.createdAt).toLocaleDateString('es-EC')}` : ''}
                   </span>
                   <div className="flex items-center gap-2">
-                    <button className={btnClass('outline', 'min-h-[28px] px-2.5 py-1')} type="button" onClick={() => void openAnnex(annex.id, false)}>
+                    <button className={btnClass('outline', 'min-h-[28px] px-2.5 py-1')} type="button" onClick={() => void openAnnex(annex, false)}>
                       {annex.documentReady ? 'Visualizar' : 'Generar y visualizar'}
                     </button>
-                    <button className={btnClass('primary', 'min-h-[28px] px-2.5 py-1')} type="button" onClick={() => void openAnnex(annex.id, true)}>
+                    <button className={btnClass('primary', 'min-h-[28px] px-2.5 py-1')} type="button" onClick={() => void openAnnex(annex, true)}>
                       Descargar
                     </button>
                   </div>
@@ -229,6 +250,15 @@ export function ResearchRow({
         )}
         {message && <p className="text-[12px] text-slate-600" role="status">{message}</p>}
       </div>
+      {viewingDoc && (
+        <DocumentModal
+          url={viewingDoc.url}
+          downloadUrl={viewingDoc.downloadUrl}
+          name={viewingDoc.name}
+          subtitle={viewingDoc.subtitle}
+          onClose={() => setViewingDoc(null)}
+        />
+      )}
     </article>
   );
 }
