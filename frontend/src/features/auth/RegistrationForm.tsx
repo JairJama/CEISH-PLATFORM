@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import type { RegistrationRequest, RegistrationResult, ResearcherType } from '../../services/authService';
 import Button from '../../shared/components/common/Button';
 import Card from '../../shared/components/common/Card';
@@ -13,7 +13,10 @@ interface RegistrationFormProps {
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const cedulaPattern = /^\d{10}$/;
 
+const REDIRECT_DELAY_MS = 2500;
+
 const RegistrationForm: React.FC<RegistrationFormProps> = ({ onSubmit }) => {
+  const navigate = useNavigate();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [cedula, setCedula] = useState('');
@@ -69,6 +72,12 @@ const RegistrationForm: React.FC<RegistrationFormProps> = ({ onSubmit }) => {
     setSuccess(result.message ?? 'Solicitud enviada correctamente.');
   };
 
+  useEffect(() => {
+    if (!success) return;
+    const timeoutId = setTimeout(() => navigate('/login'), REDIRECT_DELAY_MS);
+    return () => clearTimeout(timeoutId);
+  }, [success, navigate]);
+
   return (
     <Card variant="elevated" padding="md">
       <div className="mb-5">
@@ -82,6 +91,24 @@ const RegistrationForm: React.FC<RegistrationFormProps> = ({ onSubmit }) => {
 
       <div className="h-0.5 mb-5 bg-gradient-to-r from-[#ef3e3a] to-transparent" />
 
+      {success ? (
+        <div
+          className="flex flex-col items-start gap-2.5 mb-5 px-3.5 py-3 rounded-[7px] border border-emerald-200 bg-emerald-50 text-emerald-800 text-[13px]"
+          role="status"
+        >
+          <div className="flex items-start gap-2.5">
+            <span aria-hidden="true">✓</span>
+            <p className="m-0">{success}</p>
+          </div>
+          <p className="m-0 text-emerald-700 text-[12px]">
+            Te redirigiremos al inicio de sesión en unos segundos.{' '}
+            <Link to="/login" className="font-semibold underline hover:text-emerald-900">
+              Ir ahora
+            </Link>
+          </p>
+        </div>
+      ) : (
+        <>
       {error && (
         <div
           className="flex items-start gap-2.5 mb-4 px-3.5 py-2.5 rounded-[7px] border border-red-200 bg-red-50 text-[#b91c1c] text-[13px]"
@@ -89,15 +116,6 @@ const RegistrationForm: React.FC<RegistrationFormProps> = ({ onSubmit }) => {
         >
           <span aria-hidden="true">⚠️</span>
           <p>{error}</p>
-        </div>
-      )}
-      {success && (
-        <div
-          className="flex items-start gap-2.5 mb-4 px-3.5 py-2.5 rounded-[7px] border border-emerald-200 bg-emerald-50 text-emerald-800 text-[13px]"
-          role="status"
-        >
-          <span aria-hidden="true">✓</span>
-          <p>{success}</p>
         </div>
       )}
 
@@ -227,6 +245,8 @@ const RegistrationForm: React.FC<RegistrationFormProps> = ({ onSubmit }) => {
           {isLoading ? 'Enviando…' : 'Enviar solicitud'}
         </Button>
       </form>
+        </>
+      )}
 
       <div className="pt-4 border-t border-slate-200 text-slate-500 text-xs text-center">
         <p>
