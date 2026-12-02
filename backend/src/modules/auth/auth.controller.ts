@@ -66,9 +66,7 @@ class RegisterRequestDto {
   researcherType!: "internal" | "external";
 
   @ValidateIf(
-    (request: RegisterRequestDto) =>
-      request.researcherType === "external" ||
-      request.affiliation !== undefined,
+    (request: RegisterRequestDto) => request.researcherType === "external",
   )
   @IsString()
   @IsNotEmpty()
