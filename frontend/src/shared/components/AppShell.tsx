@@ -225,17 +225,7 @@ export function AppShell() {
               <strong className="text-slate-800 font-semibold">{activeItem.label}</strong>
             )}
           </div>
-          <div className="flex items-center gap-5">
-            <button
-              className="relative grid w-[22px] h-6 place-items-center text-slate-500 hover:text-slate-800 transition-colors"
-              aria-label="Notificaciones"
-              type="button"
-            >
-              <svg width="19" height="19" viewBox="0 0 19 19" fill="none">
-                <path d="M15.5 8.1c0-3.4-1.8-5.6-5-5.6s-5 2.2-5 5.6c0 3.8-1.5 4.7-1.5 5.6h13c0-.9-1.5-1.8-1.5-5.6zM8.4 16.3h4.2" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              <i className="absolute top-0.5 right-0 w-1.5 h-1.5 border border-white rounded-full bg-[#ef3e3a]" />
-            </button>
+          <div className="flex items-center">
             <span className="grid w-[29px] h-[29px] place-items-center rounded-full bg-red-100 text-[#d92f2c] text-[10px] font-extrabold">
               {currentUser.name.charAt(0)}
             </span>
