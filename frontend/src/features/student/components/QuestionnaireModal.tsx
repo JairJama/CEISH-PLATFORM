@@ -1,11 +1,11 @@
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   OTHER_ANSWER_SUFFIX,
-  OTHER_OPTION,
   SAMPLE_SIZE_SUFFIX,
   hasOtherAnswer,
   isQuestionVisible,
   isQuestionnaireAnswerEmpty,
+  questionnaireAnswerId,
   questionnaireQuestions,
   type QuestionnaireAnswer,
   type QuestionnaireAnswers,
@@ -15,7 +15,7 @@ import { btnClass } from '../../../shared/components/common/ui';
 import { cn } from '../../../utils/cn';
 import { submissionsService } from '../../../services/submissions';
 import { ResearchUploadFields } from './ResearchUploadFields';
-import { SampleSizeCalculator } from './SampleSizeCalculator';
+import { QuestionnaireQuestionCard } from './QuestionnaireQuestionCard';
 
 interface Props {
   onCancel: () => void;
@@ -25,10 +25,6 @@ interface Props {
     title: string;
     comment: string;
   }) => Promise<void>;
-}
-
-function answerId(question: QuestionnaireQuestion): string {
-  return `questionnaire-question-${question.id}`;
 }
 
 const DEMO_TITLE = 'Protocolo de prueba para envio de investigacion';
@@ -104,6 +100,7 @@ function createDemoPdf(): File {
 
 function questionHasError(question: QuestionnaireQuestion, answers: QuestionnaireAnswers): boolean {
   if (!isQuestionVisible(question, answers)) return false;
+  if (question.id === 'q10' && answers.q10_none === 'SI') return false;
   if (isQuestionnaireAnswerEmpty(answers[question.id])) return true;
   if (question.allowOther && hasOtherAnswer(answers, question.id)) {
     const detail = answers[`${question.id}${OTHER_ANSWER_SUFFIX}`];
@@ -124,6 +121,12 @@ function buildAnswers(
   const sanitized: QuestionnaireAnswers = {};
   for (const question of questions) {
     const value = answers[question.id];
+
+    if (question.id === 'q10' && answers.q10_none === 'SI') {
+      sanitized.q10_none = 'SI';
+      continue;
+    }
+
     if (value === undefined) continue;
 
     if (question.type === 'cards' && Array.isArray(value)) {
@@ -174,7 +177,11 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
     ? Math.round((answeredCount / visibleQuestions.length) * 100)
     : 0;
 
-  const setAnswer = (questionId: string, value: QuestionnaireAnswer) => {
+  // Actualiza una respuesta y limpia en cascada las preguntas condicionales
+  // que dejan de ser visibles como consecuencia del cambio. Se mantiene
+  // estable (sin depender de `answers`) para que las tarjetas memoizadas no
+  // pierdan su memoización en cada tecla.
+  const setAnswer = useCallback((questionId: string, value: QuestionnaireAnswer) => {
     setAnswers((current) => {
       const next = { ...current, [questionId]: value };
       let changed = true;
@@ -197,48 +204,80 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
     setInvalidIds((current) => current.filter((id) => id !== questionId));
     setError(null);
     if (questionId === 'q10') setMissingCedulas(null);
-  };
+  }, []);
 
-  const setOtherAnswer = (questionId: string, value: string) => {
+  const setOtherAnswer = useCallback((questionId: string, value: string) => {
     setAnswers((current) => ({ ...current, [`${questionId}${OTHER_ANSWER_SUFFIX}`]: value }));
     setInvalidIds((current) => current.filter((id) => id !== questionId));
     setError(null);
-  };
+  }, []);
 
-  const toggleMultiple = (question: QuestionnaireQuestion, option: string) => {
-    const current = answers[question.id];
-    const values = Array.isArray(current) ? current : [];
-    const next = values.includes(option)
-      ? values.filter((value) => value !== option)
-      : [...values, option];
-    setAnswer(question.id, next);
-    if (!next.includes(OTHER_OPTION)) {
-      setAnswers((previous) => {
-        const copy = { ...previous };
-        delete copy[`${question.id}${OTHER_ANSWER_SUFFIX}`];
-        return copy;
-      });
-    }
-  };
+  const toggleMultiple = useCallback((question: QuestionnaireQuestion, option: string) => {
+    const hasNoApplica = question.options?.includes('NO APLICA') ?? false;
+    setAnswers((current) => {
+      const existing = current[question.id];
+      const values = Array.isArray(existing) ? existing : [];
+      let nextValues: string[];
+      if (hasNoApplica && option === 'NO APLICA') {
+        nextValues = values.includes('NO APLICA') ? [] : ['NO APLICA'];
+      } else if (hasNoApplica && values.includes('NO APLICA')) {
+        nextValues = [option];
+      } else {
+        nextValues = values.includes(option)
+          ? values.filter((item) => item !== option)
+          : [...values, option];
+      }
+      const next = { ...current, [question.id]: nextValues };
+      if (!nextValues.includes('Otras')) delete next[`${question.id}${OTHER_ANSWER_SUFFIX}`];
+      return next;
+    });
+    setInvalidIds((current) => current.filter((id) => id !== question.id));
+    setError(null);
+  }, []);
 
-  const updateCard = (question: QuestionnaireQuestion, index: number, value: string) => {
-    const current = answers[question.id];
-    const items = Array.isArray(current) && current.length > 0 ? [...current] : [''];
-    items[index] = value;
-    setAnswer(question.id, items);
-  };
+  const updateCard = useCallback((question: QuestionnaireQuestion, index: number, value: string) => {
+    setAnswers((current) => {
+      const existing = current[question.id];
+      const items = Array.isArray(existing) && existing.length > 0 ? [...existing] : [''];
+      items[index] = value;
+      return { ...current, [question.id]: items };
+    });
+    setInvalidIds((current) => current.filter((id) => id !== question.id));
+    setError(null);
+    if (question.id === 'q10') setMissingCedulas(null);
+  }, []);
 
-  const addCard = (question: QuestionnaireQuestion) => {
-    const current = answers[question.id];
-    const items = Array.isArray(current) ? current : [];
-    setAnswer(question.id, [...items, '']);
-  };
+  const addCard = useCallback((question: QuestionnaireQuestion) => {
+    setAnswers((current) => {
+      const existing = current[question.id];
+      const items = Array.isArray(existing) ? existing : [];
+      return { ...current, [question.id]: [...items, ''] };
+    });
+  }, []);
 
-  const removeCard = (question: QuestionnaireQuestion, index: number) => {
-    const current = answers[question.id];
-    const items = Array.isArray(current) ? current : [];
-    setAnswer(question.id, items.filter((_, itemIndex) => itemIndex !== index));
-  };
+  const removeCard = useCallback((question: QuestionnaireQuestion, index: number) => {
+    setAnswers((current) => {
+      const existing = current[question.id];
+      const items = Array.isArray(existing) ? existing : [];
+      return { ...current, [question.id]: items.filter((_, itemIndex) => itemIndex !== index) };
+    });
+  }, []);
+
+  const toggleCollaboratorsNone = useCallback((checked: boolean) => {
+    setAnswers((current) => {
+      const next = { ...current };
+      if (checked) {
+        next.q10_none = 'SI';
+        next.q10 = [];
+      } else {
+        delete next.q10_none;
+      }
+      return next;
+    });
+    setInvalidIds((current) => current.filter((id) => id !== 'q10'));
+    setError(null);
+    setMissingCedulas(null);
+  }, []);
 
   const fillDemoData = () => {
     setAnswers(buildDemoAnswers());
@@ -264,7 +303,7 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
       const missingData = invalid.length + (missingTitle ? 1 : 0) + (missingFiles ? 1 : 0);
       setError(`Faltan ${missingData} dato(s) obligatorio(s). Revisa lo marcado en el cuestionario y en la sección de documentos.`);
       if (invalid.length > 0) {
-        document.getElementById(answerId(questionnaireQuestions.find((q) => q.id === invalid[0])!))
+        document.getElementById(questionnaireAnswerId(questionnaireQuestions.find((q) => q.id === invalid[0])!))
           ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       } else {
         uploadRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -284,7 +323,7 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
           const missing = await submissionsService.checkCedulas(cedulas);
           if (missing.length > 0) {
             setMissingCedulas(missing);
-            document.getElementById(answerId(questionnaireQuestions.find((q) => q.id === 'q10')!))
+            document.getElementById(questionnaireAnswerId(questionnaireQuestions.find((q) => q.id === 'q10')!))
               ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
             return;
           }
@@ -322,9 +361,6 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
     setMissingCedulas(null);
     void handleSubmit(true);
   };
-
-  const inputBaseClass =
-    'w-full mt-3.5 px-3 py-2.5 border border-slate-300 rounded-[7px] bg-white text-slate-900 text-[13px] outline-none transition focus:border-[#ef3e3a] focus:ring-3 focus:ring-[#ef3e3a]/15 placeholder:text-slate-400';
 
   return (
     <div className="fixed inset-0 z-[1200] flex items-center justify-center sm:p-4 bg-slate-900/55 backdrop-blur-[6px]" role="presentation">
@@ -406,203 +442,26 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
         <div className="flex-1 overflow-y-auto px-3.5 sm:px-7 pt-4 sm:pt-[22px] pb-3" ref={bodyRef}>
           <div className="max-w-[1040px] mx-auto">
             <ol className="grid gap-3.5 p-0 list-none">
-              {visibleQuestions.map((question, questionIndex) => {
-                const displayNumber = questionIndex + 1;
-                const isInvalid = invalidIds.includes(question.id);
-                const value = answers[question.id];
-                const cardItems = Array.isArray(value) ? value : [];
-                const cardRows = cardItems.length > 0 ? cardItems : [''];
-
-                return (
-                  <li
-                    className={cn(
-                      'p-3.5 sm:p-[18px] border rounded-[10px] bg-white shadow-2xs transition-all',
-                      isInvalid
-                        ? 'border-red-400 ring-3 ring-[#ef3e3a]/15'
-                        : 'border-slate-200',
-                    )}
-                    id={answerId(question)}
-                    key={question.id}
-                  >
-                    <div className="flex items-start gap-3">
-                      <span className="grid shrink-0 w-7 h-7 place-items-center border border-red-200 rounded-[7px] bg-red-50 text-[#ef3e3a] text-[12px] font-extrabold">
-                        {displayNumber}
-                      </span>
-                      <div>
-                        <p className="m-0 text-slate-900 text-[13px] font-semibold leading-relaxed break-words">
-                          {question.label}
-                        </p>
-                        <span className="block mt-1 text-slate-400 text-[10px] tracking-[0.04em] uppercase">
-                          Respuesta necesaria
-                        </span>
-                      </div>
-                    </div>
-
-                    {question.type === 'single' && (
-                      <div className="grid gap-2 mt-3.5 sm:pl-10" role="radiogroup" aria-label={`Pregunta ${displayNumber}`}>
-                        {[...(question.options ?? []), ...(question.allowOther ? [OTHER_OPTION] : [])].map((option) => {
-                          const selected = value === option;
-                          return (
-                            <label
-                              className={cn(
-                                'flex items-start gap-2.5 px-3 py-2.5 border rounded-[7px] text-[12px] leading-normal cursor-pointer transition-colors',
-                                selected
-                                  ? 'border-[#ef3e3a] bg-red-50/70 text-slate-900 font-medium'
-                                  : 'border-slate-200 bg-slate-50/60 text-slate-700 hover:border-slate-300 hover:bg-slate-100/70',
-                              )}
-                              key={option}
-                            >
-                              <input
-                                type="radio"
-                                name={question.id}
-                                value={option}
-                                checked={selected}
-                                onChange={() => setAnswer(question.id, option)}
-                                className="shrink-0 mt-0.5 accent-[#ef3e3a]"
-                              />
-                              <span>{option}</span>
-                            </label>
-                          );
-                        })}
-                      </div>
-                    )}
-
-                    {question.type === 'multiple' && (
-                      <div className="grid gap-2 mt-3.5 sm:pl-10" aria-label={`Pregunta ${displayNumber}`}>
-                        {[...(question.options ?? []), ...(question.allowOther ? [OTHER_OPTION] : [])].map((option) => {
-                          const selected = Array.isArray(value) && value.includes(option);
-                          return (
-                            <label
-                              className={cn(
-                                'flex items-start gap-2.5 px-3 py-2.5 border rounded-[7px] text-[12px] leading-normal cursor-pointer transition-colors',
-                                selected
-                                  ? 'border-[#ef3e3a] bg-red-50/70 text-slate-900 font-medium'
-                                  : 'border-slate-200 bg-slate-50/60 text-slate-700 hover:border-slate-300 hover:bg-slate-100/70',
-                              )}
-                              key={option}
-                            >
-                              <input
-                                type="checkbox"
-                                value={option}
-                                checked={selected}
-                                onChange={() => toggleMultiple(question, option)}
-                                className="shrink-0 mt-0.5 accent-[#ef3e3a]"
-                              />
-                              <span>{option}</span>
-                            </label>
-                          );
-                        })}
-                      </div>
-                    )}
-
-                    {question.type === 'cards' && (
-                      <div className="flex flex-col gap-2 mt-3.5 sm:pl-10" aria-label={`Pregunta ${displayNumber}`}>
-                        {cardRows.map((item, index) => (
-                          <div
-                            className="flex items-center gap-2 p-2.5 border border-slate-200 rounded-[7px] bg-slate-50/60"
-                            key={`${question.id}-card-${index}`}
-                          >
-                            <span className="grid shrink-0 w-6 h-6 place-items-center rounded-full border border-red-200 bg-white text-[#ef3e3a] text-[10px] font-extrabold">
-                              {index + 1}
-                            </span>
-                            <input
-                              className="flex-1 w-full px-2.5 py-2 border border-slate-300 rounded-[7px] bg-white text-slate-900 text-[12px] outline-none transition focus:border-[#ef3e3a] focus:ring-3 focus:ring-[#ef3e3a]/15 placeholder:text-slate-400"
-                              type="text"
-                              inputMode={question.id === 'q10' ? 'numeric' : undefined}
-                              maxLength={question.id === 'q10' ? 10 : undefined}
-                              value={item}
-                              onChange={(event) => {
-                                const raw = event.target.value;
-                                const next = question.id === 'q10' ? raw.replace(/\D/g, '').slice(0, 10) : raw;
-                                updateCard(question, index, next);
-                              }}
-                              placeholder={
-                                question.id === 'q10'
-                                  ? 'Número de cédula (10 dígitos)'
-                                  : 'Escribe el nombre y agrega otra tarjeta si es necesario'
-                              }
-                            />
-                            {cardItems.length > 0 && (
-                              <button
-                                className="grid shrink-0 w-8 h-8 place-items-center border border-slate-300 rounded-[7px] bg-white text-slate-500 cursor-pointer transition-colors hover:border-red-300 hover:bg-red-50 hover:text-[#d92f2c]"
-                                type="button"
-                                onClick={() => removeCard(question, index)}
-                                aria-label={`Quitar elemento ${index + 1}`}
-                              >
-                                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-                                  <path d="M3.5 3.5l7 7M10.5 3.5l-7 7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-                                </svg>
-                              </button>
-                            )}
-                          </div>
-                        ))}
-                        <button
-                          className={btnClass('outline', 'self-start')}
-                          type="button"
-                          onClick={() => addCard(question)}
-                        >
-                          <svg width="13" height="13" viewBox="0 0 13 13" fill="none" aria-hidden="true">
-                            <path d="M6.5 2v9M2 6.5h9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                          </svg>
-                          Agregar otra
-                        </button>
-                      </div>
-                    )}
-
-                    {question.type === 'text' && (
-                      <input
-                        className={inputBaseClass}
-                        type="text"
-                        value={typeof value === 'string' ? value : ''}
-                        onChange={(event) => setAnswer(question.id, event.target.value)}
-                        placeholder="Escriba su respuesta"
-                      />
-                    )}
-
-                    {question.type === 'textarea' && (
-                      <textarea
-                        className={cn(inputBaseClass, 'min-h-[110px] resize-y leading-relaxed')}
-                        value={typeof value === 'string' ? value : ''}
-                        onChange={(event) => setAnswer(question.id, event.target.value)}
-                        placeholder="Escriba su respuesta"
-                        rows={5}
-                      />
-                    )}
-
-                    {question.type === 'date' && (
-                      <input
-                        className={cn(inputBaseClass, 'max-w-[240px]')}
-                        type="date"
-                        value={typeof value === 'string' ? value : ''}
-                        onChange={(event) => setAnswer(question.id, event.target.value)}
-                      />
-                    )}
-
-                    {question.calculator && (
-                      <SampleSizeCalculator
-                        sampleSize={typeof answers[`${question.id}${SAMPLE_SIZE_SUFFIX}`] === 'string'
-                          ? answers[`${question.id}${SAMPLE_SIZE_SUFFIX}`] as string
-                          : ''}
-                        onSampleSizeChange={(sampleSize) => setAnswer(`${question.id}${SAMPLE_SIZE_SUFFIX}`, sampleSize)}
-                      />
-                    )}
-
-                    {question.allowOther && hasOtherAnswer(answers, question.id) && (
-                      <input
-                        className={cn(inputBaseClass, 'border-red-300 bg-red-50/40')}
-                        type="text"
-                        value={typeof answers[`${question.id}${OTHER_ANSWER_SUFFIX}`] === 'string'
-                          ? answers[`${question.id}${OTHER_ANSWER_SUFFIX}`] as string
-                          : ''}
-                        onChange={(event) => setOtherAnswer(question.id, event.target.value)}
-                        placeholder="Detalle la opción Otras"
-                      />
-                    )}
-
-                    {isInvalid && <p className="mt-2.5 text-[#d92f2c] text-[11px] font-medium">Esta pregunta es obligatoria.</p>}
-                  </li>
-                );
-              })}
+              {visibleQuestions.map((question, questionIndex) => (
+                <QuestionnaireQuestionCard
+                  key={question.id}
+                  question={question}
+                  displayNumber={questionIndex + 1}
+                  isInvalid={invalidIds.includes(question.id)}
+                  value={answers[question.id]}
+                  otherValue={answers[`${question.id}${OTHER_ANSWER_SUFFIX}`] as string | undefined}
+                  sampleValue={answers[`${question.id}${SAMPLE_SIZE_SUFFIX}`] as string | undefined}
+                  collaboratorsNone={question.id === 'q10' && answers.q10_none === 'SI'}
+                  onAnswer={setAnswer}
+                  onOtherAnswer={setOtherAnswer}
+                  onToggleMultiple={toggleMultiple}
+                  onUpdateCard={updateCard}
+                  onAddCard={addCard}
+                  onRemoveCard={removeCard}
+                  onSampleSizeChange={setAnswer}
+                  onToggleCollaboratorsNone={toggleCollaboratorsNone}
+                />
+              ))}
             </ol>
 
             <section

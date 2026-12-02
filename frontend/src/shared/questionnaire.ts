@@ -736,6 +736,10 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
 ];
 
+export function questionnaireAnswerId(question: QuestionnaireQuestion): string {
+  return `questionnaire-question-${question.id}`;
+}
+
 export function questionnaireQuestionById(id: string): QuestionnaireQuestion | undefined {
   return questionnaireQuestions.find((question) => question.id === id);
 }
@@ -818,6 +822,9 @@ export function formatQuestionnaireAnswer(
   question: QuestionnaireQuestion,
   answers: QuestionnaireAnswers,
 ): string {
+  if (question.id === 'q10' && answers.q10_none === 'SI') {
+    return 'No tiene otros investigadores o colaboradores';
+  }
   const value = answers[question.id];
   const base = Array.isArray(value)
     ? value.filter((item) => item.trim().length > 0).join(question.type === 'cards' ? '\n' : ', ')

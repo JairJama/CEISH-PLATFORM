@@ -80,6 +80,7 @@ const CONDITIONAL_QUESTIONNAIRE_IDS: Record<
     normalizeAnswer(answers.q64).startsWith("ALMACENADOS DE FORMA INDEFINIDA"),
   q68: (answers) => normalizeAnswer(answers.q67) === "SÍ",
   q69: (answers) => normalizeAnswer(answers.q67) === "SÍ",
+  q10: (answers) => normalizeAnswer(answers.q10_none) !== "SI",
 };
 
 function answerItems(value: unknown): string[] {
