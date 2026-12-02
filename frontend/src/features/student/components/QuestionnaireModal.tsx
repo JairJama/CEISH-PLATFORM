@@ -406,7 +406,8 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
         <div className="flex-1 overflow-y-auto px-3.5 sm:px-7 pt-4 sm:pt-[22px] pb-3" ref={bodyRef}>
           <div className="max-w-[1040px] mx-auto">
             <ol className="grid gap-3.5 p-0 list-none">
-              {visibleQuestions.map((question) => {
+              {visibleQuestions.map((question, questionIndex) => {
+                const displayNumber = questionIndex + 1;
                 const isInvalid = invalidIds.includes(question.id);
                 const value = answers[question.id];
                 const cardItems = Array.isArray(value) ? value : [];
@@ -425,7 +426,7 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
                   >
                     <div className="flex items-start gap-3">
                       <span className="grid shrink-0 w-7 h-7 place-items-center border border-red-200 rounded-[7px] bg-red-50 text-[#ef3e3a] text-[12px] font-extrabold">
-                        {question.number}
+                        {displayNumber}
                       </span>
                       <div>
                         <p className="m-0 text-slate-900 text-[13px] font-semibold leading-relaxed break-words">
@@ -438,7 +439,7 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
                     </div>
 
                     {question.type === 'single' && (
-                      <div className="grid gap-2 mt-3.5 sm:pl-10" role="radiogroup" aria-label={`Pregunta ${question.number}`}>
+                      <div className="grid gap-2 mt-3.5 sm:pl-10" role="radiogroup" aria-label={`Pregunta ${displayNumber}`}>
                         {[...(question.options ?? []), ...(question.allowOther ? [OTHER_OPTION] : [])].map((option) => {
                           const selected = value === option;
                           return (
@@ -467,7 +468,7 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
                     )}
 
                     {question.type === 'multiple' && (
-                      <div className="grid gap-2 mt-3.5 sm:pl-10" aria-label={`Pregunta ${question.number}`}>
+                      <div className="grid gap-2 mt-3.5 sm:pl-10" aria-label={`Pregunta ${displayNumber}`}>
                         {[...(question.options ?? []), ...(question.allowOther ? [OTHER_OPTION] : [])].map((option) => {
                           const selected = Array.isArray(value) && value.includes(option);
                           return (
@@ -495,7 +496,7 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
                     )}
 
                     {question.type === 'cards' && (
-                      <div className="flex flex-col gap-2 mt-3.5 sm:pl-10" aria-label={`Pregunta ${question.number}`}>
+                      <div className="flex flex-col gap-2 mt-3.5 sm:pl-10" aria-label={`Pregunta ${displayNumber}`}>
                         {cardRows.map((item, index) => (
                           <div
                             className="flex items-center gap-2 p-2.5 border border-slate-200 rounded-[7px] bg-slate-50/60"

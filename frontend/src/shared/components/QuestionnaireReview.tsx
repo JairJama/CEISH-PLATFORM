@@ -86,7 +86,8 @@ export function QuestionnaireReview({ answers, mode = 'answers', onModeChange }:
         <p className="text-slate-500 text-[13px]">Esta investigación no tiene respuestas registradas.</p>
       ) : (
         <ol className="grid gap-2.5 m-0 p-0 list-none">
-          {visibleQuestions.map((question) => {
+          {visibleQuestions.map((question, questionIndex) => {
+            const displayNumber = questionIndex + 1;
             const options = [
               ...(question.options ?? []),
               ...(question.allowOther ? [OTHER_OPTION] : []),
@@ -97,7 +98,7 @@ export function QuestionnaireReview({ answers, mode = 'answers', onModeChange }:
               <li key={question.id} className="px-3.5 py-3 border border-slate-200 rounded-md bg-white">
                 <div className="flex items-start gap-2.5">
                   <span className="grid w-6 h-6 shrink-0 place-items-center rounded-md bg-red-50 border border-red-200 text-[#ef3e3a] text-[10px] font-extrabold">
-                    {question.number}
+                    {displayNumber}
                   </span>
                   <div className="min-w-0">
                     <strong className="text-slate-800 text-[12px] font-semibold leading-normal break-words">
@@ -112,7 +113,7 @@ export function QuestionnaireReview({ answers, mode = 'answers', onModeChange }:
                 </div>
 
                 {mode === 'full' && options.length > 0 && (
-                  <ul className="grid gap-1.5 mt-3 sm:ml-[34px] m-0 p-0 list-none" aria-label={`Opciones de la pregunta ${question.number}`}>
+                  <ul className="grid gap-1.5 mt-3 sm:ml-[34px] m-0 p-0 list-none" aria-label={`Opciones de la pregunta ${displayNumber}`}>
                     {options.map((option) => {
                       const selected = isOptionSelected(question, safeAnswers, option);
                       const otherDetail = option === OTHER_OPTION && hasOtherAnswer(safeAnswers, question.id)
