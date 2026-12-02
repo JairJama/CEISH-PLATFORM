@@ -20,6 +20,11 @@ export const submissionsService = {
     return platformService.getSubmissionsForStudent();
   },
 
+  /** Cédulas de la pregunta 8 que todavía no corresponden a ningún usuario registrado. */
+  checkCedulas(cedulas: string[]): Promise<string[]> {
+    return platformService.checkCedulas(cedulas);
+  },
+
   /** Sube el conjunto documental y crea la investigación. */
   async createWithDocuments(
     studentId: string,

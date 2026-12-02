@@ -141,7 +141,7 @@ function validateQuestionnaire(
   );
   if (invalidCedulas.length > 0) {
     throw new BadRequestException(
-      "La pregunta 8 debe contener números de cédula de 10 dígitos separados por ';'",
+      "La pregunta 8 debe contener números de cédula de 10 dígitos (una cédula por tarjeta)",
     );
   }
 }
@@ -174,6 +174,19 @@ export interface UpdateSubmissionDto {
 @Injectable()
 export class SubmissionsService {
   constructor(private readonly prisma: PrismaService) {}
+
+  async findMissingCedulas(cedulas: string[]): Promise<string[]> {
+    const unique = Array.from(
+      new Set(cedulas.map((c) => c.trim()).filter((c) => isValidCedula(c))),
+    );
+    if (unique.length === 0) return [];
+    const found = await this.prisma.user.findMany({
+      where: { cedula: { in: unique } },
+      select: { cedula: true },
+    });
+    const foundSet = new Set(found.map((u) => u.cedula));
+    return unique.filter((cedula) => !foundSet.has(cedula));
+  }
 
   private mapSubmission(sub: any) {
     if (!sub) return null;

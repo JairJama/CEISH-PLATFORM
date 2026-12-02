@@ -209,6 +209,15 @@ export const platformService = {
     return data.map(mapSubmission);
   },
 
+  /** Cédulas (de la pregunta 8) que aún no corresponden a ningún usuario registrado. */
+  async checkCedulas(cedulas: string[]): Promise<string[]> {
+    if (cedulas.length === 0) return [];
+    const data = await apiGet<{ missing: string[] }>(
+      `/api/submissions/check-cedulas?cedulas=${encodeURIComponent(cedulas.join(','))}`,
+    );
+    return data.missing;
+  },
+
   async createSubmission(
     studentId: string,
     researchType: StudentSubmission['researchType'],

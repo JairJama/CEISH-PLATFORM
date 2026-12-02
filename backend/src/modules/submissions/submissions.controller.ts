@@ -92,6 +92,17 @@ export class SubmissionsController {
     });
   }
 
+  @Get("check-cedulas")
+  @Roles("student")
+  async checkCedulas(@Query("cedulas") cedulas?: string) {
+    const list = (cedulas ?? "")
+      .split(",")
+      .map((item) => item.trim())
+      .filter((item) => item.length > 0);
+    const missing = await this.submissionsService.findMissingCedulas(list);
+    return { missing };
+  }
+
   @Get(":id")
   async getSubmission(
     @Param("id") id: string,

@@ -13,6 +13,7 @@ import {
 } from '../../../shared/questionnaire';
 import { btnClass } from '../../../shared/components/common/ui';
 import { cn } from '../../../utils/cn';
+import { submissionsService } from '../../../services/submissions';
 import { ResearchUploadFields } from './ResearchUploadFields';
 import { SampleSizeCalculator } from './SampleSizeCalculator';
 
@@ -38,13 +39,13 @@ function defaultDemoAnswer(question: QuestionnaireQuestion): QuestionnaireAnswer
     const fallback = question.options?.includes('NO APLICA') ? 'NO APLICA' : question.options?.[0];
     return fallback ? [fallback] : ['NO APLICA'];
   }
+  if (question.id === 'q10') return ['1234567890', '0987654321'];
   if (question.type === 'cards') return ['ULEAM MANTA'];
   if (question.type === 'date') return question.id === 'q9' ? '2027-09-30' : '2027-03-01';
   if (question.type === 'textarea') {
     return 'Poblacion de estudio: estudiantes de odontologia de la ULEAM. Muestra: 120 participantes seleccionados por muestreo aleatorio simple.';
   }
   if (question.options?.length) return question.options[0];
-  if (question.id === 'q10') return '1234567890; 0987654321';
   if (question.id === 'q21') return '500';
   if (question.id === 'q22') return DEMO_TITLE.toUpperCase();
   if (question.id === 'q23') return 'Determinar la percepcion de los participantes sobre el protocolo de prueba.';
@@ -108,6 +109,11 @@ function questionHasError(question: QuestionnaireQuestion, answers: Questionnair
     const detail = answers[`${question.id}${OTHER_ANSWER_SUFFIX}`];
     return typeof detail !== 'string' || detail.trim().length === 0;
   }
+  if (question.id === 'q10') {
+    const value = answers[question.id];
+    const items = Array.isArray(value) ? value : [];
+    return items.some((item) => item.trim().length > 0 && !/^\d{10}$/.test(item.trim()));
+  }
   return false;
 }
 
@@ -154,6 +160,8 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
   const [uploadInvalid, setUploadInvalid] = useState({ title: false, files: false });
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [checkingCedulas, setCheckingCedulas] = useState(false);
+  const [missingCedulas, setMissingCedulas] = useState<string[] | null>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const uploadRef = useRef<HTMLElement>(null);
 
@@ -188,6 +196,7 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
     });
     setInvalidIds((current) => current.filter((id) => id !== questionId));
     setError(null);
+    if (questionId === 'q10') setMissingCedulas(null);
   };
 
   const setOtherAnswer = (questionId: string, value: string) => {
@@ -241,7 +250,7 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
     setError(null);
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (skipCedulaCheck = false) => {
     const invalid = visibleQuestions
       .filter((question) => questionHasError(question, answers))
       .map((question) => question.id);
@@ -263,6 +272,31 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
       return;
     }
 
+    if (!skipCedulaCheck) {
+      const q10Value = answers.q10;
+      const cedulas = (Array.isArray(q10Value) ? q10Value : [])
+        .map((item) => item.trim())
+        .filter((item) => item.length > 0);
+      if (cedulas.length > 0) {
+        setCheckingCedulas(true);
+        setError(null);
+        try {
+          const missing = await submissionsService.checkCedulas(cedulas);
+          if (missing.length > 0) {
+            setMissingCedulas(missing);
+            document.getElementById(answerId(questionnaireQuestions.find((q) => q.id === 'q10')!))
+              ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            return;
+          }
+        } catch {
+          // Si la verificación falla (p. ej. sin conexión), no bloqueamos el
+          // envío: el backend igual valida el formato al crear la investigación.
+        } finally {
+          setCheckingCedulas(false);
+        }
+      }
+    }
+
     setSubmitting(true);
     setError(null);
     try {
@@ -278,6 +312,15 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleReviewCedulas = () => {
+    setMissingCedulas(null);
+  };
+
+  const handleConfirmCedulasAnyway = () => {
+    setMissingCedulas(null);
+    void handleSubmit(true);
   };
 
   const inputBaseClass =
@@ -336,6 +379,27 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
             role="alert"
           >
             {error}
+          </div>
+        )}
+
+        {missingCedulas && missingCedulas.length > 0 && (
+          <div
+            className="flex flex-col gap-2.5 mx-4 sm:mx-7 mt-3 sm:mt-4 px-3.5 py-3 border border-amber-200 rounded-[7px] bg-amber-50 text-amber-900 text-[13px]"
+            role="alert"
+          >
+            <p className="m-0">
+              Los siguientes números de cédula no se encuentran en el sistema:{' '}
+              <strong>{missingCedulas.join(', ')}</strong>. Revísalos o, si están correctos, se vincularán
+              automáticamente cuando esa persona se registre.
+            </p>
+            <div className="flex gap-2 self-start">
+              <button className={btnClass('outline')} type="button" onClick={handleReviewCedulas}>
+                Revisar
+              </button>
+              <button className={btnClass('primary')} type="button" onClick={handleConfirmCedulasAnyway}>
+                Enviar igualmente
+              </button>
+            </div>
           </div>
         )}
 
@@ -443,9 +507,19 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
                             <input
                               className="flex-1 w-full px-2.5 py-2 border border-slate-300 rounded-[7px] bg-white text-slate-900 text-[12px] outline-none transition focus:border-[#ef3e3a] focus:ring-3 focus:ring-[#ef3e3a]/15 placeholder:text-slate-400"
                               type="text"
+                              inputMode={question.id === 'q10' ? 'numeric' : undefined}
+                              maxLength={question.id === 'q10' ? 10 : undefined}
                               value={item}
-                              onChange={(event) => updateCard(question, index, event.target.value)}
-                              placeholder="Escribe el nombre y agrega otra tarjeta si es necesario"
+                              onChange={(event) => {
+                                const raw = event.target.value;
+                                const next = question.id === 'q10' ? raw.replace(/\D/g, '').slice(0, 10) : raw;
+                                updateCard(question, index, next);
+                              }}
+                              placeholder={
+                                question.id === 'q10'
+                                  ? 'Número de cédula (10 dígitos)'
+                                  : 'Escribe el nombre y agrega otra tarjeta si es necesario'
+                              }
                             />
                             {cardItems.length > 0 && (
                               <button
@@ -593,11 +667,16 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
                 Rellenar prueba
               </button>
             )}
-            <button className={btnClass('outline')} type="button" onClick={onCancel} disabled={submitting}>
+            <button className={btnClass('outline')} type="button" onClick={onCancel} disabled={submitting || checkingCedulas}>
               Cancelar
             </button>
-            <button className={btnClass('primary')} type="button" onClick={() => void handleSubmit()} disabled={submitting}>
-              {submitting ? 'Enviando…' : 'Enviar investigación'}
+            <button
+              className={btnClass('primary')}
+              type="button"
+              onClick={() => void handleSubmit()}
+              disabled={submitting || checkingCedulas}
+            >
+              {submitting ? 'Enviando…' : checkingCedulas ? 'Verificando cédulas…' : 'Enviar investigación'}
             </button>
           </div>
         </footer>

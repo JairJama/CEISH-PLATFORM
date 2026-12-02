@@ -6,10 +6,17 @@ export function parseCollaboratorCedulas(
   raw: unknown,
   ownCedula?: string | null,
 ): string[] {
-  const value = typeof raw === "string" ? raw : "";
+  // La pregunta 8 es una lista de tarjetas (una cédula por tarjeta). Se
+  // mantiene compatibilidad con el formato anterior ("cédula; cédula")
+  // por si quedan cuestionarios guardados antes de este cambio.
+  const rawItems = Array.isArray(raw)
+    ? raw
+    : typeof raw === "string"
+      ? raw.split(";")
+      : [];
   const unique = new Set(
-    value
-      .split(";")
+    rawItems
+      .filter((item): item is string => typeof item === "string")
       .map((item) => item.trim())
       .filter((item) => item.length > 0),
   );
