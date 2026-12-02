@@ -24,12 +24,14 @@ model User {
   name               String              @db.VarChar(120)
   email              String              @unique @db.VarChar(255)
   password           String              @db.VarChar(255)
+  cedula             String?             @unique @db.VarChar(10)
   authSessionVersion Int                 @default(0) @map("auth_session_version")
   roleId             String              @map("role_id") @db.Uuid
   createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz
   role               Role                @relation(fields: [roleId], references: [id])
   researcherProfile  ResearcherProfile?
   submissions        Submission[]
+  collaboratingSubmissions SubmissionCollaborator[]
   stratificationTasks StratificationAssignment[]
   qualificationTasks QualificationCase[]
   reviews            Review[]
@@ -45,6 +47,7 @@ model RegistrationRequest {
   name           String    @db.VarChar(120)
   email          String    @unique @db.VarChar(255)
   passwordHash   String    @map("password_hash") @db.VarChar(255)
+  cedula         String?   @unique @db.VarChar(10)
   researcherType String    @map("researcher_type") @db.VarChar(20)
   affiliation    String    @default("") @db.VarChar(180)
   status         String    @default("pending") @db.VarChar(20)
@@ -90,11 +93,28 @@ model Submission {
   annexes               ResearchAnnex[]
   qualificationCase     QualificationCase?
   review                Review?
+  collaborators         SubmissionCollaborator[]
 
   @@index([studentId], map: "idx_submissions_student")
   @@index([status], map: "idx_submissions_status")
   @@index([researchType], map: "idx_submissions_research_type")
   @@map("submissions")
+}
+
+model SubmissionCollaborator {
+  id           String     @id @default(uuid()) @db.Uuid
+  submissionId String     @map("submission_id") @db.Uuid
+  submission   Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  cedula       String     @db.VarChar(10)
+  userId       String?    @map("user_id") @db.Uuid
+  user         User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+  linkedAt     DateTime?  @map("linked_at") @db.Timestamptz
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz
+
+  @@unique([submissionId, cedula], map: "submission_collaborators_unique")
+  @@index([cedula], map: "idx_submission_collaborators_cedula")
+  @@index([userId], map: "idx_submission_collaborators_user")
+  @@map("submission_collaborators")
 }
 
 model SubmissionDocument {

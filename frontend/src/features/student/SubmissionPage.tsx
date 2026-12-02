@@ -215,6 +215,7 @@ export function SubmissionPage() {
               <SubmissionCard
                 key={submission.id}
                 submission={submission}
+                isLeader={submission.studentId === currentUser.id}
                 onView={handleView}
                 onDownload={(docId, docName) => void handleDownload(docId, docName)}
                 onEdit={() => { setEditingSubmission(submission); setModalMode('edit'); }}

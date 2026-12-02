@@ -13,6 +13,10 @@ import {
   questionnaireConflictMembers,
   type QuestionnaireAnswers,
 } from "../../common/questionnaire/conflicts";
+import {
+  isValidCedula,
+  parseCollaboratorCedulas,
+} from "../../common/questionnaire/collaborators";
 
 const RESEARCH_TYPES = ["general", "scientific", "clinical", "social"] as const;
 type ResearchType = (typeof RESEARCH_TYPES)[number];
@@ -132,6 +136,14 @@ function validateQuestionnaire(
       throw new BadRequestException(`Respuesta inválida en la pregunta ${id}`);
     }
   }
+  const invalidCedulas = parseCollaboratorCedulas(answers.q10).filter(
+    (cedula) => !isValidCedula(cedula),
+  );
+  if (invalidCedulas.length > 0) {
+    throw new BadRequestException(
+      "La pregunta 8 debe contener números de cédula de 10 dígitos separados por ';'",
+    );
+  }
 }
 
 export interface CreateSubmissionDto {
@@ -222,9 +234,12 @@ export class SubmissionsService {
   }
 
   async listSubmissionsByStudent(studentId: string, all = false) {
+    const ownedOrCollaborating = {
+      OR: [{ studentId }, { collaborators: { some: { userId: studentId } } }],
+    };
     if (all) {
       const list = await this.prisma.submission.findMany({
-        where: { studentId },
+        where: ownedOrCollaborating,
         include: {
           student: true,
           documents: { orderBy: [{ uploadedAt: "asc" }, { id: "asc" }] },
@@ -237,7 +252,7 @@ export class SubmissionsService {
     }
 
     const single = await this.prisma.submission.findFirst({
-      where: { studentId },
+      where: ownedOrCollaborating,
       include: {
         student: true,
         documents: { orderBy: [{ uploadedAt: "asc" }, { id: "asc" }] },
@@ -346,6 +361,29 @@ export class SubmissionsService {
         const user = await tx.user.findUnique({
           where: { id: input.studentId },
         });
+
+        // Vincular colaboradores agregados por cédula en la pregunta 8
+        const collaboratorCedulas = parseCollaboratorCedulas(
+          input.questionnaire.q10,
+          user?.cedula,
+        );
+        if (collaboratorCedulas.length > 0) {
+          const matchedUsers = await tx.user.findMany({
+            where: { cedula: { in: collaboratorCedulas } },
+            select: { id: true, cedula: true },
+          });
+          const userIdByCedula = new Map(
+            matchedUsers.map((m) => [m.cedula as string, m.id]),
+          );
+          await tx.submissionCollaborator.createMany({
+            data: collaboratorCedulas.map((cedula) => ({
+              submissionId: createdSubmission.id,
+              cedula,
+              userId: userIdByCedula.get(cedula) ?? null,
+              linkedAt: userIdByCedula.has(cedula) ? new Date() : null,
+            })),
+          });
+        }
 
         // Preparar borrador del Anexo 11
         await tx.researchAnnex.create({
@@ -521,7 +559,13 @@ export class SubmissionsService {
       where: { id: submissionId },
     });
     if (!sub) return false;
-    if (role === "student") return sub.studentId === userId;
+    if (role === "student") {
+      if (sub.studentId === userId) return true;
+      const collaboration = await this.prisma.submissionCollaborator.findFirst({
+        where: { submissionId, userId },
+      });
+      return !!collaboration;
+    }
 
     // Evaluator
     const hasReviewAssignment = await this.prisma.assignment.findFirst({

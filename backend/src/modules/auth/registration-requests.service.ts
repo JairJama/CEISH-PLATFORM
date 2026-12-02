@@ -5,6 +5,7 @@ type RegistrationRequestRecord = {
   id: string;
   name: string;
   email: string;
+  cedula: string | null;
   researcherType: string;
   affiliation: string;
   status: string;
@@ -17,6 +18,7 @@ function mapRegistrationRequest(request: RegistrationRequestRecord) {
     id: request.id,
     name: request.name,
     email: request.email,
+    cedula: request.cedula,
     researcher_type: request.researcherType,
     affiliation: request.affiliation,
     status: request.status,
@@ -35,6 +37,7 @@ export class RegistrationRequestsService {
         id: true,
         name: true,
         email: true,
+        cedula: true,
         researcherType: true,
         affiliation: true,
         status: true,
@@ -88,6 +91,7 @@ export class RegistrationRequestsService {
                 name: request.name,
                 email: request.email,
                 password: request.passwordHash,
+                cedula: request.cedula,
                 roleId: studentRole.id,
               },
             });
@@ -99,6 +103,15 @@ export class RegistrationRequestsService {
                 affiliation: request.affiliation,
               },
             });
+
+            // Si otro investigador ya lo había listado por cédula en la pregunta 8
+            // del cuestionario, vincula ahora esas investigaciones pendientes.
+            if (request.cedula) {
+              await tx.submissionCollaborator.updateMany({
+                where: { cedula: request.cedula, userId: null },
+                data: { userId: user.id, linkedAt: new Date() },
+              });
+            }
           }
 
           const reviewed = await tx.registrationRequest.update({
@@ -112,6 +125,7 @@ export class RegistrationRequestsService {
               id: true,
               name: true,
               email: true,
+              cedula: true,
               researcherType: true,
               affiliation: true,
               status: true,

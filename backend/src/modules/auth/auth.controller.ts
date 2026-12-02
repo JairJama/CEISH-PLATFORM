@@ -16,6 +16,7 @@ import {
   IsIn,
   IsNotEmpty,
   IsString,
+  Matches,
   MaxLength,
   MinLength,
   ValidateIf,
@@ -54,6 +55,12 @@ class RegisterRequestDto {
   @MinLength(8)
   @MaxLength(128)
   password!: string;
+
+  @IsString()
+  @Matches(/^\d{10}$/, {
+    message: "La cédula debe tener 10 dígitos numéricos",
+  })
+  cedula!: string;
 
   @IsIn(["internal", "external"])
   researcherType!: "internal" | "external";

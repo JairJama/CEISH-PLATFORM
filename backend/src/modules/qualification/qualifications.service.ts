@@ -534,7 +534,8 @@ export class QualificationsService {
     return {
       documentPath: cycle.correctionDocumentPath,
       documentName:
-        cycle.correctionDocumentName ?? `Correcciones-ciclo-${cycle.cycleNumber}.pdf`,
+        cycle.correctionDocumentName ??
+        `Correcciones-ciclo-${cycle.cycleNumber}.pdf`,
       submissionId: cycle.qualification.submissionId,
       researcherId: cycle.qualification.submission.studentId,
       qualifierId: cycle.qualification.qualifierId,

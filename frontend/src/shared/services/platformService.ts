@@ -36,7 +36,7 @@ async function apiSend<T>(method: string, path: string, body?: unknown): Promise
 
 interface UserDTO { id: string; name: string; email: string; role: string }
 interface SubmissionDTO {
-  id: string; student_id: string; document_name: string; document_path: string | null;
+  id: string; student_id: string; student_name: string; document_name: string; document_path: string | null;
   research_code: string; research_type: StudentSubmission['researchType']; title: string;
   comment: string; status: string; submitted_at: string;
   reviewed_at: string | null; grade: number | null; final_comment: string | null;
@@ -91,6 +91,7 @@ function mapSubmission(d: SubmissionDTO): StudentSubmission {
   return {
     id: d.id,
     studentId: d.student_id,
+    leaderName: d.student_name,
     researchCode: d.research_code,
     researchType: d.research_type,
     title: d.title,

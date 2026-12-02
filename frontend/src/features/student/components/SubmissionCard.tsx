@@ -4,6 +4,7 @@ import { cn } from '../../../utils/cn';
 
 interface Props {
   submission: StudentSubmission;
+  isLeader: boolean;
   onView: (documentId: string, documentName: string) => void;
   onDownload: (documentId: string, documentName: string) => void;
   onEdit: () => void;
@@ -68,7 +69,7 @@ const FILE_KIND_CLASSES = {
   DOC: 'border-slate-300 bg-slate-100 text-slate-700',
 } as const;
 
-export function SubmissionCard({ submission, onView, onDownload, onEdit, onDelete, onSubmitCorrections }: Props) {
+export function SubmissionCard({ submission, isLeader, onView, onDownload, onEdit, onDelete, onSubmitCorrections }: Props) {
   const status = STATUS_CONFIG[submission.status];
   const isReviewed = submission.status === 'reviewed';
   const canModify = submission.classificationStatus === 'awaiting-assignment'
@@ -107,6 +108,9 @@ export function SubmissionCard({ submission, onView, onDownload, onEdit, onDelet
           </span>
           <p className="text-[15px] font-semibold text-slate-900 truncate">{submission.title}</p>
           <p className="text-[12px] text-slate-500 mt-0.5">Enviado el {formatDateTime(submission.submittedAt)}</p>
+          {!isLeader && (
+            <p className="text-[11px] text-slate-500 mt-0.5">Liderada por {submission.leaderName}</p>
+          )}
         </div>
         <span className={badgeClass(status.variant)}>{status.label}</span>
       </div>
@@ -209,7 +213,7 @@ export function SubmissionCard({ submission, onView, onDownload, onEdit, onDelet
               Fecha máxima: {new Date(submission.correctionDueAt).toLocaleDateString('es-EC')}
             </p>
           )}
-          {submission.qualificationStatus === 'corrections-required' && (
+          {isLeader && submission.qualificationStatus === 'corrections-required' && (
             <button className={btnClass('primary')} onClick={onSubmitCorrections} type="button">
               Subir informe de correcciones
             </button>
@@ -240,7 +244,7 @@ export function SubmissionCard({ submission, onView, onDownload, onEdit, onDelet
         </div>
       )}
 
-      {!isReviewed && canModify && (
+      {isLeader && !isReviewed && canModify && (
         <div className="flex flex-wrap gap-2.5 pt-1">
           <button className={btnClass('outline')} onClick={onEdit} type="button">
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none">

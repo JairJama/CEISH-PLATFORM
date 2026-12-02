@@ -23,6 +23,7 @@ CREATE TABLE users (
   name       VARCHAR(120) NOT NULL,
   email      VARCHAR(255) NOT NULL UNIQUE,
   password   VARCHAR(255) NOT NULL,           -- hash scrypt: scrypt$salt$hash
+  cedula     VARCHAR(10) UNIQUE,              -- número de cédula; vincula colaboradores agregados por cédula
   auth_session_version INTEGER NOT NULL DEFAULT 0,
   role_id    UUID NOT NULL REFERENCES roles(id),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -40,6 +41,7 @@ CREATE TABLE registration_requests (
   name            VARCHAR(120) NOT NULL,
   email           VARCHAR(255) NOT NULL UNIQUE,
   password_hash   VARCHAR(255) NOT NULL,
+  cedula          VARCHAR(10) UNIQUE,
   researcher_type VARCHAR(20) NOT NULL
                     CHECK (researcher_type IN ('internal', 'external')),
   affiliation     VARCHAR(180) NOT NULL DEFAULT '',
@@ -111,6 +113,26 @@ CREATE TABLE submission_documents (
 
 CREATE INDEX idx_submission_documents_submission
   ON submission_documents(submission_id, uploaded_at);
+
+-- ----------------------------------------------------------------------------
+-- submission_collaborators
+-- Vincula una investigación con otros investigadores identificados por cédula
+-- en la pregunta 8 del cuestionario. user_id queda NULL hasta que esa cédula
+-- se registre en el sistema (se completa automáticamente al aprobar su
+-- solicitud de registro).
+-- ----------------------------------------------------------------------------
+CREATE TABLE submission_collaborators (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  submission_id UUID NOT NULL REFERENCES submissions(id) ON DELETE CASCADE,
+  cedula        VARCHAR(10) NOT NULL,
+  user_id       UUID REFERENCES users(id) ON DELETE SET NULL,
+  linked_at     TIMESTAMPTZ,
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT submission_collaborators_unique UNIQUE (submission_id, cedula)
+);
+
+CREATE INDEX idx_submission_collaborators_cedula ON submission_collaborators(cedula);
+CREATE INDEX idx_submission_collaborators_user ON submission_collaborators(user_id);
 
 -- ----------------------------------------------------------------------------
 -- stratification_assignments

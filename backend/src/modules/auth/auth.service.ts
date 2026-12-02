@@ -15,6 +15,7 @@ export interface RegisterDto {
   name: string;
   email: string;
   password: string;
+  cedula: string;
   researcherType: "internal" | "external";
   affiliation?: string;
 }
@@ -74,6 +75,7 @@ export class AuthService {
 
   async register(dto: RegisterDto) {
     const email = dto.email.trim().toLowerCase();
+    const cedula = dto.cedula.trim();
     const existingUser = await this.prisma.user.findUnique({
       where: { email },
     });
@@ -87,6 +89,19 @@ export class AuthService {
       );
     }
 
+    const existingUserByCedula = await this.prisma.user.findUnique({
+      where: { cedula },
+    });
+    const existingRequestByCedula =
+      await this.prisma.registrationRequest.findUnique({
+        where: { cedula },
+      });
+    if (existingUserByCedula || existingRequestByCedula) {
+      throw new ConflictException(
+        "Ya existe una cuenta o una solicitud con este número de cédula",
+      );
+    }
+
     const passwordHash = await hashPassword(dto.password);
     try {
       await this.prisma.registrationRequest.create({
@@ -94,6 +109,7 @@ export class AuthService {
           name: dto.name.trim(),
           email,
           passwordHash,
+          cedula,
           researcherType: dto.researcherType,
           affiliation:
             dto.researcherType === "internal"

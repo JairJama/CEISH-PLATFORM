@@ -38,6 +38,7 @@ export interface ResearchDocument {
 export interface StudentSubmission {
   id: string;
   studentId: string;
+  leaderName: string;
   researchCode: string;
   researchType: ResearchType;
   title: string;

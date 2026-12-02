@@ -11,10 +11,12 @@ interface RegistrationFormProps {
 }
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const cedulaPattern = /^\d{10}$/;
 
 const RegistrationForm: React.FC<RegistrationFormProps> = ({ onSubmit }) => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [cedula, setCedula] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [researcherType, setResearcherType] = useState<ResearcherType>('internal');
@@ -28,12 +30,16 @@ const RegistrationForm: React.FC<RegistrationFormProps> = ({ onSubmit }) => {
     setError(null);
     setSuccess(null);
 
-    if (!name.trim() || !email.trim() || !password || !confirmPassword || (researcherType === 'external' && !affiliation.trim())) {
+    if (!name.trim() || !email.trim() || !cedula.trim() || !password || !confirmPassword || (researcherType === 'external' && !affiliation.trim())) {
       setError('Completa todos los campos requeridos.');
       return;
     }
     if (!emailPattern.test(email.trim())) {
       setError('Ingresa un correo válido.');
+      return;
+    }
+    if (!cedulaPattern.test(cedula.trim())) {
+      setError('Ingresa un número de cédula válido (10 dígitos).');
       return;
     }
     if (password.length < 8) {
@@ -49,6 +55,7 @@ const RegistrationForm: React.FC<RegistrationFormProps> = ({ onSubmit }) => {
     const result = await onSubmit({
       name: name.trim(),
       email: email.trim().toLowerCase(),
+      cedula: cedula.trim(),
       password,
       researcherType,
       affiliation: affiliation.trim(),
@@ -113,6 +120,17 @@ const RegistrationForm: React.FC<RegistrationFormProps> = ({ onSubmit }) => {
           required
           disabled={isLoading}
           autoComplete="email"
+        />
+        <Input
+          label="Número de cédula"
+          name="cedula"
+          value={cedula}
+          onChange={(event) => setCedula(event.target.value.replace(/\D/g, '').slice(0, 10))}
+          required
+          disabled={isLoading}
+          autoComplete="off"
+          inputMode="numeric"
+          maxLength={10}
         />
 
         <fieldset className="border-0 p-0 m-0 text-slate-700" disabled={isLoading}>

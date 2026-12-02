@@ -105,6 +105,7 @@ export function RegistrationRequestsPanel() {
                   <div className="min-w-0">
                     <h2 className="text-[14px] font-semibold text-slate-900 truncate">{request.name}</h2>
                     <p className="text-[12px] text-slate-500 mt-0.5 truncate">{request.email}</p>
+                    {request.cedula && <p className="text-[12px] text-slate-500 mt-0.5 truncate">Cédula: {request.cedula}</p>}
                   </div>
                 </div>
                 <div className="flex flex-col gap-0.5 text-[12px] text-slate-600">

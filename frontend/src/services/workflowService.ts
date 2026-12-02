@@ -33,6 +33,7 @@ export interface RegistrationRequestItem {
   id: string;
   name: string;
   email: string;
+  cedula: string | null;
   researcher_type: ResearcherType;
   affiliation: string;
   status: RegistrationStatus;

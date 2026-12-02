@@ -44,7 +44,7 @@ function defaultDemoAnswer(question: QuestionnaireQuestion): QuestionnaireAnswer
     return 'Poblacion de estudio: estudiantes de odontologia de la ULEAM. Muestra: 120 participantes seleccionados por muestreo aleatorio simple.';
   }
   if (question.options?.length) return question.options[0];
-  if (question.id === 'q10') return 'MARIA LOPEZ; JUAN PEREZ';
+  if (question.id === 'q10') return '1234567890; 0987654321';
   if (question.id === 'q21') return '500';
   if (question.id === 'q22') return DEMO_TITLE.toUpperCase();
   if (question.id === 'q23') return 'Determinar la percepcion de los participantes sobre el protocolo de prueba.';
