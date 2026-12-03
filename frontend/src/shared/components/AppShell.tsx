@@ -79,6 +79,16 @@ const ADMIN_NAV: NavItem[] = [
     ),
   },
   {
+    to: '/admin/usuarios',
+    label: 'Usuarios',
+    icon: (
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+        <circle cx="7" cy="5.5" r="2.5" stroke="currentColor" strokeWidth="1.5" />
+        <path d="M2 15v-1a4 4 0 0 1 4-4h2a4 4 0 0 1 4 4v1M12 3.2a2.5 2.5 0 0 1 0 4.6M13.5 10.4A4 4 0 0 1 16 14v1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      </svg>
+    ),
+  },
+  {
     to: '/admin/investigaciones',
     label: 'Investigaciones',
     icon: (

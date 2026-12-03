@@ -57,6 +57,7 @@ describe("AuthGuard", () => {
       user: {
         findUnique: jest.fn().mockResolvedValue({
           id: "user-1",
+          isActive: true,
           authSessionVersion: 2,
           role: { name: "evaluator" },
         }),
@@ -82,6 +83,32 @@ describe("AuthGuard", () => {
       user: {
         findUnique: jest.fn().mockResolvedValue({
           id: "user-1",
+          isActive: true,
+          authSessionVersion: 2,
+          role: { name: "student" },
+        }),
+      },
+    } as unknown as PrismaService;
+    const guard = new AuthGuard(reflector, prisma);
+
+    await expect(
+      guard.canActivate(executionContext(request)),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it("rejects a valid cookie for an inactive account", async () => {
+    const request = {
+      cookies: { [COOKIE_NAME]: signedCookie(2) },
+      headers: {},
+    } as unknown as Request;
+    const reflector = {
+      getAllAndOverride: jest.fn().mockReturnValue(false),
+    } as unknown as Reflector;
+    const prisma = {
+      user: {
+        findUnique: jest.fn().mockResolvedValue({
+          id: "user-1",
+          isActive: false,
           authSessionVersion: 2,
           role: { name: "student" },
         }),

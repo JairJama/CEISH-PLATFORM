@@ -30,6 +30,11 @@ Esta matriz cubre las rutas de acceso, el rol actual y la relación del usuario 
 | Entrega ajena | Como investigador intentar consultar/subir/cambiar la entrega de otra persona; como evaluador usar una entrega no asignada | `403`; el contenido no se filtra ni se modifica |
 | Archivo ajeno | Solicitar URL de documento, corrección o anexo fuera de la propia asignación | `403` (o `404` para ID inexistente); nunca una URL firmada |
 | Aprobación repetida | Revisar una solicitud como admin y volver a enviar la misma decisión | La segunda transición responde `409`; no crea otra cuenta/perfil |
+| Gestión de cuentas por rol | Abrir `/api/admin/users` y probar edición y baja como investigador o miembro CEISH | `403`; solo un administrador puede gestionar las cuentas |
+| Edición de cuenta | Editar el correo o rol de una cuenta con sesión iniciada e intentar restaurar esa sesión | La cookie anterior devuelve `401`. Un nuevo inicio de sesión usa el correo y el rol actualizados |
+| Baja y reactivación | Dar de baja una cuenta con historial y repetir la baja. Luego reactivarla | Se conserva el historial. El acceso se recupera mediante un nuevo inicio de sesión |
+| Casos pendientes | Intentar dar de baja a un miembro con casos pendientes o cambiar el rol de un investigador con investigaciones abiertas | `409`; el administrador puede consultar los casos y reasignar el trabajo pendiente del comité |
+| Cambios simultáneos | Editar dos cuentas con el mismo correo en solicitudes paralelas y probar la baja de la propia cuenta | Solo una edición puede ocupar el correo. La propia baja devuelve `403` |
 
 ## Automatización incluida
 

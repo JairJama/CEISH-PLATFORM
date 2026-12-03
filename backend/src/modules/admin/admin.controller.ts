@@ -13,21 +13,26 @@ import {
   Query,
   UseGuards,
 } from "@nestjs/common";
+import { IsUUID } from "class-validator";
 import { AdminService } from "./admin.service";
 import { AuthGuard, RolesGuard } from "../../common/guards";
 import { CurrentUser, Roles } from "../../common/decorators";
 import type { SessionUser } from "../../common/auth/session.util";
 
 class ReassignStratifierDto {
+  @IsUUID("loose")
   stratifierId!: string;
 }
 
 class ReassignQualifierDto {
+  @IsUUID("loose")
   qualifierId!: string;
 }
 
 class CreateAssignmentDto {
+  @IsUUID("loose")
   teacherId!: string;
+  @IsUUID("loose")
   studentId!: string;
 }
 

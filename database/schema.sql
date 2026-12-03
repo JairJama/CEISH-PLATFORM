@@ -25,6 +25,7 @@ CREATE TABLE users (
   password   VARCHAR(255) NOT NULL,           -- hash scrypt: scrypt$salt$hash
   cedula     VARCHAR(10) UNIQUE,              -- número de cédula; vincula colaboradores agregados por cédula
   auth_session_version INTEGER NOT NULL DEFAULT 0,
+  is_active  BOOLEAN NOT NULL DEFAULT TRUE,
   role_id    UUID NOT NULL REFERENCES roles(id),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

@@ -5,21 +5,13 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import { PrismaService } from "../../common/prisma/prisma.service";
+import { CEISH_INTERNAL_ROLES } from "../../common/auth/session.util";
+import { lockAccounts } from "../../common/auth/account-locks";
 import {
   isConflictedMember,
   questionnaireConflictMembers,
   type QuestionnaireAnswers,
 } from "../../common/questionnaire/conflicts";
-
-const CEISH_INTERNAL_ROLES = [
-  "teacher",
-  "evaluator",
-  "member",
-  "miembro",
-  "ceish",
-  "ceish_member",
-  "miembro_ceish",
-];
 
 export interface CommitteeResearch {
   id: string;
@@ -37,7 +29,10 @@ export class AdminService {
     const [members, submissions] = await this.prisma.$transaction(
       [
         this.prisma.user.findMany({
-          where: { role: { name: { in: CEISH_INTERNAL_ROLES } } },
+          where: {
+            isActive: true,
+            role: { name: { in: CEISH_INTERNAL_ROLES } },
+          },
           select: { id: true, name: true, email: true },
           orderBy: { name: "asc" },
         }),
@@ -184,97 +179,106 @@ export class AdminService {
   }
 
   async reassignStratifier(submissionId: string, nextStratifierId: string) {
-    const assignment = await this.prisma.stratificationAssignment.findFirst({
-      where: { submissionId, roundNumber: 1 },
-      include: { submission: true },
-    });
-    if (!assignment) throw new NotFoundException("Investigación no encontrada");
-    if (
-      assignment.submission.classificationStatus !== "awaiting-first" ||
-      assignment.riskLevel !== null
-    ) {
-      throw new ConflictException(
-        "No se puede reasignar una investigación que ya tiene dictamen",
-      );
-    }
+    return this.prisma.$transaction(async (tx) => {
+      await lockAccounts(tx, [nextStratifierId], "share");
+      const assignment = await tx.stratificationAssignment.findFirst({
+        where: { submissionId, roundNumber: 1 },
+        include: { submission: true },
+      });
+      if (!assignment)
+        throw new NotFoundException("Investigación no encontrada");
+      if (
+        assignment.submission.classificationStatus !== "awaiting-first" ||
+        assignment.riskLevel !== null
+      ) {
+        throw new ConflictException(
+          "No se puede reasignar una investigación que ya tiene dictamen",
+        );
+      }
 
-    const member = await this.prisma.user.findFirst({
-      where: {
-        id: nextStratifierId,
-        role: { name: { in: CEISH_INTERNAL_ROLES } },
-      },
-    });
-    if (!member)
-      throw new BadRequestException(
-        "El usuario seleccionado no es miembro CEISH",
-      );
-    const questionnaire =
-      (assignment.submission.questionnaire as QuestionnaireAnswers) ?? {};
-    if (
-      isConflictedMember(
-        member.name,
-        questionnaireConflictMembers(questionnaire),
+      const member = await tx.user.findFirst({
+        where: {
+          id: nextStratifierId,
+          isActive: true,
+          role: { name: { in: CEISH_INTERNAL_ROLES } },
+        },
+      });
+      if (!member)
+        throw new BadRequestException(
+          "El usuario seleccionado no es un miembro CEISH activo",
+        );
+      const questionnaire =
+        (assignment.submission.questionnaire as QuestionnaireAnswers) ?? {};
+      if (
+        isConflictedMember(
+          member.name,
+          questionnaireConflictMembers(questionnaire),
+        )
       )
-    )
-      throw new BadRequestException(
-        "El miembro seleccionado fue declarado con conflicto de interés por el investigador",
-      );
+        throw new BadRequestException(
+          "El miembro seleccionado fue declarado con conflicto de interés por el investigador",
+        );
 
-    await this.prisma.stratificationAssignment.update({
-      where: { id: assignment.id },
-      data: {
-        stratifierId: nextStratifierId,
-        assignedAt: new Date(),
-      },
+      await tx.stratificationAssignment.update({
+        where: { id: assignment.id },
+        data: {
+          stratifierId: nextStratifierId,
+          assignedAt: new Date(),
+        },
+      });
+
+      return { message: "Estratificador reasignado" };
     });
-
-    return { message: "Estratificador reasignado" };
   }
 
   async reassignQualifier(submissionId: string, nextQualifierId: string) {
-    const qualCase = await this.prisma.qualificationCase.findUnique({
-      where: { submissionId },
-      include: { submission: true },
-    });
-    if (!qualCase)
-      throw new NotFoundException("Caso de evaluación no encontrado");
-    if (["approved", "cancelled", "expired"].includes(qualCase.status)) {
-      throw new ConflictException(
-        "No se puede cambiar el evaluador de una investigación cerrada",
-      );
-    }
+    return this.prisma.$transaction(async (tx) => {
+      await lockAccounts(tx, [nextQualifierId], "share");
+      const qualCase = await tx.qualificationCase.findUnique({
+        where: { submissionId },
+        include: { submission: true },
+      });
+      if (!qualCase)
+        throw new NotFoundException("Caso de evaluación no encontrado");
+      if (["approved", "cancelled", "expired"].includes(qualCase.status)) {
+        throw new ConflictException(
+          "No se puede cambiar el evaluador de una investigación cerrada",
+        );
+      }
 
-    const member = await this.prisma.user.findFirst({
-      where: {
-        id: nextQualifierId,
-        role: { name: { in: CEISH_INTERNAL_ROLES } },
-      },
-    });
-    if (!member)
-      throw new BadRequestException(
-        "El usuario seleccionado no es miembro CEISH interno",
-      );
-    const questionnaire =
-      (qualCase.submission.questionnaire as QuestionnaireAnswers) ?? {};
-    if (
-      isConflictedMember(
-        member.name,
-        questionnaireConflictMembers(questionnaire),
+      const member = await tx.user.findFirst({
+        where: {
+          id: nextQualifierId,
+          isActive: true,
+          role: { name: { in: CEISH_INTERNAL_ROLES } },
+        },
+      });
+      if (!member)
+        throw new BadRequestException(
+          "El usuario seleccionado no es un miembro CEISH activo",
+        );
+      const questionnaire =
+        (qualCase.submission.questionnaire as QuestionnaireAnswers) ?? {};
+      if (
+        isConflictedMember(
+          member.name,
+          questionnaireConflictMembers(questionnaire),
+        )
       )
-    )
-      throw new BadRequestException(
-        "El miembro seleccionado fue declarado con conflicto de interés por el investigador",
-      );
+        throw new BadRequestException(
+          "El miembro seleccionado fue declarado con conflicto de interés por el investigador",
+        );
 
-    await this.prisma.qualificationCase.update({
-      where: { id: qualCase.id },
-      data: {
-        qualifierId: nextQualifierId,
-        updatedAt: new Date(),
-      },
+      await tx.qualificationCase.update({
+        where: { id: qualCase.id },
+        data: {
+          qualifierId: nextQualifierId,
+          updatedAt: new Date(),
+        },
+      });
+
+      return { message: "Evaluador reasignado" };
     });
-
-    return { message: "Evaluador reasignado" };
   }
 
   async cancelResearch(submissionId: string) {
@@ -313,11 +317,15 @@ export class AdminService {
 
   // ── Assignments ─────────────────────────────────────────
   async listAssignments(teacherId?: string) {
-    const whereClause: Record<string, unknown> = {};
-    if (teacherId) whereClause.teacherId = teacherId;
-
     const list = await this.prisma.assignment.findMany({
-      where: whereClause,
+      where: {
+        teacherId,
+        teacher: {
+          isActive: true,
+          role: { name: { in: CEISH_INTERNAL_ROLES } },
+        },
+        student: { role: { name: "student" } },
+      },
       include: { teacher: true, student: true },
       orderBy: { createdAt: "asc" },
     });
@@ -339,37 +347,44 @@ export class AdminService {
       );
     }
 
-    const [teacher, student] = await Promise.all([
-      this.prisma.user.findFirst({
-        where: { id: teacherId, role: { name: { in: CEISH_INTERNAL_ROLES } } },
-        select: { id: true },
-      }),
-      this.prisma.user.findFirst({
-        where: { id: studentId, role: { name: "student" } },
-        select: { id: true },
-      }),
-    ]);
-    if (!teacher || !student) {
-      throw new BadRequestException(
-        "La asignación requiere un miembro CEISH y un investigador válidos",
-      );
-    }
+    return this.prisma.$transaction(async (tx) => {
+      await lockAccounts(tx, [teacherId, studentId], "share");
+      const [teacher, student] = await Promise.all([
+        tx.user.findFirst({
+          where: {
+            id: teacherId,
+            isActive: true,
+            role: { name: { in: CEISH_INTERNAL_ROLES } },
+          },
+          select: { id: true },
+        }),
+        tx.user.findFirst({
+          where: { id: studentId, isActive: true, role: { name: "student" } },
+          select: { id: true },
+        }),
+      ]);
+      if (!teacher || !student) {
+        throw new BadRequestException(
+          "La asignación requiere un miembro CEISH y un investigador válidos",
+        );
+      }
 
-    const assignment = await this.prisma.assignment.upsert({
-      where: { teacherId_studentId: { teacherId, studentId } },
-      create: { teacherId, studentId },
-      update: { teacherId },
-      include: { teacher: true, student: true },
+      const assignment = await tx.assignment.upsert({
+        where: { teacherId_studentId: { teacherId, studentId } },
+        create: { teacherId, studentId },
+        update: { teacherId },
+        include: { teacher: true, student: true },
+      });
+
+      return {
+        id: assignment.id,
+        teacher_id: assignment.teacherId,
+        teacher_name: assignment.teacher.name,
+        student_id: assignment.studentId,
+        student_name: assignment.student.name,
+        created_at: assignment.createdAt,
+      };
     });
-
-    return {
-      id: assignment.id,
-      teacher_id: assignment.teacherId,
-      teacher_name: assignment.teacher.name,
-      student_id: assignment.studentId,
-      student_name: assignment.student.name,
-      created_at: assignment.createdAt,
-    };
   }
 
   async deleteAssignment(id: string) {

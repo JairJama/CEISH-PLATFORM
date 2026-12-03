@@ -14,7 +14,18 @@ const DEVELOPMENT_SESSION_SECRET =
 export const COOKIE_NAME = "ceish_session";
 export const MAX_AGE_SECONDS = 60 * 60 * 8; // 8 horas
 
-export type UserRole = "student" | "evaluator" | "admin";
+export const USER_ROLES = ["student", "evaluator", "admin"] as const;
+export type UserRole = (typeof USER_ROLES)[number];
+
+export const CEISH_INTERNAL_ROLES = [
+  "teacher",
+  "evaluator",
+  "member",
+  "miembro",
+  "ceish",
+  "ceish_member",
+  "miembro_ceish",
+];
 
 export interface SessionUser {
   id: string;
@@ -24,17 +35,6 @@ export interface SessionUser {
 }
 
 export function normalizeRole(role: unknown): UserRole | null {
-  const aliases: Record<string, UserRole> = {
-    student: "student",
-    admin: "admin",
-    teacher: "evaluator",
-    evaluator: "evaluator",
-    member: "evaluator",
-    ceish_member: "evaluator",
-    ceish: "evaluator",
-    miembro: "evaluator",
-    miembro_ceish: "evaluator",
-  };
   const normalized =
     typeof role === "string"
       ? role
@@ -42,7 +42,8 @@ export function normalizeRole(role: unknown): UserRole | null {
           .toLowerCase()
           .replace(/[\s-]+/g, "_")
       : "";
-  return aliases[normalized] ?? null;
+  if (normalized === "student" || normalized === "admin") return normalized;
+  return CEISH_INTERNAL_ROLES.includes(normalized) ? "evaluator" : null;
 }
 
 function secret(): string {

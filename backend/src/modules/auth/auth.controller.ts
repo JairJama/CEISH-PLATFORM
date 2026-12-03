@@ -110,7 +110,12 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const session = getSessionFromRequest(req);
-    if (session) await this.authService.invalidateSessions(session.id);
+    if (session) {
+      await this.authService.invalidateSessions(
+        session.id,
+        session.sessionVersion,
+      );
+    }
     clearSessionCookie(res);
     return { ok: true };
   }

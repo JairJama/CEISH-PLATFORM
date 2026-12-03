@@ -7,6 +7,8 @@ import {
 } from "@nestjs/common";
 import { randomInt } from "node:crypto";
 import { PrismaService } from "../../common/prisma/prisma.service";
+import { CEISH_INTERNAL_ROLES } from "../../common/auth/session.util";
+import { lockAccounts } from "../../common/auth/account-locks";
 import {
   AnnexDocumentService,
   RISK_CATEGORY_LABELS,
@@ -262,19 +264,8 @@ export class StratificationService {
     const candidates = await this.prisma.user.findMany({
       where: {
         id: { not: stratifierId },
-        role: {
-          name: {
-            in: [
-              "teacher",
-              "evaluator",
-              "member",
-              "miembro",
-              "ceish",
-              "ceish_member",
-              "miembro_ceish",
-            ],
-          },
-        },
+        isActive: true,
+        role: { name: { in: CEISH_INTERNAL_ROLES } },
       },
       include: {
         stratificationTasks: {
@@ -305,18 +296,6 @@ export class StratificationService {
 
     const eligible = candidates.filter((c) => !excludedIds.has(c.id));
 
-    if (eligible.length === 0) {
-      await this.prisma.submission.update({
-        where: { id: assignment.submissionId },
-        data: { classificationStatus: "awaiting-assignment" },
-      });
-      return {
-        result: "unavailable",
-        message:
-          "Conflicto registrado, pero no hay otro miembro CEISH disponible.",
-      };
-    }
-
     const loads = eligible.map((m) => {
       const activeCount = m.stratificationTasks.filter(
         (st) =>
@@ -326,30 +305,57 @@ export class StratificationService {
       ).length;
       return { id: m.id, activeCount };
     });
-    const minLoad = Math.min(...loads.map((l) => l.activeCount));
-    const bestCandidates = loads.filter((l) => l.activeCount === minLoad);
-    const selected = bestCandidates[randomInt(bestCandidates.length)];
+    return this.prisma.$transaction(async (tx) => {
+      while (loads.length > 0) {
+        const minLoad = Math.min(...loads.map((load) => load.activeCount));
+        const bestCandidates = loads.filter(
+          (load) => load.activeCount === minLoad,
+        );
+        const selected = bestCandidates[randomInt(bestCandidates.length)];
+        await lockAccounts(tx, [selected.id], "share");
+        const member = await tx.user.findUnique({
+          where: {
+            id: selected.id,
+            isActive: true,
+            role: { name: { in: CEISH_INTERNAL_ROLES } },
+          },
+          select: { id: true },
+        });
+        if (!member) {
+          loads.splice(loads.indexOf(selected), 1);
+          continue;
+        }
 
-    await this.prisma.stratificationAssignment.update({
-      where: { id: assignment.id },
-      data: {
-        stratifierId: selected.id,
-        assignedAt: new Date(),
-        riskLevel: null,
-        decidedAt: null,
-      },
+        await tx.stratificationAssignment.update({
+          where: { id: assignment.id },
+          data: {
+            stratifierId: selected.id,
+            assignedAt: new Date(),
+            riskLevel: null,
+            decidedAt: null,
+          },
+        });
+        await tx.submission.update({
+          where: { id: assignment.submissionId },
+          data: { classificationStatus: "awaiting-first" },
+        });
+        return {
+          result: "reassigned",
+          message:
+            "Conflicto registrado. La investigación fue reasignada a otro miembro CEISH.",
+        };
+      }
+
+      await tx.submission.update({
+        where: { id: assignment.submissionId },
+        data: { classificationStatus: "awaiting-assignment" },
+      });
+      return {
+        result: "unavailable",
+        message:
+          "Conflicto registrado, pero no hay otro miembro CEISH disponible.",
+      };
     });
-
-    await this.prisma.submission.update({
-      where: { id: assignment.submissionId },
-      data: { classificationStatus: "awaiting-first" },
-    });
-
-    return {
-      result: "reassigned",
-      message:
-        "Conflicto registrado. La investigación fue reasignada a otro miembro CEISH.",
-    };
   }
 
   async saveStratificationDecision(

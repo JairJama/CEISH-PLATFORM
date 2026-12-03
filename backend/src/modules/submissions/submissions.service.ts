@@ -9,6 +9,8 @@ import { randomInt } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { MinioService } from "../../common/minio/minio.service";
+import { CEISH_INTERNAL_ROLES } from "../../common/auth/session.util";
+import { lockAccounts } from "../../common/auth/account-locks";
 import {
   isConflictedMember,
   questionnaireConflictMembers,
@@ -285,7 +287,7 @@ export class SubmissionsService {
 
   async listAssignedSubmissionsForEvaluator(evaluatorId: string) {
     const assignments = await this.prisma.assignment.findMany({
-      where: { teacherId: evaluatorId },
+      where: { teacherId: evaluatorId, student: { role: { name: "student" } } },
       select: { studentId: true },
     });
     const studentIds = assignments.map((a) => a.studentId);
@@ -333,6 +335,19 @@ export class SubmissionsService {
 
     return this.prisma
       .$transaction(async (tx) => {
+        await lockAccounts(tx, [input.studentId], "share");
+        const user = await tx.user.findUnique({
+          where: {
+            id: input.studentId,
+            isActive: true,
+            role: { name: "student" },
+          },
+        });
+        if (!user) {
+          throw new ForbiddenException(
+            "Tu cuenta ya no tiene acceso de investigador",
+          );
+        }
         let createdSubmission: any = null;
         for (let attempt = 0; attempt < 50; attempt++) {
           const researchCode = `CEISH-${randomInt(10_000).toString().padStart(4, "0")}`;
@@ -377,14 +392,10 @@ export class SubmissionsService {
           });
         }
 
-        const user = await tx.user.findUnique({
-          where: { id: input.studentId },
-        });
-
         // Vincular colaboradores agregados por cédula en la pregunta 8
         const collaboratorCedulas = parseCollaboratorCedulas(
           input.questionnaire.q10,
-          user?.cedula,
+          user.cedula,
         );
         if (collaboratorCedulas.length > 0) {
           const matchedUsers = await tx.user.findMany({
@@ -413,8 +424,8 @@ export class SubmissionsService {
             data: {
               researchCode: createdSubmission.researchCode,
               title: createdSubmission.title,
-              researcherName: user?.name ?? "",
-              researcherEmail: user?.email ?? "",
+              researcherName: user.name,
+              researcherEmail: user.email,
               documents: input.documents.map((d) => ({
                 name: d.documentName,
                 sizeBytes: d.sizeBytes,
@@ -427,19 +438,8 @@ export class SubmissionsService {
         // Asignar primer miembro CEISH con menor carga activa
         const members = await tx.user.findMany({
           where: {
-            role: {
-              name: {
-                in: [
-                  "teacher",
-                  "evaluator",
-                  "member",
-                  "miembro",
-                  "ceish",
-                  "ceish_member",
-                  "miembro_ceish",
-                ],
-              },
-            },
+            isActive: true,
+            role: { name: { in: CEISH_INTERNAL_ROLES } },
           },
           include: {
             stratificationTasks: {
@@ -464,7 +464,7 @@ export class SubmissionsService {
             return member && !isConflictedMember(member.name, conflictMembers);
           });
 
-          if (eligibleLoads.length > 0) {
+          while (eligibleLoads.length > 0) {
             const minLoad = Math.min(
               ...eligibleLoads.map((l) => l.activeCount),
             );
@@ -472,6 +472,19 @@ export class SubmissionsService {
               (l) => l.activeCount === minLoad,
             );
             const selected = candidates[randomInt(candidates.length)];
+            await lockAccounts(tx, [selected.id], "share");
+            const member = await tx.user.findUnique({
+              where: {
+                id: selected.id,
+                isActive: true,
+                role: { name: { in: CEISH_INTERNAL_ROLES } },
+              },
+              select: { name: true },
+            });
+            if (!member || isConflictedMember(member.name, conflictMembers)) {
+              eligibleLoads.splice(eligibleLoads.indexOf(selected), 1);
+              continue;
+            }
 
             await tx.stratificationAssignment.create({
               data: {
@@ -485,6 +498,7 @@ export class SubmissionsService {
               where: { id: createdSubmission.id },
               data: { classificationStatus: "awaiting-first" },
             });
+            break;
           }
         }
 
@@ -631,7 +645,11 @@ export class SubmissionsService {
 
     // Evaluator
     const hasReviewAssignment = await this.prisma.assignment.findFirst({
-      where: { teacherId: userId, studentId: sub.studentId },
+      where: {
+        teacherId: userId,
+        studentId: sub.studentId,
+        student: { role: { name: "student" } },
+      },
     });
     if (hasReviewAssignment) return true;
 
