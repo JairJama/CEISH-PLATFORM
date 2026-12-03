@@ -33,6 +33,23 @@ La app lee el `.env` de la raíz. Si NestJS corre directamente desde `backend/`,
 
 PostgreSQL ejecuta el esquema y seed inicial solo al crear el volumen vacío. En instalaciones existentes, aplica los archivos SQL nuevos mediante `node scripts/migrate.mjs` desde la raíz. Las migraciones ejecutadas son inmutables. La migración `014-repair-research-utf8.sql` repara texto legado de investigaciones y nombres de documentos en bases existentes.
 
+## Correo de aprobación de registro
+
+La aprobación crea la cuenta y encola el correo en la misma transacción. NestJS lo envía a la dirección indicada en el registro después de confirmar la aprobación. Si el servidor SMTP falla, la aprobación sigue vigente y el envío se reintenta. La migración `017-registration-approval-emails.sql` agrega la cola para las aprobaciones futuras.
+
+En producción, configura `SMTP_HOST`, `SMTP_PORT` y `SMTP_FROM` con un remitente autorizado por el proveedor. Define `SMTP_USER` y `SMTP_PASSWORD` si el proveedor exige autenticación. El puerto 465 usa TLS desde la conexión y el 587 requiere STARTTLS por defecto.
+
+Para probar el flujo completo en Docker, configura estos valores en el `.env` de la raíz y ejecuta `docker compose --profile mail up -d --build`.
+
+```dotenv
+SMTP_HOST=mailpit
+SMTP_PORT=1025
+SMTP_REQUIRE_TLS=false
+SMTP_FROM=ceish@example.test
+```
+
+Usa una dirección ficticia en el formulario de registro, aprueba la solicitud como administrador y abre la bandeja local de [Mailpit](http://localhost:8025). Mailpit captura el mensaje en este equipo.
+
 ## Revisión de cambios
 
 Antes de entregar, ejecuta lint y build en ambos paquetes. Para autenticación y permisos ejecuta además las pruebas de sesión y recorre la [matriz de seguridad](matriz-seguridad-auth.md) con cuentas de prueba. No ejecutes esos flujos contra datos reales.

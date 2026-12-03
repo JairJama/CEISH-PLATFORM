@@ -54,9 +54,20 @@ model RegistrationRequest {
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz
   reviewedAt     DateTime? @map("reviewed_at") @db.Timestamptz
   reviewedBy     String?   @map("reviewed_by") @db.Uuid
+  approvalEmail  RegistrationApprovalEmail?
 
   @@index([status], map: "idx_registration_requests_status")
   @@map("registration_requests")
+}
+
+model RegistrationApprovalEmail {
+  registrationRequestId String              @id @map("registration_request_id") @db.Uuid
+  registrationRequest   RegistrationRequest @relation(fields: [registrationRequestId], references: [id], onDelete: Cascade)
+  nextAttemptAt          DateTime            @default(now()) @map("next_attempt_at") @db.Timestamptz(3)
+  sentAt                 DateTime?           @map("sent_at") @db.Timestamptz
+
+  @@index([sentAt, nextAttemptAt], map: "idx_registration_approval_emails_due")
+  @@map("registration_approval_emails")
 }
 
 model ResearcherProfile {
