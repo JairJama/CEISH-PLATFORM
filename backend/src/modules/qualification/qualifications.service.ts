@@ -6,14 +6,19 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../common/prisma/prisma.service";
-import { AnnexDocumentService } from "../../common/annexes/annex-document.service";
+import {
+  AnnexDocumentService,
+  RISK_CATEGORY_LABELS,
+} from "../../common/annexes/annex-document.service";
 import { MinioService } from "../../common/minio/minio.service";
 import {
   ANNEX_12_CRITERIA,
   Annex12ChecklistItem,
   Annex12CriterionResult,
 } from "../../common/annexes/annex12.constants";
+import { researchFacts } from "../../common/questionnaire/research-facts";
 
 export type QualificationReviewDecision =
   | "approved"
@@ -28,6 +33,13 @@ export interface QualificationReviewInput {
     result: Annex12CriterionResult;
     observations: string;
   }>;
+}
+
+const CORRECTION_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** El Anexo 11 es la carta de exención: solo aplica a investigación sin riesgo. */
+function approvalAnnexNumber(riskLevel: string | null): 11 | 13 {
+  return riskLevel && riskLevel !== "no-risk" ? 13 : 11;
 }
 
 @Injectable()
@@ -65,6 +77,13 @@ export class QualificationsService {
     return normalized;
   }
 
+  // ── Vencimiento del plazo de correcciones ───────────────
+
+  /**
+   * Cierra los casos cuyo plazo de 30 días venció y emite el Anexo 13 de
+   * investigación anulada. Para una nueva revisión el investigador debe
+   * presentar la investigación desde el inicio.
+   */
   async expireOverdueQualifications() {
     const now = new Date();
     const overdueCycles = await this.prisma.qualificationCycle.findMany({
@@ -75,18 +94,97 @@ export class QualificationsService {
       include: { qualification: true },
     });
 
+    const annexIds: string[] = [];
     for (const cycle of overdueCycles) {
-      if (cycle.cycleNumber === cycle.qualification.currentCycle) {
-        await this.prisma.qualificationCase.update({
-          where: { id: cycle.qualificationId },
-          data: {
-            status: "expired",
-            updatedAt: now,
-            completedAt: now,
-          },
-        });
-      }
+      if (cycle.cycleNumber !== cycle.qualification.currentCycle) continue;
+      const annexId = await this.prisma
+        .$transaction((tx) =>
+          this.expireCase(tx, cycle.qualificationId, cycle.id, now),
+        )
+        .catch(() => null);
+      if (annexId) annexIds.push(annexId);
     }
+
+    await Promise.allSettled(
+      annexIds.map((id) => this.regenerateAnnexDocx(id)),
+    );
+  }
+
+  /** Marca el caso como vencido y emite el Anexo 13 de anulación. */
+  private async expireCase(
+    tx: Prisma.TransactionClient,
+    qualificationId: string,
+    cycleId: string,
+    now: Date,
+  ): Promise<string | null> {
+    const qc = await tx.qualificationCase.findUnique({
+      where: { id: qualificationId },
+      include: {
+        submission: {
+          include: { student: { include: { researcherProfile: true } } },
+        },
+      },
+    });
+    if (!qc || qc.status === "expired") return null;
+
+    await tx.qualificationCase.update({
+      where: { id: qc.id },
+      data: { status: "expired", updatedAt: now, completedAt: now },
+    });
+
+    const existing13 = await tx.researchAnnex.findFirst({
+      where: {
+        submissionId: qc.submissionId,
+        annexNumber: 13,
+        status: { not: "voided" },
+      },
+    });
+    if (existing13) return null;
+
+    const priorCount = await tx.researchAnnex.count({
+      where: {
+        submissionId: qc.submissionId,
+        annexNumber: 12,
+        status: { not: "voided" },
+      },
+    });
+
+    const annex13 = await tx.researchAnnex.create({
+      data: {
+        submissionId: qc.submissionId,
+        qualificationCycleId: cycleId,
+        annexNumber: 13,
+        status: "completed",
+        data: {
+          revisionNumber: priorCount,
+          decision: "expired",
+          affiliation: this.affiliationOf(qc),
+          reviewedAt: now.toISOString(),
+          generalObservations:
+            "El plazo de 30 días para entregar las correcciones venció sin respuesta del investigador.",
+        },
+        // La anulación la declara el sistema al vencer el plazo.
+        createdBy: qc.qualifierId,
+        completedBy: qc.qualifierId,
+        completedAt: now,
+      },
+    });
+    return annex13.id;
+  }
+
+  private affiliationOf(qc: {
+    submission: {
+      questionnaire: Prisma.JsonValue;
+      researchType: string;
+      student: { researcherProfile: { affiliation: string } | null };
+    };
+  }): string {
+    const facts = researchFacts(
+      (qc.submission.questionnaire as Record<string, unknown>) ?? {},
+      qc.submission.researchType,
+      qc.submission.student.researcherProfile?.affiliation ?? "",
+    );
+    return facts.careerOrInstitute;
   }
 
   async ensureQualificationCasesForNoRiskResearch() {
@@ -120,16 +218,23 @@ export class QualificationsService {
     }
   }
 
+  // ── Consulta ────────────────────────────────────────────
+
   async listTasks(qualifierId: string) {
     await this.ensureQualificationCasesForNoRiskResearch();
     await this.expireOverdueQualifications();
 
     const cases = await this.prisma.qualificationCase.findMany({
-      where: { qualifierId },
+      where: {
+        OR: [{ qualifierId }, { secondQualifierId: qualifierId }],
+      },
       include: {
+        qualifier: true,
+        secondQualifier: true,
         submission: {
           include: {
             student: true,
+            documents: { orderBy: [{ uploadedAt: "asc" }, { id: "asc" }] },
             annexes: {
               where: {
                 annexNumber: { in: [11, 12, 13] },
@@ -140,7 +245,7 @@ export class QualificationsService {
             },
           },
         },
-        cycles: true,
+        cycles: { orderBy: { cycleNumber: "asc" } },
       },
       orderBy: [{ updatedAt: "desc" }],
     });
@@ -159,6 +264,7 @@ export class QualificationsService {
             cycleNumber: a.qualificationCycle?.cycleNumber ?? null,
             revisionNumber: (data.revisionNumber as number) ?? null,
             decision: (data.decision as string) ?? null,
+            issuedBy: (data.issuedBy as string) ?? null,
             createdAt: a.createdAt,
             documentName: a.documentName ?? `Anexo-${a.annexNumber}.docx`,
             documentReady: !!a.documentPath,
@@ -169,22 +275,56 @@ export class QualificationsService {
         id: qc.id,
         submission_id: qc.submissionId,
         qualifier_id: qc.qualifierId,
+        qualifier_name: qc.qualifier.name,
+        second_qualifier_id: qc.secondQualifierId,
+        second_qualifier_name: qc.secondQualifier?.name ?? null,
+        is_second_evaluator: qc.secondQualifierId === qualifierId,
+        peer_name:
+          qc.secondQualifierId === qualifierId
+            ? qc.qualifier.name
+            : (qc.secondQualifier?.name ?? null),
         status: qc.status,
         current_cycle: qc.currentCycle,
         updated_at: qc.updatedAt,
+        research_code: qc.submission.researchCode,
+        title: qc.submission.title,
         document_name: qc.submission.documentName,
+        risk_level: qc.submission.riskLevel,
+        questionnaire: qc.submission.questionnaire,
         researcher_name: qc.submission.student.name,
         researcher_email: qc.submission.student.email,
+        documents: qc.submission.documents.map((d) => ({
+          id: d.id,
+          submission_id: d.submissionId,
+          document_name: d.documentName,
+          document_path: d.documentPath,
+          mime_type: d.mimeType,
+          size_bytes: Number(d.sizeBytes),
+          uploaded_at: d.uploadedAt,
+        })),
         cycle_id: currentCycle?.id ?? "",
         cycle_status: currentCycle?.status ?? "",
         observations: currentCycle?.observations ?? "",
         correction_due_at: currentCycle?.correctionDueAt ?? null,
         correction_document_name: currentCycle?.correctionDocumentName ?? null,
         correction_submitted_at: currentCycle?.correctionSubmittedAt ?? null,
+        cycles: qc.cycles.map((cycle) => ({
+          id: cycle.id,
+          cycle_number: cycle.cycleNumber,
+          status: cycle.status,
+          observations: cycle.observations,
+          correction_due_at: cycle.correctionDueAt,
+          correction_document_name: cycle.correctionDocumentName,
+          correction_submitted_at: cycle.correctionSubmittedAt,
+          reviewed_at: cycle.reviewedAt,
+          created_at: cycle.createdAt,
+        })),
         annexes,
       };
     });
   }
+
+  // ── Emisión del Anexo 12 y resoluciones ─────────────────
 
   async reviewQualification(
     qualificationId: string,
@@ -197,6 +337,18 @@ export class QualificationsService {
         "Completa todos los criterios del checklist",
       );
     }
+    // Un criterio en "No cumple" exige su observación: es lo que el
+    // investigador debe corregir.
+    if (
+      checklist.some(
+        (item) => item.result === "does-not-comply" && !item.observations,
+      )
+    ) {
+      throw new BadRequestException(
+        "Cada criterio marcado como «No cumple» necesita su observación",
+      );
+    }
+
     const observations = input.observations.trim();
     const hasObservations = input.decision !== "approved";
 
@@ -224,6 +376,7 @@ export class QualificationsService {
           submission: {
             include: {
               student: { include: { researcherProfile: true } },
+              collaborators: { include: { user: true } },
             },
           },
           cycles: true,
@@ -231,7 +384,10 @@ export class QualificationsService {
       });
 
       if (!qc) throw new NotFoundException("Calificación no encontrada");
-      if (qc.qualifierId !== qualifierId) {
+      if (
+        qc.qualifierId !== qualifierId &&
+        qc.secondQualifierId !== qualifierId
+      ) {
         throw new ForbiddenException(
           "Esta evaluación fue reasignada a otro miembro CEISH",
         );
@@ -243,7 +399,7 @@ export class QualificationsService {
       }
       if (input.decision === "cancelled" && qc.status !== "resubmitted") {
         throw new ConflictException(
-          "El evaluador solo puede cerrar el caso después de recibir correcciones",
+          "El evaluador solo puede anular el caso después de recibir correcciones",
         );
       }
 
@@ -289,7 +445,7 @@ export class QualificationsService {
           });
 
           const nextCycleNumber = qc.currentCycle + 1;
-          const due = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+          const due = new Date(Date.now() + CORRECTION_WINDOW_MS);
           const newCycle = await tx.qualificationCycle.create({
             data: {
               qualificationId: qc.id,
@@ -312,7 +468,7 @@ export class QualificationsService {
             },
           });
         } else {
-          const due = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+          const due = new Date(Date.now() + CORRECTION_WINDOW_MS);
           await tx.qualificationCycle.update({
             where: { id: currentCycle.id },
             data: {
@@ -338,8 +494,18 @@ export class QualificationsService {
         },
       });
       const revisionNumber = priorCount + 1;
-      const affiliation =
-        qc.submission.student.researcherProfile?.affiliation ?? "";
+      const evaluator = await tx.user.findUnique({
+        where: { id: qualifierId },
+        select: { name: true },
+      });
+      const facts = researchFacts(
+        (qc.submission.questionnaire as Record<string, unknown>) ?? {},
+        qc.submission.researchType,
+        qc.submission.student.researcherProfile?.affiliation ?? "",
+      );
+      const riskLabel = qc.submission.riskLevel
+        ? RISK_CATEGORY_LABELS[qc.submission.riskLevel]
+        : null;
 
       const annex12Data = {
         revisionNumber,
@@ -348,8 +514,29 @@ export class QualificationsService {
         hasObservations,
         generalObservations: observations,
         checklist,
-        affiliation,
-        researchType: "Investigación sin riesgo",
+        issuedBy: evaluator?.name ?? null,
+        issuedById: qualifierId,
+        // Información general: toda sale del cuestionario del investigador.
+        researchType: facts.researchType,
+        riskLevel: qc.submission.riskLevel,
+        riskLevelLabel: riskLabel,
+        careerOrInstitute: facts.careerOrInstitute,
+        affiliation: facts.careerOrInstitute,
+        location: facts.location,
+        sponsor: facts.sponsor,
+        involvedInstitutions: facts.involvedInstitutions,
+        responsibleInstitutions: facts.responsibleInstitutions,
+        funding: facts.funding,
+        startDate: facts.startDate,
+        endDate: facts.endDate,
+        projectSummary: facts.generalObjective,
+        researcherId: qc.submission.student.cedula ?? "No registrada",
+        researcherDegree: "No aplica",
+        coResearchers: qc.submission.collaborators.map((collaborator) => ({
+          name: collaborator.user?.name ?? "Investigador no registrado",
+          cedula: collaborator.cedula,
+          degree: "No aplica",
+        })),
         receivedAt: qc.submission.submittedAt.toISOString(),
         reviewedAt: now.toISOString(),
       };
@@ -360,7 +547,7 @@ export class QualificationsService {
           qualificationCycleId: annexCycleId,
           annexNumber: 12,
           status: "completed",
-          data: annex12Data as any,
+          data: annex12Data as unknown as Prisma.InputJsonValue,
           createdBy: qualifierId,
           completedBy: qualifierId,
           completedAt: now,
@@ -368,53 +555,60 @@ export class QualificationsService {
       });
 
       const annexIds = [annex12.id];
+      const resolutionData = {
+        revisionNumber,
+        affiliation: facts.careerOrInstitute,
+        riskLevelLabel: riskLabel,
+        reviewedAt: now.toISOString(),
+        issuedBy: evaluator?.name ?? null,
+      };
 
       if (input.decision === "approved") {
-        const draft11 = await tx.researchAnnex.findFirst({
+        // Sin riesgo: carta de exención (Anexo 11). Riesgo mínimo o mayor al
+        // mínimo: carta de aprobación definitiva (Anexo 13).
+        const annexNumber = approvalAnnexNumber(qc.submission.riskLevel);
+        const draft = await tx.researchAnnex.findFirst({
           where: {
             submissionId: qc.submissionId,
-            annexNumber: 11,
+            annexNumber,
             status: "draft",
           },
         });
 
-        if (draft11) {
-          const merged11 = {
-            ...(draft11.data as Record<string, unknown>),
-            decision: "approved",
-            reviewedAt: now.toISOString(),
-            revisionNumber,
-          };
-          const updated11 = await tx.researchAnnex.update({
-            where: { id: draft11.id },
+        if (draft) {
+          const updated = await tx.researchAnnex.update({
+            where: { id: draft.id },
             data: {
               status: "completed",
               qualificationCycleId: annexCycleId,
               completedBy: qualifierId,
               completedAt: now,
               updatedAt: now,
-              data: merged11,
+              data: {
+                ...(draft.data as Record<string, unknown>),
+                ...resolutionData,
+                decision: "approved",
+              } as unknown as Prisma.InputJsonValue,
             },
           });
-          annexIds.push(updated11.id);
+          annexIds.push(updated.id);
         } else {
-          const created11 = await tx.researchAnnex.create({
+          const created = await tx.researchAnnex.create({
             data: {
               submissionId: qc.submissionId,
               qualificationCycleId: annexCycleId,
-              annexNumber: 11,
+              annexNumber,
               status: "completed",
               data: {
+                ...resolutionData,
                 decision: "approved",
-                reviewedAt: now.toISOString(),
-                revisionNumber,
-              },
+              } as unknown as Prisma.InputJsonValue,
               createdBy: qualifierId,
               completedBy: qualifierId,
               completedAt: now,
             },
           });
-          annexIds.push(created11.id);
+          annexIds.push(created.id);
         }
       }
 
@@ -426,12 +620,10 @@ export class QualificationsService {
             annexNumber: 13,
             status: "completed",
             data: {
-              revisionNumber,
+              ...resolutionData,
               decision: "cancelled",
-              affiliation,
-              reviewedAt: now.toISOString(),
               generalObservations: observations,
-            },
+            } as unknown as Prisma.InputJsonValue,
             createdBy: qualifierId,
             completedBy: qualifierId,
             completedAt: now,
@@ -440,7 +632,11 @@ export class QualificationsService {
         annexIds.push(annex13.id);
       }
 
-      return { result: input.decision, annexIds };
+      return {
+        result: input.decision,
+        annexIds,
+        approvalAnnex: approvalAnnexNumber(qc.submission.riskLevel),
+      };
     });
 
     // Regenerar documentos Word de los anexos emitidos
@@ -451,13 +647,15 @@ export class QualificationsService {
     let message =
       "Anexo 12 emitido; el investigador tiene 30 días para responder";
     if (outcome.result === "approved") {
-      message = "Anexos 11 y 12 emitidos: investigación aprobada";
+      message = `Anexos 12 y ${outcome.approvalAnnex} emitidos: investigación aprobada`;
     } else if (outcome.result === "cancelled") {
-      message = "Anexos 12 y 13 emitidos: caso cerrado por el evaluador";
+      message = "Anexos 12 y 13 emitidos: investigación anulada";
     }
 
     return { result: outcome.result, message };
   }
+
+  // ── Correcciones del investigador ───────────────────────
 
   async submitCorrection(
     qualificationId: string,
@@ -465,7 +663,7 @@ export class QualificationsService {
     documentName: string,
     documentPath: string,
   ) {
-    return this.prisma.$transaction(async (tx) => {
+    const outcome = await this.prisma.$transaction(async (tx) => {
       const qc = await tx.qualificationCase.findUnique({
         where: { id: qualificationId },
         include: { submission: true, cycles: true },
@@ -488,17 +686,13 @@ export class QualificationsService {
         !currentCycle.correctionDueAt ||
         currentCycle.correctionDueAt.getTime() < Date.now()
       ) {
-        await tx.qualificationCase.update({
-          where: { id: qc.id },
-          data: {
-            status: "expired",
-            updatedAt: new Date(),
-            completedAt: new Date(),
-          },
-        });
-        throw new GoneException(
-          "El plazo de 30 días venció y la investigación fue anulada",
+        const annexId = await this.expireCase(
+          tx,
+          qc.id,
+          currentCycle.id,
+          new Date(),
         );
+        return { expiredAnnexId: annexId };
       }
 
       await tx.qualificationCycle.update({
@@ -518,6 +712,19 @@ export class QualificationsService {
 
       return { message: "Informe enviado para una nueva revisión" };
     });
+
+    if ("expiredAnnexId" in outcome) {
+      if (outcome.expiredAnnexId) {
+        await this.regenerateAnnexDocx(outcome.expiredAnnexId).catch(
+          () => undefined,
+        );
+      }
+      throw new GoneException(
+        "El plazo de 30 días venció y la investigación fue anulada mediante el Anexo 13",
+      );
+    }
+
+    return { message: outcome.message };
   }
 
   async getCorrectionDocument(cycleId: string) {
@@ -539,6 +746,7 @@ export class QualificationsService {
       submissionId: cycle.qualification.submissionId,
       researcherId: cycle.qualification.submission.studentId,
       qualifierId: cycle.qualification.qualifierId,
+      secondQualifierId: cycle.qualification.secondQualifierId,
     };
   }
 
@@ -566,7 +774,7 @@ export class QualificationsService {
     }
 
     const generated = await this.annexDocumentService.generateAnnexDocx({
-      annexNumber: annex.annexNumber as any,
+      annexNumber: annex.annexNumber as 11 | 12 | 13 | 23 | 27,
       researchCode: annex.submission.researchCode,
       title: annex.submission.title,
       researcherName: annex.submission.student.name,
@@ -580,8 +788,9 @@ export class QualificationsService {
 
     const revision =
       annex.annexNumber === 12 &&
-      typeof (annex.data as any)?.revisionNumber === "number"
-        ? `-Revision-${String((annex.data as any).revisionNumber).padStart(2, "0")}`
+      typeof (annex.data as Record<string, unknown>)?.revisionNumber ===
+        "number"
+        ? `-Revision-${String((annex.data as Record<string, unknown>).revisionNumber).padStart(2, "0")}`
         : "";
     const docName = `Anexo-${annex.annexNumber}-${annex.submission.researchCode}${revision}.docx`;
     const docPath = `documents/annexes/${annex.id}/${docName}`;

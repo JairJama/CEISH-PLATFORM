@@ -57,7 +57,7 @@ function buildDemoAnswers(): QuestionnaireAnswers {
     q12: 'SÍ',
     q13: 'ULEAM',
     q14: 'NO',
-    q18: 'CARRERA ODONTOLOGIA, ULEAM, MANTA',
+    q18: ['CARRERA ODONTOLOGIA, ULEAM, MANTA'],
     q16: 'SÍ',
     q17: 'SÍ',
     q20: 'AUTOFINANCIAMIENTO',

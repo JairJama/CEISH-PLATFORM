@@ -9,13 +9,9 @@ import { randomInt } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { MinioService } from "../../common/minio/minio.service";
-import { CEISH_INTERNAL_ROLES } from "../../common/auth/session.util";
 import { lockAccounts } from "../../common/auth/account-locks";
-import {
-  isConflictedMember,
-  questionnaireConflictMembers,
-  type QuestionnaireAnswers,
-} from "../../common/questionnaire/conflicts";
+import { pickCeishMember } from "../../common/committee/member-selection";
+import type { QuestionnaireAnswers } from "../../common/questionnaire/conflicts";
 import {
   isValidCedula,
   parseCollaboratorCedulas,
@@ -204,6 +200,23 @@ export class SubmissionsService {
     const activeAnnex11 = sub.annexes?.find(
       (a: any) => a.annexNumber === 11 && a.status !== "voided",
     );
+    // Sin riesgo la aprobación es la carta de exención (Anexo 11); con riesgo
+    // mínimo o mayor al mínimo es la resolución definitiva (Anexo 13).
+    const approvalAnnexNumber =
+      sub.riskLevel && sub.riskLevel !== "no-risk" ? 13 : 11;
+    const approvalAnnex = sub.annexes?.find(
+      (a: any) =>
+        a.annexNumber === approvalAnnexNumber &&
+        a.status === "completed" &&
+        (a.data?.decision ?? "approved") === "approved",
+    );
+    // El Anexo 13 también comunica la anulación del caso.
+    const closureAnnex = sub.annexes?.find(
+      (a: any) =>
+        a.annexNumber === 13 &&
+        a.status === "completed" &&
+        ["cancelled", "expired"].includes(a.data?.decision),
+    );
 
     return {
       id: sub.id,
@@ -238,6 +251,11 @@ export class SubmissionsService {
         uploaded_at: d.uploadedAt,
       })),
       annex_11_status: activeAnnex11?.status ?? null,
+      approval_annex_number: approvalAnnexNumber,
+      approval_annex_id: approvalAnnex?.id ?? null,
+      approval_annex_status: approvalAnnex ? "completed" : null,
+      closure_annex_id: closureAnnex?.id ?? null,
+      closure_annex_decision: closureAnnex?.data?.decision ?? null,
     };
   }
 
@@ -247,7 +265,9 @@ export class SubmissionsService {
         student: true,
         documents: { orderBy: [{ uploadedAt: "asc" }, { id: "asc" }] },
         qualificationCase: { include: { cycles: true } },
-        annexes: { where: { annexNumber: 11, status: { not: "voided" } } },
+        annexes: {
+          where: { annexNumber: { in: [11, 13] }, status: { not: "voided" } },
+        },
       },
       orderBy: { submittedAt: "desc" },
     });
@@ -265,7 +285,9 @@ export class SubmissionsService {
           student: true,
           documents: { orderBy: [{ uploadedAt: "asc" }, { id: "asc" }] },
           qualificationCase: { include: { cycles: true } },
-          annexes: { where: { annexNumber: 11, status: { not: "voided" } } },
+          annexes: {
+            where: { annexNumber: { in: [11, 13] }, status: { not: "voided" } },
+          },
         },
         orderBy: { submittedAt: "desc" },
       });
@@ -278,7 +300,9 @@ export class SubmissionsService {
         student: true,
         documents: { orderBy: [{ uploadedAt: "asc" }, { id: "asc" }] },
         qualificationCase: { include: { cycles: true } },
-        annexes: { where: { annexNumber: 11, status: { not: "voided" } } },
+        annexes: {
+          where: { annexNumber: { in: [11, 13] }, status: { not: "voided" } },
+        },
       },
       orderBy: { submittedAt: "desc" },
     });
@@ -298,7 +322,9 @@ export class SubmissionsService {
         student: true,
         documents: { orderBy: [{ uploadedAt: "asc" }, { id: "asc" }] },
         qualificationCase: { include: { cycles: true } },
-        annexes: { where: { annexNumber: 11, status: { not: "voided" } } },
+        annexes: {
+          where: { annexNumber: { in: [11, 13] }, status: { not: "voided" } },
+        },
       },
       orderBy: { submittedAt: "desc" },
     });
@@ -312,7 +338,9 @@ export class SubmissionsService {
         student: true,
         documents: { orderBy: [{ uploadedAt: "asc" }, { id: "asc" }] },
         qualificationCase: { include: { cycles: true } },
-        annexes: { where: { annexNumber: 11, status: { not: "voided" } } },
+        annexes: {
+          where: { annexNumber: { in: [11, 13] }, status: { not: "voided" } },
+        },
       },
     });
     return this.mapSubmission(sub);
@@ -435,71 +463,23 @@ export class SubmissionsService {
           },
         });
 
-        // Asignar primer miembro CEISH con menor carga activa
-        const members = await tx.user.findMany({
-          where: {
-            isActive: true,
-            role: { name: { in: CEISH_INTERNAL_ROLES } },
-          },
-          include: {
-            stratificationTasks: {
-              include: { submission: true },
-            },
-          },
+        // Asignar primer miembro CEISH con menor carga activa, descartando a
+        // los señalados en la pregunta 2 del cuestionario.
+        const stratifierId = await pickCeishMember(tx, {
+          questionnaire: input.questionnaire,
         });
-
-        if (members.length > 0) {
-          const loads = members.map((m) => {
-            const activeCount = m.stratificationTasks.filter(
-              (st) => st.submission.classificationStatus !== "classified",
-            ).length;
-            return { id: m.id, activeCount };
+        if (stratifierId) {
+          await tx.stratificationAssignment.create({
+            data: {
+              submissionId: createdSubmission.id,
+              stratifierId,
+              roundNumber: 1,
+            },
           });
-
-          const conflictMembers = questionnaireConflictMembers(
-            input.questionnaire,
-          );
-          const eligibleLoads = loads.filter((load) => {
-            const member = members.find((item) => item.id === load.id);
-            return member && !isConflictedMember(member.name, conflictMembers);
+          await tx.submission.update({
+            where: { id: createdSubmission.id },
+            data: { classificationStatus: "awaiting-first" },
           });
-
-          while (eligibleLoads.length > 0) {
-            const minLoad = Math.min(
-              ...eligibleLoads.map((l) => l.activeCount),
-            );
-            const candidates = eligibleLoads.filter(
-              (l) => l.activeCount === minLoad,
-            );
-            const selected = candidates[randomInt(candidates.length)];
-            await lockAccounts(tx, [selected.id], "share");
-            const member = await tx.user.findUnique({
-              where: {
-                id: selected.id,
-                isActive: true,
-                role: { name: { in: CEISH_INTERNAL_ROLES } },
-              },
-              select: { name: true },
-            });
-            if (!member || isConflictedMember(member.name, conflictMembers)) {
-              eligibleLoads.splice(eligibleLoads.indexOf(selected), 1);
-              continue;
-            }
-
-            await tx.stratificationAssignment.create({
-              data: {
-                submissionId: createdSubmission.id,
-                stratifierId: selected.id,
-                roundNumber: 1,
-              },
-            });
-
-            await tx.submission.update({
-              where: { id: createdSubmission.id },
-              data: { classificationStatus: "awaiting-first" },
-            });
-            break;
-          }
         }
 
         return createdSubmission.id;
@@ -660,7 +640,10 @@ export class SubmissionsService {
     if (hasStratAssignment) return true;
 
     const hasQualAssignment = await this.prisma.qualificationCase.findFirst({
-      where: { qualifierId: userId, submissionId },
+      where: {
+        submissionId,
+        OR: [{ qualifierId: userId }, { secondQualifierId: userId }],
+      },
     });
     return !!hasQualAssignment;
   }

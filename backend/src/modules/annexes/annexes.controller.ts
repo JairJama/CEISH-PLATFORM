@@ -42,30 +42,37 @@ export class AnnexesController {
     });
 
     if (!annex) throw new NotFoundException("Anexo no encontrado");
-    if (annex.status !== "completed") {
+    // Las emisiones anuladas (por ejemplo un Anexo 27 reemplazado tras un
+    // desacuerdo) siguen siendo descargables: son parte del historial.
+    if (!["completed", "voided"].includes(annex.status)) {
       throw new ConflictException("El anexo todavía no ha sido emitido");
     }
 
     const qualCase = await this.prisma.qualificationCase.findUnique({
       where: { submissionId: annex.submissionId },
     });
+    const stratifications = await this.prisma.stratificationAssignment.findMany(
+      {
+        where: { submissionId: annex.submissionId },
+        select: { stratifierId: true },
+      },
+    );
 
     const isAssignedMember =
       user.role === "evaluator" &&
       (user.id === annex.completedBy ||
-        user.id === annex.assignment?.stratifierId ||
-        user.id === qualCase?.qualifierId);
+        stratifications.some((item) => item.stratifierId === user.id) ||
+        user.id === qualCase?.qualifierId ||
+        user.id === qualCase?.secondQualifierId);
 
-    const isResearcherWithExemption =
+    // Las resoluciones (carta de exención y aprobación/anulación definitiva)
+    // están dirigidas al investigador principal.
+    const isResearcherResolution =
       user.role === "student" &&
       user.id === annex.submission.studentId &&
-      annex.annexNumber === 11;
+      [11, 13].includes(annex.annexNumber);
 
-    if (
-      user.role !== "admin" &&
-      !isAssignedMember &&
-      !isResearcherWithExemption
-    ) {
+    if (user.role !== "admin" && !isAssignedMember && !isResearcherResolution) {
       throw new ForbiddenException(
         "No tienes permiso para consultar este anexo",
       );

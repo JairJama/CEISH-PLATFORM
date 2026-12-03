@@ -53,6 +53,7 @@ export function AppRouter() {
           <Route path="/evaluador/estratificacion" element={<RequireRole role="evaluator"><StratificationDashboard /></RequireRole>} />
           <Route path="/evaluador/estratificacion/:submissionId/cuestionario" element={<RequireRole role="evaluator"><QuestionnairePage /></RequireRole>} />
           <Route path="/evaluador/calificacion" element={<RequireRole role="evaluator"><QualificationDashboard /></RequireRole>} />
+          <Route path="/evaluador/calificacion/:submissionId/cuestionario" element={<RequireRole role="evaluator"><QuestionnairePage /></RequireRole>} />
           <Route path="/admin" element={<RequireRole role="admin"><AdminDashboard /></RequireRole>} />
           <Route path="/admin/solicitudes" element={<RequireRole role="admin"><RegistrationRequestsPanel /></RequireRole>} />
           <Route path="/admin/usuarios" element={<RequireRole role="admin"><UserManagementPanel /></RequireRole>} />

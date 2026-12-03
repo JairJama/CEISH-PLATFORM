@@ -10,6 +10,7 @@ interface Props {
   onEdit: () => void;
   onDelete: () => void;
   onSubmitCorrections: () => void;
+  onViewResolution: (annexId: string) => void;
 }
 
 function formatDateTime(iso: string): string {
@@ -55,12 +56,17 @@ const RISK_LABEL = {
 } as const;
 
 const QUALIFICATION_LABEL = {
-  'pending-review': 'Pendiente de calificación',
+  'pending-review': 'Pendiente de evaluación',
   'corrections-required': 'Correcciones solicitadas',
   resubmitted: 'Informe enviado; esperando nueva revisión',
   approved: 'Investigación aprobada',
-  cancelled: 'Investigación cancelada por el calificador',
-  expired: 'Investigación anulada por vencimiento del plazo',
+  cancelled: 'Investigación ANULADA por el evaluador',
+  expired: 'Investigación ANULADA por vencimiento del plazo',
+} as const;
+
+const APPROVAL_ANNEX_LABEL = {
+  11: 'Anexo 11 · Carta de exención (aprobación)',
+  13: 'Anexo 13 · Resolución de aprobación definitiva',
 } as const;
 
 const FILE_KIND_CLASSES = {
@@ -69,7 +75,16 @@ const FILE_KIND_CLASSES = {
   DOC: 'border-slate-300 bg-slate-100 text-slate-700',
 } as const;
 
-export function SubmissionCard({ submission, isLeader, onView, onDownload, onEdit, onDelete, onSubmitCorrections }: Props) {
+export function SubmissionCard({
+  submission,
+  isLeader,
+  onView,
+  onDownload,
+  onEdit,
+  onDelete,
+  onSubmitCorrections,
+  onViewResolution,
+}: Props) {
   const status = STATUS_CONFIG[submission.status];
   const isReviewed = submission.status === 'reviewed';
   const canModify = submission.classificationStatus === 'awaiting-assignment'
@@ -167,18 +182,42 @@ export function SubmissionCard({ submission, isLeader, onView, onDownload, onEdi
 
       <div
         className={cn(
-          'flex flex-col gap-1 px-3.5 py-3 border rounded-md',
-          submission.annex11Status === 'completed'
-            ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-            : 'border-slate-200 bg-slate-50 text-slate-700',
+          'flex flex-col items-start gap-1.5 px-3.5 py-3 border rounded-md',
+          submission.closureAnnexId
+            ? 'border-red-200 bg-red-50 text-[#b91c1c]'
+            : submission.approvalAnnexStatus === 'completed'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              : 'border-slate-200 bg-slate-50 text-slate-700',
         )}
       >
         <span className="text-[10px] font-bold uppercase tracking-[0.07em] opacity-75">
-          Anexo 11 · Resolución de aprobación
+          {submission.closureAnnexId
+            ? 'Anexo 13 · Resolución de anulación'
+            : APPROVAL_ANNEX_LABEL[submission.approvalAnnexNumber]}
         </span>
         <strong className="text-[12px]">
-          {submission.annex11Status === 'completed' ? 'Emitido: investigación aprobada' : 'Pendiente de aprobación'}
+          {submission.closureAnnexId
+            ? submission.closureAnnexDecision === 'expired'
+              ? 'Emitido: anulada por vencimiento del plazo de 30 días'
+              : 'Emitido: investigación anulada'
+            : submission.approvalAnnexStatus === 'completed'
+              ? 'Emitido: investigación aprobada'
+              : 'Pendiente de aprobación'}
         </strong>
+        {(submission.approvalAnnexId || submission.closureAnnexId) && (
+          <button
+            className={btnClass('outline', 'min-h-[28px] px-2.5 py-1 text-[11.5px]')}
+            type="button"
+            onClick={() => onViewResolution(submission.closureAnnexId ?? submission.approvalAnnexId!)}
+          >
+            Ver resolución
+          </button>
+        )}
+        {submission.closureAnnexId && (
+          <span className="text-[11px] leading-relaxed">
+            Para una nueva revisión debes presentar la investigación desde el inicio.
+          </span>
+        )}
       </div>
 
       <div
@@ -209,9 +248,15 @@ export function SubmissionCard({ submission, isLeader, onView, onDownload, onEdi
             </div>
           )}
           {submission.qualificationStatus === 'corrections-required' && submission.correctionDueAt && (
-            <p className="text-[12px] font-semibold text-amber-900">
-              Fecha máxima: {new Date(submission.correctionDueAt).toLocaleDateString('es-EC')}
-            </p>
+            <div className="flex flex-col gap-0.5">
+              <p className="text-[12px] font-semibold text-amber-900">
+                Fecha máxima: {new Date(submission.correctionDueAt).toLocaleString('es-EC')}
+              </p>
+              <p className="text-[11px] text-amber-800">
+                Si el plazo de 30 días vence sin tus correcciones, la investigación queda ANULADA mediante el Anexo 13 y
+                deberás presentarla desde el inicio.
+              </p>
+            </div>
           )}
           {isLeader && submission.qualificationStatus === 'corrections-required' && (
             <button className={btnClass('primary')} onClick={onSubmitCorrections} type="button">

@@ -17,6 +17,10 @@ class ConflictBodyDto {
   hasConflict!: boolean;
 }
 
+class AgreementBodyDto {
+  agrees!: boolean;
+}
+
 class Annex27BodyDto {
   annex27!: Annex27Input;
 }
@@ -57,6 +61,23 @@ export class StratificationController {
     }
     return this.stratificationService.declareConflict(id, user.id, {
       hasConflict: body.hasConflict,
+    });
+  }
+
+  @Post(":id/agreement")
+  @Roles("evaluator")
+  async declareAgreement(
+    @Param("id") id: string,
+    @CurrentUser() user: SessionUser,
+    @Body() body: AgreementBodyDto,
+  ) {
+    if (typeof body.agrees !== "boolean") {
+      throw new BadRequestException(
+        "Indica si estás de acuerdo con la estratificación",
+      );
+    }
+    return this.stratificationService.declareAgreement(id, user.id, {
+      agrees: body.agrees,
     });
   }
 

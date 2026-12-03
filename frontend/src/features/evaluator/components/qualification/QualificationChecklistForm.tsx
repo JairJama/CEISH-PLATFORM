@@ -45,6 +45,16 @@ export function QualificationChecklistForm({
   const totalCount = checklist.length;
   const progressPct = totalCount ? Math.round((compliantCount / totalCount) * 100) : 0;
   const hasRejected = compliantCount < totalCount;
+  // Un criterio en "No cumple" necesita su observación: es lo que el
+  // investigador debe corregir.
+  const missingObservations = useMemo(
+    () =>
+      checklist.filter(
+        (item) => item.result === 'does-not-comply' && !item.observations.trim(),
+      ),
+    [checklist],
+  );
+  const approvalAnnex = task.risk_level && task.risk_level !== 'no-risk' ? 13 : 11;
 
   const updateCriterion = (
     id: string,
@@ -81,6 +91,13 @@ export function QualificationChecklistForm({
     }
     if (decision !== 'approved' && (!hasRejected || !observations.trim())) {
       setError('Marca al menos un criterio en “No cumple” y describe las observaciones generales.');
+      return;
+    }
+    if (missingObservations.length > 0) {
+      setActiveSection('all');
+      setError(
+        `Falta la observación de ${missingObservations.length} criterio(s) marcados como “No cumple”.`,
+      );
       return;
     }
 
@@ -128,6 +145,25 @@ export function QualificationChecklistForm({
             </span>
           </div>
         </div>
+
+        {task.peer_name && (
+          <div className="flex flex-wrap items-center gap-2 px-3.5 py-2.5 rounded-lg bg-indigo-50/70 border border-indigo-200 text-[12px] text-indigo-950">
+            <span className="text-[10px] font-bold uppercase tracking-[0.05em] text-indigo-700">
+              Evaluación con dos miembros
+            </span>
+            <span>
+              Evalúas junto a <strong className="font-semibold">{task.peer_name}</strong>. Se emite un solo Anexo 12
+              por ciclo: lo firma quien registre la decisión y el otro lo verá en el historial.
+            </span>
+          </div>
+        )}
+
+        {missingObservations.length > 0 && (
+          <div className="px-3.5 py-2.5 rounded-lg bg-red-50 border border-red-200 text-[#b91c1c] text-[12px]">
+            Falta la observación de <strong>{missingObservations.length}</strong> criterio(s) marcados como “No cumple”.
+            Es obligatoria para poder emitir el Anexo 12.
+          </div>
+        )}
 
         <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
           <div
@@ -242,6 +278,7 @@ export function QualificationChecklistForm({
                 {section.criteria.map((criterion, idx) => {
                   const item = checklist.find((current) => current.id === criterion.id)!;
                   const complies = item.result === 'complies';
+                  const observationMissing = !complies && !item.observations.trim();
 
                   return (
                     <div
@@ -302,21 +339,38 @@ export function QualificationChecklistForm({
                         </button>
                       </div>
 
-                      <input
-                        className={cn(
-                          'w-full h-9 px-3 border rounded-lg text-[12.5px] text-slate-900 outline-none transition placeholder:text-slate-400',
-                          !complies
-                            ? 'border-amber-300 bg-amber-50/40 focus:border-[#ef3e3a] focus:ring-2 focus:ring-[#ef3e3a]/15'
-                            : 'border-slate-300 bg-white focus:border-[#ef3e3a] focus:ring-2 focus:ring-[#ef3e3a]/15',
+                      <div className="flex flex-col gap-1 w-full">
+                        <input
+                          className={cn(
+                            'w-full h-9 px-3 border rounded-lg text-[12.5px] text-slate-900 outline-none transition placeholder:text-slate-400',
+                            observationMissing
+                              ? 'border-[#ef3e3a] bg-red-50/50 focus:ring-2 focus:ring-[#ef3e3a]/15'
+                              : !complies
+                                ? 'border-amber-300 bg-amber-50/40 focus:border-[#ef3e3a] focus:ring-2 focus:ring-[#ef3e3a]/15'
+                                : 'border-slate-300 bg-white focus:border-[#ef3e3a] focus:ring-2 focus:ring-[#ef3e3a]/15',
+                          )}
+                          aria-label={
+                            complies
+                              ? `Observación opcional para ${criterion.characteristic}`
+                              : `Observación obligatoria para ${criterion.characteristic}`
+                          }
+                          aria-required={!complies}
+                          aria-invalid={observationMissing}
+                          value={item.observations}
+                          onChange={(event) =>
+                            updateCriterion(criterion.id, { observations: event.target.value })
+                          }
+                          placeholder={
+                            complies ? 'Observación (opcional)' : 'Observación obligatoria: ¿qué debe corregirse?'
+                          }
+                          disabled={saving}
+                        />
+                        {observationMissing && (
+                          <span className="text-[10.5px] font-semibold text-[#b91c1c]">
+                            Obligatoria al marcar “No cumple”
+                          </span>
                         )}
-                        aria-label={`Observación para ${criterion.characteristic}`}
-                        value={item.observations}
-                        onChange={(event) =>
-                          updateCriterion(criterion.id, { observations: event.target.value })
-                        }
-                        placeholder={complies ? 'Observación (opcional)' : 'Indica qué debe corregirse...'}
-                        disabled={saving}
-                      />
+                      </div>
                     </div>
                   );
                 })}
@@ -385,7 +439,9 @@ export function QualificationChecklistForm({
                 Aprobar investigación
               </span>
               <span className="text-[11.5px] text-slate-500 leading-relaxed">
-                Emite Anexo 12 sin observaciones y genera el Anexo 11 definitivo de aprobación.
+                {approvalAnnex === 13
+                  ? 'Emite Anexo 12 sin observaciones y el Anexo 13 de aprobación definitiva.'
+                  : 'Emite Anexo 12 sin observaciones y el Anexo 11 (carta de exención) de aprobación.'}
               </span>
             </div>
           </label>
@@ -409,10 +465,11 @@ export function QualificationChecklistForm({
               />
               <div>
                 <span className="text-[13px] font-semibold text-slate-900 block">
-                  Cerrar caso por observaciones persistentes
+                  Anular investigación
                 </span>
                 <span className="text-[11.5px] text-slate-500 leading-relaxed">
-                  Emite Anexo 12 con observaciones y Anexo 13 de resolución de cierre definitivo.
+                  Emite el Anexo 12 con observaciones y, a la vez, el Anexo 13 que declara la investigación ANULADA.
+                  Para una nueva revisión el investigador debe presentarla desde el inicio.
                 </span>
               </div>
             </label>
@@ -452,9 +509,13 @@ export function QualificationChecklistForm({
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200">
           <span className="text-[11.5px] text-slate-500">
-            Al confirmar se generarán los documentos Word del ciclo {task.current_cycle}.
+            Al confirmar se generarán los documentos Word del ciclo {task.current_cycle} con su fecha y hora de emisión.
           </span>
-          <button className={btnClass('primary', 'min-h-[38px] px-5')} type="submit" disabled={saving}>
+          <button
+            className={btnClass('primary', 'min-h-[38px] px-5')}
+            type="submit"
+            disabled={saving || missingObservations.length > 0}
+          >
             {saving ? 'Emitiendo anexos...' : 'Registrar evaluación y emitir anexos'}
           </button>
         </div>

@@ -72,6 +72,15 @@ export function SubmissionPage() {
     });
   };
 
+  /** Resolución del comité: carta de exención, aprobación definitiva o anulación. */
+  const handleViewResolution = (annexId: string) => {
+    setViewingDoc({
+      url: workflowService.getAnnexDocumentRawUrl(annexId),
+      downloadUrl: workflowService.getAnnexDocumentRawUrl(annexId, true),
+      name: 'Resolucion-CEISH.docx',
+    });
+  };
+
   const handleDownload = async (documentId: string, documentName: string) => {
     try {
       await storageService.downloadFromApi(
@@ -214,6 +223,7 @@ export function SubmissionPage() {
                 onEdit={() => { setEditingSubmission(submission); setModalMode('edit'); }}
                 onDelete={() => void handleDelete(submission)}
                 onSubmitCorrections={() => setCorrectionSubmission(submission)}
+                onViewResolution={handleViewResolution}
               />
             ))}
           </div>
