@@ -7,10 +7,15 @@ import {
 } from "@nestjs/common";
 import { randomInt } from "node:crypto";
 import { PrismaService } from "../../common/prisma/prisma.service";
-import { AnnexDocumentService } from "../../common/annexes/annex-document.service";
+import {
+  AnnexDocumentService,
+  RISK_CATEGORY_LABELS,
+  RISK_CATEGORY_TEMPLATE_INDICATORS,
+} from "../../common/annexes/annex-document.service";
 import { MinioService } from "../../common/minio/minio.service";
 
 export interface Annex27Input {
+  riskCategory: string;
   criteria: Array<{
     indicator: string;
     answer: "yes" | "no";
@@ -35,6 +40,25 @@ function questionnaireText(
     return value.filter((item) => typeof item === "string").join(", ");
   }
   return "";
+}
+
+// Pregunta 24: PRIMARIA/SECUNDARIA. Según cuál se eligió, el cuestionario
+// despliega la 26 (tipo de investigación primaria) o la 25 (secundaria).
+// Esa es la clasificación real; el research_type de la submission ("general")
+// solo queda como respaldo si el cuestionario no tiene esta información.
+function deriveResearchType(
+  questionnaire: Record<string, unknown>,
+  submissionResearchType: string,
+): string {
+  const q24 = questionnaireText(questionnaire, "q24").toUpperCase();
+  if (q24.startsWith("PRIMARIA")) {
+    const q26 = questionnaireText(questionnaire, "q26");
+    if (q26) return q26;
+  } else if (q24.startsWith("SECUNDARIA")) {
+    const q25 = questionnaireText(questionnaire, "q25");
+    if (q25) return q25;
+  }
+  return RESEARCH_TYPE_LABELS[submissionResearchType] ?? submissionResearchType;
 }
 
 @Injectable()
@@ -101,9 +125,10 @@ export class StratificationService {
         assigned_at: sa.assignedAt,
         decided_at: sa.decidedAt,
         research_code: sa.submission.researchCode,
-        research_type:
-          RESEARCH_TYPE_LABELS[sa.submission.researchType] ??
+        research_type: deriveResearchType(
+          (sa.submission.questionnaire as Record<string, unknown>) ?? {},
           sa.submission.researchType,
+        ),
         title: sa.submission.title,
         document_name: sa.submission.documentName,
         researcher_name: sa.submission.student.name,
@@ -332,6 +357,24 @@ export class StratificationService {
     stratifierId: string,
     annex: Annex27Input,
   ) {
+    const expectedIndicators =
+      RISK_CATEGORY_TEMPLATE_INDICATORS[annex.riskCategory];
+    if (!expectedIndicators) {
+      throw new BadRequestException(
+        "Selecciona una categoría de riesgo válida",
+      );
+    }
+    if (annex.criteria.length !== expectedIndicators.length) {
+      throw new BadRequestException(
+        `Completa los ${expectedIndicators.length} indicadores de "${RISK_CATEGORY_LABELS[annex.riskCategory]}"`,
+      );
+    }
+    if (!annex.criteria.some((c) => c.answer === "yes")) {
+      throw new BadRequestException(
+        "Marca «Sí» en al menos un indicador que sustente la categoría de riesgo elegida",
+      );
+    }
+
     const assignment = await this.prisma.stratificationAssignment.findFirst({
       where: { id: assignmentId, stratifierId },
       include: {
@@ -383,14 +426,16 @@ export class StratificationService {
         (assignment.submission.questionnaire as Record<string, unknown>) ?? {};
       const annexData = {
         criteria: annex.criteria,
-        researchType:
-          RESEARCH_TYPE_LABELS[assignment.submission.researchType] ??
+        riskCategory: annex.riskCategory,
+        researchType: deriveResearchType(
+          questionnaire,
           assignment.submission.researchType,
+        ),
         location: questionnaireText(questionnaire, "q18"),
         responsibleInstitutions: questionnaireText(questionnaire, "q19"),
         principalInvestigatorId:
           assignment.submission.student.cedula ?? "No registrada",
-        finalRiskLevel: "no-risk",
+        finalRiskLevel: annex.riskCategory,
       };
 
       if (existingAnnex27) {
@@ -423,14 +468,14 @@ export class StratificationService {
 
       await tx.stratificationAssignment.update({
         where: { id: assignment.id },
-        data: { riskLevel: "no-risk", decidedAt: new Date() },
+        data: { riskLevel: annex.riskCategory, decidedAt: new Date() },
       });
 
       await tx.submission.update({
         where: { id: assignment.submissionId },
         data: {
           classificationStatus: "classified",
-          riskLevel: "no-risk",
+          riskLevel: annex.riskCategory,
           classifiedAt: new Date(),
         },
       });
@@ -460,7 +505,7 @@ export class StratificationService {
 
     return {
       result: "classified",
-      message: "Anexo 27 completado: investigación clasificada sin riesgo",
+      message: `Anexo 27 completado: investigación clasificada como "${RISK_CATEGORY_LABELS[annex.riskCategory]}"`,
     };
   }
 

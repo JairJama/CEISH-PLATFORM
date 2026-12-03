@@ -1,26 +1,24 @@
 import { useState, type FormEvent } from 'react';
 import {
+  RISK_CATEGORY_INDICATORS,
+  RISK_CATEGORY_LABELS,
   workflowService,
   type Annex27Payload,
   type NoRiskCriterion,
+  type RiskLevel,
   type StratificationTask,
 } from '../../../../services/workflowService';
 import { badgeClass, btnClass } from '../../../../shared/components/common/ui';
 import { cn } from '../../../../utils/cn';
 
-const NO_RISK_INDICATORS = [
-  'No se realiza sobre seres humanos, sus datos o muestras biológicas.',
-  'Utiliza únicamente datos abiertos o públicos.',
-  'Analiza datos consolidados o bases anonimizadas obtenidas de registros existentes.',
-  'Revisa políticas públicas o reglamentación.',
-  'Utiliza fuentes secundarias de literatura científica.',
-  'Evalúa anónimamente sabor, calidad de alimentos o aceptación del consumidor.',
-  'Evalúa anónimamente programas públicos o prácticas educativas.',
-  'Recopila información anónima sin datos identificativos, sensibles ni población vulnerable.',
-] as const;
+const RISK_CATEGORY_DESCRIPTIONS: Record<RiskLevel, string> = {
+  'no-risk': 'No interviene sobre seres humanos o usa solo información anónima/pública.',
+  'minimal-risk': 'Usa datos o muestras anonimizadas, o procedimientos ya probados en la práctica habitual.',
+  'greater-than-minimal': 'Usa información identificable, muestras biológicas, ensayos clínicos u otras intervenciones de mayor riesgo.',
+};
 
-function createCriteria(saved?: NoRiskCriterion[]): NoRiskCriterion[] {
-  return NO_RISK_INDICATORS.map((indicator, index) => ({
+function createCriteria(category: RiskLevel, saved?: NoRiskCriterion[]): NoRiskCriterion[] {
+  return RISK_CATEGORY_INDICATORS[category].map((indicator, index) => ({
     indicator,
     answer: saved?.[index]?.answer ?? 'no',
     observations: saved?.[index]?.observations ?? '',
@@ -184,7 +182,10 @@ export function Annex27Form({
   onSaved: () => Promise<void>;
 }) {
   const saved = task.annex_27_data;
-  const [criteria, setCriteria] = useState(() => createCriteria(saved?.criteria));
+  const [riskCategory, setRiskCategory] = useState<RiskLevel | null>(saved?.riskCategory ?? null);
+  const [criteria, setCriteria] = useState<NoRiskCriterion[]>(() =>
+    saved?.riskCategory ? createCriteria(saved.riskCategory, saved.criteria) : [],
+  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -195,6 +196,13 @@ export function Annex27Form({
   const responsibleInstitutions = Array.isArray(institutionsAnswer)
     ? institutionsAnswer.filter((item) => item.trim()).join(', ')
     : (institutionsAnswer ?? '');
+
+  const selectRiskCategory = (category: RiskLevel) => {
+    setRiskCategory(category);
+    setCriteria(createCriteria(category));
+    setError(null);
+    setSuccess(null);
+  };
 
   const updateCriterion = (index: number, patch: Partial<NoRiskCriterion>) => {
     setCriteria((current) =>
@@ -211,11 +219,15 @@ export function Annex27Form({
     event.preventDefault();
     setError(null);
     setSuccess(null);
-    if (!criteria.some((criterion) => criterion.answer === 'yes')) {
-      setError('Marca “Sí” en al menos un indicador que sustente la clasificación sin riesgo.');
+    if (!riskCategory) {
+      setError('Elige la categoría de riesgo que corresponde a este protocolo.');
       return;
     }
-    const payload: Annex27Payload = { criteria };
+    if (!criteria.some((criterion) => criterion.answer === 'yes')) {
+      setError('Marca “Sí” en al menos un indicador que sustente la categoría de riesgo elegida.');
+      return;
+    }
+    const payload: Annex27Payload = { riskCategory, criteria };
     setSaving(true);
     try {
       const result = await workflowService.saveNoRiskDecision(task.id, payload);
@@ -243,13 +255,15 @@ export function Annex27Form({
               Formato para estratificación de riesgos
             </h3>
             <p className="mt-1 text-slate-500 text-[12px] leading-relaxed">
-              Completa los datos generales del protocolo y verifica los indicadores aplicables de investigación sin riesgo.
+              Elige la categoría de riesgo del protocolo y verifica sus indicadores aplicables.
             </p>
           </div>
         </div>
-        <span className={badgeClass(yesCount > 0 ? 'success' : 'neutral')}>
-          {yesCount} de {criteria.length} indicadores en “Sí”
-        </span>
+        {riskCategory && (
+          <span className={badgeClass(yesCount > 0 ? 'success' : 'neutral')}>
+            {yesCount} de {criteria.length} indicadores en “Sí”
+          </span>
+        )}
       </div>
 
       <div className="flex flex-col gap-3">
@@ -282,9 +296,38 @@ export function Annex27Form({
       </div>
 
       <div className="flex flex-col gap-3">
+        <h4 className="text-[12px] font-bold text-slate-800 uppercase tracking-[0.05em]">
+          2. Categoría de riesgo
+        </h4>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {(Object.keys(RISK_CATEGORY_LABELS) as RiskLevel[]).map((category) => {
+            const selected = riskCategory === category;
+            return (
+              <button
+                key={category}
+                type="button"
+                disabled={saving}
+                onClick={() => selectRiskCategory(category)}
+                className={cn(
+                  'flex flex-col gap-1 p-4 rounded-xl border-2 text-left transition-all',
+                  selected
+                    ? 'border-[#ef3e3a] bg-red-50/70 shadow-xs'
+                    : 'border-slate-200 bg-slate-50/50 hover:border-slate-300 hover:bg-white',
+                )}
+              >
+                <span className="text-[13px] font-semibold text-slate-900">{RISK_CATEGORY_LABELS[category]}</span>
+                <span className="text-[11px] text-slate-500 leading-relaxed">{RISK_CATEGORY_DESCRIPTIONS[category]}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {riskCategory && (
+      <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="text-[12px] font-bold text-slate-800 uppercase tracking-[0.05em]">
-            2. Indicadores de investigación sin riesgo
+            3. Indicadores de {RISK_CATEGORY_LABELS[riskCategory].toLowerCase()}
           </h4>
           <span className="text-[11px] text-slate-500">
             Marca “Sí” en al menos un indicador que sustente la clasificación
@@ -362,15 +405,18 @@ export function Annex27Form({
           })}
         </div>
       </div>
+      )}
 
+      {riskCategory && (
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border border-emerald-200 rounded-xl text-emerald-900 bg-emerald-50 text-[12.5px]">
         <span>
-          Resultado que se registrará en esta etapa: <strong>Investigación sin riesgo</strong>
+          Resultado que se registrará en esta etapa: <strong>{RISK_CATEGORY_LABELS[riskCategory]}</strong>
         </span>
         <span className="text-[11px] text-emerald-700 font-medium">
           Genera el Word del Anexo 27 y habilita la calificación
         </span>
       </div>
+      )}
 
       {error && (
         <div className="px-3.5 py-2.5 rounded-lg bg-red-50 border border-red-200 text-[#b91c1c] text-[12px]" role="alert">
@@ -384,7 +430,7 @@ export function Annex27Form({
       )}
 
       <div className="flex justify-end pt-2 border-t border-slate-200">
-        <button className={btnClass('primary', 'min-h-[38px] px-4')} type="submit" disabled={saving}>
+        <button className={btnClass('primary', 'min-h-[38px] px-4')} type="submit" disabled={saving || !riskCategory}>
           {saving ? 'Guardando estratificación...' : 'Completar Anexo 27 y definir riesgo'}
         </button>
       </div>

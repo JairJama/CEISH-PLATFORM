@@ -221,6 +221,50 @@ const ANNEX_12_TEMPLATE_OCCURRENCES: Partial<Record<string, number>> = {
   "method-bioethics": 3,
 };
 
+// Las tres categorías del Anexo 27 (Formato para Estratificación de
+// Riesgos). Cada una tiene su propia tabla de indicadores en la plantilla
+// Word; estos textos son fragmentos únicos de cada fila para ubicarla.
+export const RISK_CATEGORY_LABELS: Record<string, string> = {
+  "no-risk": "Investigación sin riesgo",
+  "minimal-risk": "Investigación con riesgo mínimo",
+  "greater-than-minimal": "Investigación con riesgo mayor al mínimo",
+};
+
+export const RISK_CATEGORY_TEMPLATE_INDICATORS: Record<string, string[]> = {
+  "no-risk": [
+    "Investigaciones que no se realizan sobre seres humanos, sus datos o sus muestras biológicas.",
+    "Investigaciones que utilizan datos abiertos o públicos.",
+    "Análisis secundario de datos consolidados o bases de datos anonimizadas",
+    "Revisiones de políticas públicas y reglamentación.",
+    "Investigaciones que utilizan fuentes secundarias de literatura científica.",
+    "Investigaciones que evalúen anónimamente el sabor y/o calidad de alimentos",
+    "Investigaciones que evalúen anónimamente programas públicos o prácticas educativas.",
+    "Investigaciones con recopilación de información de forma anónima",
+  ],
+  "minimal-risk": [
+    "Investigaciones que se realizan con datos de salud o muestras biológicas almacenados en servicios de salud",
+    "Investigaciones con recopilación de información identificativa de seres humanos.",
+    "Investigaciones con uso de muestras biológicas provenientes de seres humanos anonimizadas, almacenadas en colecciones o biobancos",
+    "Investigaciones con medicamentos de amplio margen terapéutico",
+    "Investigaciones que utilizan mediciones o procedimientos aprobados en la práctica habitual",
+    "Investigaciones en las cuales se utilizan intervenciones probadas y eficaces.",
+    "Investigaciones que incluyen interrogar, observar y medir a los participantes",
+  ],
+  "greater-than-minimal": [
+    "Investigaciones que utilizan información privada (historia clínica)",
+    "Estudios de farmacología clínica Fases I a III",
+    "Ensayos clínicos con medicamentos, vacunas, dispositivos médicos",
+    "Estudios experimentales con nuevos dispositivos",
+    "Estudios psicológicos que implican la manipulación de la conducta.",
+    "Estudios realizados por primera vez en seres humanos.",
+    "Estudios con fármacos con margen de seguridad estrecho.",
+    "Estudios con intervención social.",
+    "Uso de procedimientos invasivos (amniocentesis, punción lumbar, cateterismo",
+    "Estudios que requieran el abandono o retiro de la medicación habitual.",
+    "Investigaciones en situación de emergencias sanitarias.",
+  ],
+};
+
 function checklistResultLabel(result: unknown): string {
   if (result === "complies") return "CUMPLE";
   if (result === "does-not-comply") return "NO CUMPLE";
@@ -499,16 +543,10 @@ export class AnnexDocumentService {
       ],
     );
 
-    const templateIndicators = [
-      "Investigaciones que no se realizan sobre seres humanos, sus datos o sus muestras biológicas.",
-      "Investigaciones que utilizan datos abiertos o públicos.",
-      "Análisis secundario de datos consolidados o bases de datos anonimizadas",
-      "Revisiones de políticas públicas y reglamentación.",
-      "Investigaciones que utilizan fuentes secundarias de literatura científica.",
-      "Investigaciones que evalúen anónimamente el sabor y/o calidad de alimentos",
-      "Investigaciones que evalúen anónimamente programas públicos o prácticas educativas.",
-      "Investigaciones con recopilación de información de forma anónima",
-    ];
+    const riskCategory = val(annex.data, "riskCategory", "no-risk");
+    const templateIndicators =
+      RISK_CATEGORY_TEMPLATE_INDICATORS[riskCategory] ??
+      RISK_CATEGORY_TEMPLATE_INDICATORS["no-risk"];
     const criteria = Array.isArray(annex.data.criteria)
       ? annex.data.criteria
       : [];
@@ -524,7 +562,10 @@ export class AnnexDocumentService {
         val(criterion, "observations"),
       ]);
     }
-    next = replaceRiskConclusion(next, "Investigación sin riesgo");
+    next = replaceRiskConclusion(
+      next,
+      RISK_CATEGORY_LABELS[riskCategory] ?? RISK_CATEGORY_LABELS["no-risk"],
+    );
     next = replaceText(next, "Nombres y Apellidos ", annex.memberName);
     next = replaceText(next, "Nombres y Apellidos", annex.memberName);
     next = replaceText(

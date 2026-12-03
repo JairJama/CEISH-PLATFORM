@@ -68,20 +68,13 @@ export class StratificationController {
     @Body() body: Annex27BodyDto,
   ) {
     const annex = body.annex27;
-    const criteria = Array.isArray(annex?.criteria) ? annex.criteria : [];
-
-    if (criteria.length !== 8) {
+    if (!annex?.riskCategory || !Array.isArray(annex.criteria)) {
       throw new BadRequestException(
-        "Completa los ocho indicadores del Anexo 27",
+        "Selecciona una categoría de riesgo y completa sus indicadores",
       );
     }
-
-    if (!criteria.some((c) => c.answer === "yes")) {
-      throw new BadRequestException(
-        "Al menos un indicador debe aplicar para clasificar la investigación sin riesgo",
-      );
-    }
-
+    // saveStratificationDecision valida la cantidad exacta de indicadores
+    // según la categoría de riesgo elegida y que al menos uno sea "Sí".
     return this.stratificationService.saveStratificationDecision(
       id,
       user.id,

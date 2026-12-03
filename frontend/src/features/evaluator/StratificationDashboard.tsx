@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  RISK_CATEGORY_LABELS,
   workflowService,
   type StratificationTask,
 } from '../../services/workflowService';
@@ -32,7 +33,8 @@ function taskStageMeta(task: StratificationTask): {
     return { label: 'Cancelada', variant: 'danger', step: 'cancelled' };
   }
   if (task.classification_status === 'classified') {
-    return { label: 'Sin riesgo · Completada', variant: 'success', step: 'done' };
+    const riskLabel = task.final_risk_level ? RISK_CATEGORY_LABELS[task.final_risk_level] : 'Riesgo definido';
+    return { label: `${riskLabel} · Completada`, variant: 'success', step: 'done' };
   }
   if (task.has_conflict === true) {
     return { label: 'Conflicto declarado', variant: 'danger', step: 'conflicted' };
@@ -187,7 +189,9 @@ function StratificationWorkspace({
             <div className="min-w-0">
               <p className="font-semibold truncate">Anexo 27 · Riesgo</p>
               <p className="text-[11px] opacity-80 truncate">
-                {annex27Done ? 'Sin riesgo definido' : meta.step === 'stratify' ? 'Listo para completar' : 'Bloqueado hasta Paso 1'}
+                {annex27Done
+                  ? (task.final_risk_level && RISK_CATEGORY_LABELS[task.final_risk_level]) || 'Riesgo definido'
+                  : meta.step === 'stratify' ? 'Listo para completar' : 'Bloqueado hasta Paso 1'}
               </p>
             </div>
           </div>
@@ -332,7 +336,7 @@ function StratificationWorkspace({
                   <div>
                     <span className={badgeClass('success')}>Estratificación completada</span>
                     <h3 className="mt-2 text-[17px] font-semibold text-slate-900">
-                      Resultado: Investigación sin riesgo
+                      Resultado: {task.final_risk_level ? RISK_CATEGORY_LABELS[task.final_risk_level] : 'Riesgo definido'}
                     </h3>
                     <p className="mt-1 text-[12px] text-slate-600">
                       El Anexo 27 fue registrado y el expediente pasó a la etapa de Calificación ética.

@@ -21,6 +21,7 @@ export interface NoRiskCriterion {
 }
 
 export interface Annex27Payload {
+  riskCategory: RiskLevel;
   criteria: NoRiskCriterion[];
 }
 
@@ -33,6 +34,50 @@ export interface Annex27StoredData extends Annex27Payload {
   principalInvestigatorId?: string;
   finalRiskLevel?: string;
 }
+
+export const RISK_CATEGORY_LABELS: Record<RiskLevel, string> = {
+  'no-risk': 'Investigación sin riesgo',
+  'minimal-risk': 'Investigación con riesgo mínimo',
+  'greater-than-minimal': 'Investigación con riesgo mayor al mínimo',
+};
+
+// Mismos textos (fragmentos únicos) que RISK_CATEGORY_TEMPLATE_INDICATORS en
+// backend/src/common/annexes/annex-document.service.ts — el orden importa,
+// ya que el backend empareja cada criterio con su fila del Word por posición.
+export const RISK_CATEGORY_INDICATORS: Record<RiskLevel, string[]> = {
+  'no-risk': [
+    'No se realiza sobre seres humanos, sus datos o muestras biológicas.',
+    'Utiliza únicamente datos abiertos o públicos.',
+    'Analiza datos consolidados o bases anonimizadas obtenidas de registros existentes.',
+    'Revisa políticas públicas o reglamentación.',
+    'Utiliza fuentes secundarias de literatura científica.',
+    'Evalúa anónimamente sabor, calidad de alimentos o aceptación del consumidor.',
+    'Evalúa anónimamente programas públicos o prácticas educativas.',
+    'Recopila información anónima sin datos identificativos, sensibles ni población vulnerable.',
+  ],
+  'minimal-risk': [
+    'Usa datos de salud o muestras biológicas anonimizadas que no permiten identificar a los titulares.',
+    'Recopila información identificativa de seres humanos.',
+    'Usa muestras biológicas anonimizadas almacenadas en colecciones o biobancos, con consentimiento amplio.',
+    'Usa medicamentos de amplio margen terapéutico registrados por la ARCSA (incluye Ensayos Fase IV).',
+    'Usa mediciones o procedimientos aprobados en la práctica habitual.',
+    'Usa intervenciones ya probadas y eficaces.',
+    'Interroga, observa o mide a los participantes en un tema no sensible, de forma anonimizada.',
+  ],
+  'greater-than-minimal': [
+    'Usa información privada, datos personales, datos sensibles o muestras biológicas identificables, y/o población vulnerable.',
+    'Es un estudio de farmacología clínica Fases I a III.',
+    'Es un ensayo clínico con medicamentos, vacunas, dispositivos médicos, innovación quirúrgica o productos biológicos/naturales sujetos a registro sanitario.',
+    'Es un estudio experimental con nuevos dispositivos o métodos diagnósticos/preventivos/quirúrgicos invasivos.',
+    'Es un estudio psicológico que implica manipulación de la conducta.',
+    'Es un estudio realizado por primera vez en seres humanos.',
+    'Usa fármacos con margen de seguridad estrecho.',
+    'Es un estudio con intervención social.',
+    'Usa procedimientos invasivos fuera de la indicación o frecuencia estándar.',
+    'Requiere el abandono o retiro de la medicación habitual.',
+    'Es una investigación en situación de emergencia sanitaria.',
+  ],
+};
 
 export interface RegistrationRequestItem {
   id: string;
