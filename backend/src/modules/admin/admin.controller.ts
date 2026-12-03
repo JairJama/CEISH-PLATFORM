@@ -13,21 +13,26 @@ import {
   Query,
   UseGuards,
 } from "@nestjs/common";
+import { IsUUID } from "class-validator";
 import { AdminService } from "./admin.service";
 import { AuthGuard, RolesGuard } from "../../common/guards";
 import { CurrentUser, Roles } from "../../common/decorators";
 import type { SessionUser } from "../../common/auth/session.util";
 
 class ReassignStratifierDto {
+  @IsUUID("loose")
   stratifierId!: string;
 }
 
 class ReassignQualifierDto {
+  @IsUUID("loose")
   qualifierId!: string;
 }
 
 class CreateAssignmentDto {
+  @IsUUID("loose")
   teacherId!: string;
+  @IsUUID("loose")
   studentId!: string;
 }
 
@@ -35,6 +40,12 @@ class CreateAssignmentDto {
 @UseGuards(AuthGuard, RolesGuard)
 export class AdminController {
   constructor(private readonly adminService: AdminService) {}
+
+  @Get("admin/committee-distribution")
+  @Roles("admin")
+  async getCommitteeDistribution() {
+    return this.adminService.getCommitteeDistribution();
+  }
 
   @Get("admin/research")
   @Roles("admin")

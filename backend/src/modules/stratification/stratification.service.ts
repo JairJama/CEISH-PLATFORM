@@ -7,20 +7,60 @@ import {
 } from "@nestjs/common";
 import { randomInt } from "node:crypto";
 import { PrismaService } from "../../common/prisma/prisma.service";
-import { AnnexDocumentService } from "../../common/annexes/annex-document.service";
+import { CEISH_INTERNAL_ROLES } from "../../common/auth/session.util";
+import { lockAccounts } from "../../common/auth/account-locks";
+import {
+  AnnexDocumentService,
+  RISK_CATEGORY_LABELS,
+  RISK_CATEGORY_TEMPLATE_INDICATORS,
+} from "../../common/annexes/annex-document.service";
 import { MinioService } from "../../common/minio/minio.service";
 
 export interface Annex27Input {
-  researchType: string;
-  location: string;
-  responsibleInstitutions: string;
-  principalInvestigatorId: string;
-  principalInvestigatorDegree: string;
+  riskCategory: string;
   criteria: Array<{
     indicator: string;
     answer: "yes" | "no";
     observations: string;
   }>;
+}
+
+const RESEARCH_TYPE_LABELS: Record<string, string> = {
+  general: "General",
+  scientific: "Científica",
+  clinical: "Clínica",
+  social: "Social",
+};
+
+function questionnaireText(
+  questionnaire: Record<string, unknown>,
+  id: string,
+): string {
+  const value = questionnaire[id];
+  if (typeof value === "string") return value.trim();
+  if (Array.isArray(value)) {
+    return value.filter((item) => typeof item === "string").join(", ");
+  }
+  return "";
+}
+
+// Pregunta 24: PRIMARIA/SECUNDARIA. Según cuál se eligió, el cuestionario
+// despliega la 26 (tipo de investigación primaria) o la 25 (secundaria).
+// Esa es la clasificación real; el research_type de la submission ("general")
+// solo queda como respaldo si el cuestionario no tiene esta información.
+function deriveResearchType(
+  questionnaire: Record<string, unknown>,
+  submissionResearchType: string,
+): string {
+  const q24 = questionnaireText(questionnaire, "q24").toUpperCase();
+  if (q24.startsWith("PRIMARIA")) {
+    const q26 = questionnaireText(questionnaire, "q26");
+    if (q26) return q26;
+  } else if (q24.startsWith("SECUNDARIA")) {
+    const q25 = questionnaireText(questionnaire, "q25");
+    if (q25) return q25;
+  }
+  return RESEARCH_TYPE_LABELS[submissionResearchType] ?? submissionResearchType;
 }
 
 @Injectable()
@@ -55,11 +95,22 @@ export class StratificationService {
 
     return assignments.map((sa) => {
       const activeAnnex11 = sa.submission.annexes?.[0];
+      // Importante: una reasignación (por conflicto de interés) conserva el
+      // mismo StratificationAssignment, solo cambia stratifierId. Si no
+      // filtráramos por completedBy/createdBy, el nuevo evaluador heredaría
+      // el Anexo 23 con conflicto (o un borrador de Anexo 27) que dejó el
+      // evaluador anterior en esa misma asignación.
       const annex23 = sa.annexes.find(
-        (a) => a.annexNumber === 23 && a.status === "completed",
+        (a) =>
+          a.annexNumber === 23 &&
+          a.status === "completed" &&
+          a.completedBy === sa.stratifierId,
       );
       const annex27 = sa.annexes.find(
-        (a) => a.annexNumber === 27 && a.status !== "voided",
+        (a) =>
+          a.annexNumber === 27 &&
+          a.status !== "voided" &&
+          a.createdBy === sa.stratifierId,
       );
 
       const conflictData = (annex23?.data as Record<string, unknown>) ?? null;
@@ -76,10 +127,16 @@ export class StratificationService {
         assigned_at: sa.assignedAt,
         decided_at: sa.decidedAt,
         research_code: sa.submission.researchCode,
+        research_type: deriveResearchType(
+          (sa.submission.questionnaire as Record<string, unknown>) ?? {},
+          sa.submission.researchType,
+        ),
         title: sa.submission.title,
         document_name: sa.submission.documentName,
         researcher_name: sa.submission.student.name,
         researcher_email: sa.submission.student.email,
+        researcher_cedula: sa.submission.student.cedula,
+        questionnaire: sa.submission.questionnaire,
         classification_status: sa.submission.classificationStatus,
         final_risk_level: sa.submission.riskLevel,
         documents: sa.submission.documents.map((d) => ({
@@ -135,7 +192,7 @@ export class StratificationService {
   async declareConflict(
     assignmentId: string,
     stratifierId: string,
-    input: { placeDate: string; hasConflict: boolean; details: string },
+    input: { hasConflict: boolean },
   ) {
     const assignment = await this.prisma.stratificationAssignment.findFirst({
       where: { id: assignmentId, stratifierId },
@@ -150,6 +207,9 @@ export class StratificationService {
       throw new ConflictException("Esta investigación ya fue clasificada");
     }
 
+    // Siempre es Manta, en la fecha de la firma: no depende del usuario.
+    const placeDate = `Manta, ${new Date().toLocaleDateString("es-EC")}`;
+
     const annex23 = await this.prisma.researchAnnex.create({
       data: {
         submissionId: assignment.submissionId,
@@ -157,9 +217,8 @@ export class StratificationService {
         annexNumber: 23,
         status: "completed",
         data: {
-          placeDate: input.placeDate,
+          placeDate,
           hasConflict: input.hasConflict,
-          details: input.details,
           memberName: assignment.stratifier.name,
           researchCode: assignment.submission.researchCode,
           researchTitle: assignment.submission.title,
@@ -205,19 +264,8 @@ export class StratificationService {
     const candidates = await this.prisma.user.findMany({
       where: {
         id: { not: stratifierId },
-        role: {
-          name: {
-            in: [
-              "teacher",
-              "evaluator",
-              "member",
-              "miembro",
-              "ceish",
-              "ceish_member",
-              "miembro_ceish",
-            ],
-          },
-        },
+        isActive: true,
+        role: { name: { in: CEISH_INTERNAL_ROLES } },
       },
       include: {
         stratificationTasks: {
@@ -248,18 +296,6 @@ export class StratificationService {
 
     const eligible = candidates.filter((c) => !excludedIds.has(c.id));
 
-    if (eligible.length === 0) {
-      await this.prisma.submission.update({
-        where: { id: assignment.submissionId },
-        data: { classificationStatus: "awaiting-assignment" },
-      });
-      return {
-        result: "unavailable",
-        message:
-          "Conflicto registrado, pero no hay otro miembro CEISH disponible.",
-      };
-    }
-
     const loads = eligible.map((m) => {
       const activeCount = m.stratificationTasks.filter(
         (st) =>
@@ -269,30 +305,57 @@ export class StratificationService {
       ).length;
       return { id: m.id, activeCount };
     });
-    const minLoad = Math.min(...loads.map((l) => l.activeCount));
-    const bestCandidates = loads.filter((l) => l.activeCount === minLoad);
-    const selected = bestCandidates[randomInt(bestCandidates.length)];
+    return this.prisma.$transaction(async (tx) => {
+      while (loads.length > 0) {
+        const minLoad = Math.min(...loads.map((load) => load.activeCount));
+        const bestCandidates = loads.filter(
+          (load) => load.activeCount === minLoad,
+        );
+        const selected = bestCandidates[randomInt(bestCandidates.length)];
+        await lockAccounts(tx, [selected.id], "share");
+        const member = await tx.user.findUnique({
+          where: {
+            id: selected.id,
+            isActive: true,
+            role: { name: { in: CEISH_INTERNAL_ROLES } },
+          },
+          select: { id: true },
+        });
+        if (!member) {
+          loads.splice(loads.indexOf(selected), 1);
+          continue;
+        }
 
-    await this.prisma.stratificationAssignment.update({
-      where: { id: assignment.id },
-      data: {
-        stratifierId: selected.id,
-        assignedAt: new Date(),
-        riskLevel: null,
-        decidedAt: null,
-      },
+        await tx.stratificationAssignment.update({
+          where: { id: assignment.id },
+          data: {
+            stratifierId: selected.id,
+            assignedAt: new Date(),
+            riskLevel: null,
+            decidedAt: null,
+          },
+        });
+        await tx.submission.update({
+          where: { id: assignment.submissionId },
+          data: { classificationStatus: "awaiting-first" },
+        });
+        return {
+          result: "reassigned",
+          message:
+            "Conflicto registrado. La investigación fue reasignada a otro miembro CEISH.",
+        };
+      }
+
+      await tx.submission.update({
+        where: { id: assignment.submissionId },
+        data: { classificationStatus: "awaiting-assignment" },
+      });
+      return {
+        result: "unavailable",
+        message:
+          "Conflicto registrado, pero no hay otro miembro CEISH disponible.",
+      };
     });
-
-    await this.prisma.submission.update({
-      where: { id: assignment.submissionId },
-      data: { classificationStatus: "awaiting-first" },
-    });
-
-    return {
-      result: "reassigned",
-      message:
-        "Conflicto registrado. La investigación fue reasignada a otro miembro CEISH.",
-    };
   }
 
   async saveStratificationDecision(
@@ -300,10 +363,28 @@ export class StratificationService {
     stratifierId: string,
     annex: Annex27Input,
   ) {
+    const expectedIndicators =
+      RISK_CATEGORY_TEMPLATE_INDICATORS[annex.riskCategory];
+    if (!expectedIndicators) {
+      throw new BadRequestException(
+        "Selecciona una categoría de riesgo válida",
+      );
+    }
+    if (annex.criteria.length !== expectedIndicators.length) {
+      throw new BadRequestException(
+        `Completa los ${expectedIndicators.length} indicadores de "${RISK_CATEGORY_LABELS[annex.riskCategory]}"`,
+      );
+    }
+    if (!annex.criteria.some((c) => c.answer === "yes")) {
+      throw new BadRequestException(
+        "Marca «Sí» en al menos un indicador que sustente la categoría de riesgo elegida",
+      );
+    }
+
     const assignment = await this.prisma.stratificationAssignment.findFirst({
       where: { id: assignmentId, stratifierId },
       include: {
-        submission: true,
+        submission: { include: { student: true } },
         annexes: { where: { annexNumber: { in: [23, 27] } } },
       },
     });
@@ -344,7 +425,24 @@ export class StratificationService {
         },
         orderBy: { createdAt: "desc" },
       });
-      const annexData = { ...annex, finalRiskLevel: "no-risk" };
+      // Los datos generales del Anexo 27 ya se recogieron al subir la
+      // investigación (cuestionario) o al registrar al investigador; no se
+      // vuelven a pedir manualmente al evaluador.
+      const questionnaire =
+        (assignment.submission.questionnaire as Record<string, unknown>) ?? {};
+      const annexData = {
+        criteria: annex.criteria,
+        riskCategory: annex.riskCategory,
+        researchType: deriveResearchType(
+          questionnaire,
+          assignment.submission.researchType,
+        ),
+        location: questionnaireText(questionnaire, "q18"),
+        responsibleInstitutions: questionnaireText(questionnaire, "q19"),
+        principalInvestigatorId:
+          assignment.submission.student.cedula ?? "No registrada",
+        finalRiskLevel: annex.riskCategory,
+      };
 
       if (existingAnnex27) {
         const updatedAnnex27 = await tx.researchAnnex.update({
@@ -376,14 +474,14 @@ export class StratificationService {
 
       await tx.stratificationAssignment.update({
         where: { id: assignment.id },
-        data: { riskLevel: "no-risk", decidedAt: new Date() },
+        data: { riskLevel: annex.riskCategory, decidedAt: new Date() },
       });
 
       await tx.submission.update({
         where: { id: assignment.submissionId },
         data: {
           classificationStatus: "classified",
-          riskLevel: "no-risk",
+          riskLevel: annex.riskCategory,
           classifiedAt: new Date(),
         },
       });
@@ -413,7 +511,7 @@ export class StratificationService {
 
     return {
       result: "classified",
-      message: "Anexo 27 completado: investigación clasificada sin riesgo",
+      message: `Anexo 27 completado: investigación clasificada como "${RISK_CATEGORY_LABELS[annex.riskCategory]}"`,
     };
   }
 

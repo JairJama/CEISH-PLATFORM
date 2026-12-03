@@ -20,6 +20,7 @@ export type ResearcherType = 'internal' | 'external';
 export interface RegistrationRequest {
   name: string;
   email: string;
+  cedula: string;
   password: string;
   researcherType: ResearcherType;
   affiliation: string;

@@ -16,6 +16,7 @@ import type {
 } from '../types/platform.types';
 import type { Criterion, CriterionStatus } from '../../features/evaluation/types/evaluation.types';
 import { apiRequest } from '../../services/http';
+import type { QuestionnaireAnswers } from '../questionnaire';
 
 // ─── HTTP helpers ─────────────────────────────────────────────────────────────
 
@@ -35,8 +36,8 @@ async function apiSend<T>(method: string, path: string, body?: unknown): Promise
 
 interface UserDTO { id: string; name: string; email: string; role: string }
 interface SubmissionDTO {
-  id: string; student_id: string; document_name: string; document_path: string | null;
-  research_code: string; title: string;
+  id: string; student_id: string; student_name: string; document_name: string; document_path: string | null;
+  research_code: string; research_type: StudentSubmission['researchType']; title: string;
   comment: string; status: string; submitted_at: string;
   reviewed_at: string | null; grade: number | null; final_comment: string | null;
   classification_status: StudentSubmission['classificationStatus'];
@@ -90,7 +91,9 @@ function mapSubmission(d: SubmissionDTO): StudentSubmission {
   return {
     id: d.id,
     studentId: d.student_id,
+    leaderName: d.student_name,
     researchCode: d.research_code,
+    researchType: d.research_type,
     title: d.title,
     documentName: d.document_name,
     documents: d.documents.map((document) => ({
@@ -106,7 +109,7 @@ function mapSubmission(d: SubmissionDTO): StudentSubmission {
     submittedAt: d.submitted_at,
     reviewedAt: d.reviewed_at ?? undefined,
     grade: num(d.grade),
-    finalComment: d.final_comment ?? undefined,
+    finalComment: d.final_comment || undefined,
     classificationStatus: d.classification_status,
     riskLevel: d.risk_level ?? undefined,
     classifiedAt: d.classified_at ?? undefined,
@@ -206,8 +209,18 @@ export const platformService = {
     return data.map(mapSubmission);
   },
 
+  /** Cédulas (de la pregunta 8) que aún no corresponden a ningún usuario registrado. */
+  async checkCedulas(cedulas: string[]): Promise<string[]> {
+    if (cedulas.length === 0) return [];
+    const data = await apiGet<{ missing: string[] }>(
+      `/api/submissions/check-cedulas?cedulas=${encodeURIComponent(cedulas.join(','))}`,
+    );
+    return data.missing;
+  },
+
   async createSubmission(
     studentId: string,
+    researchType: StudentSubmission['researchType'],
     title: string,
     comment: string,
     documents: Array<{
@@ -216,31 +229,35 @@ export const platformService = {
       mimeType: string;
       sizeBytes: number;
     }>,
+    questionnaire: QuestionnaireAnswers,
   ): Promise<StudentSubmission> {
     const data = await apiSend<SubmissionDTO>('POST', '/api/submissions', {
-      studentId, title, comment, documents,
+      studentId, researchType, title, comment, documents, questionnaire,
     });
     return mapSubmission(data);
   },
 
   async updateSubmission(
     id: string,
-    patch: {
-      title?: string;
-      comment?: string;
-      documents?: Array<{
-        documentName: string;
-        documentPath: string;
-        mimeType: string;
-        sizeBytes: number;
-      }>;
-    },
+    patch: { title?: string; comment?: string },
   ): Promise<StudentSubmission> {
     const data = await apiSend<SubmissionDTO>('PATCH', `/api/submissions/${id}`, {
       title: patch.title,
       comment: patch.comment,
-      documents: patch.documents,
     });
+    return mapSubmission(data);
+  },
+
+  async addSubmissionDocument(
+    submissionId: string,
+    doc: { documentName: string; documentPath: string; mimeType: string; sizeBytes: number },
+  ): Promise<StudentSubmission> {
+    const data = await apiSend<SubmissionDTO>('POST', `/api/submissions/${submissionId}/documents`, doc);
+    return mapSubmission(data);
+  },
+
+  async removeSubmissionDocument(submissionId: string, documentId: string): Promise<StudentSubmission> {
+    const data = await apiSend<SubmissionDTO>('DELETE', `/api/submissions/${submissionId}/documents/${documentId}`);
     return mapSubmission(data);
   },
 

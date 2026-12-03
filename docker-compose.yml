@@ -76,6 +76,12 @@ services:
       MINIO_BUCKET: ${MINIO_BUCKET:-documents}
       MINIO_USE_SSL: "false"
       UPLOAD_MAX_MB: ${UPLOAD_MAX_MB:-15}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_REQUIRE_TLS: ${SMTP_REQUIRE_TLS:-true}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
     ports:
       - "${APP_PORT:-3000}:3000"
     depends_on:
@@ -84,12 +90,16 @@ services:
       minio:
         condition: service_healthy
 
+  mailpit:
+    image: axllent/mailpit:v1.27.11
+    profiles: ["mail"]
+    ports:
+      - "127.0.0.1:8025:8025"
+
   frontend:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-      args:
-        VITE_USE_NEST_BACKEND: "true"
     container_name: ceish_frontend
     restart: unless-stopped
     ports:

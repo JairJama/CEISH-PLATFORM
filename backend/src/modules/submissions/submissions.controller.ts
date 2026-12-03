@@ -14,14 +14,20 @@ import {
   Query,
   UseGuards,
 } from "@nestjs/common";
-import { SubmissionsService, UpdateSubmissionDto } from "./submissions.service";
+import {
+  SubmissionsService,
+  UpdateSubmissionDto,
+  SubmissionDocumentDto,
+} from "./submissions.service";
 import { AuthGuard, RolesGuard } from "../../common/guards";
 import { CurrentUser, Roles } from "../../common/decorators";
 import type { SessionUser } from "../../common/auth/session.util";
 
 class CreateSubmissionBodyDto {
+  researchType!: "general" | "scientific" | "clinical" | "social";
   title!: string;
   comment?: string;
+  questionnaire!: Record<string, string | string[]>;
   documents!: Array<{
     documentName: string;
     documentPath: string;
@@ -69,17 +75,36 @@ export class SubmissionsController {
     @CurrentUser() user: SessionUser,
     @Body() body: CreateSubmissionBodyDto,
   ) {
-    if (!body.title || !body.documents || !body.documents.length) {
+    if (
+      !body.researchType ||
+      !body.title ||
+      !body.questionnaire ||
+      !body.documents ||
+      !body.documents.length
+    ) {
       throw new BadRequestException(
-        "El título y al menos un documento Word válido son requeridos",
+        "El tipo, título, cuestionario y documentos de la investigación son requeridos",
       );
     }
     return this.submissionsService.createSubmission({
       studentId: user.id,
+      researchType: body.researchType,
       title: body.title,
       comment: body.comment,
+      questionnaire: body.questionnaire,
       documents: body.documents,
     });
+  }
+
+  @Get("check-cedulas")
+  @Roles("student")
+  async checkCedulas(@Query("cedulas") cedulas?: string) {
+    const list = (cedulas ?? "")
+      .split(",")
+      .map((item) => item.trim())
+      .filter((item) => item.length > 0);
+    const missing = await this.submissionsService.findMissingCedulas(list);
+    return { missing };
   }
 
   @Get(":id")
@@ -110,6 +135,35 @@ export class SubmissionsController {
     @Body() body: UpdateSubmissionDto,
   ) {
     return this.submissionsService.updateSubmission(id, body, user.id);
+  }
+
+  @Post(":id/documents")
+  @Roles("student")
+  @HttpCode(HttpStatus.CREATED)
+  async addDocument(
+    @Param("id") id: string,
+    @CurrentUser() user: SessionUser,
+    @Body() body: SubmissionDocumentDto,
+  ) {
+    if (
+      !body.documentName ||
+      !body.documentPath ||
+      !body.mimeType ||
+      !body.sizeBytes
+    ) {
+      throw new BadRequestException("Los datos del documento son requeridos");
+    }
+    return this.submissionsService.addDocument(id, user.id, body);
+  }
+
+  @Delete(":id/documents/:documentId")
+  @Roles("student")
+  async removeDocument(
+    @Param("id") id: string,
+    @Param("documentId") documentId: string,
+    @CurrentUser() user: SessionUser,
+  ) {
+    return this.submissionsService.removeDocument(id, documentId, user.id);
   }
 
   @Delete(":id")

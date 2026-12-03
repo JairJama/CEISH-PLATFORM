@@ -21,18 +21,69 @@ export interface NoRiskCriterion {
 }
 
 export interface Annex27Payload {
-  researchType: string;
-  location: string;
-  responsibleInstitutions: string;
-  principalInvestigatorId: string;
-  principalInvestigatorDegree: string;
+  riskCategory: RiskLevel;
   criteria: NoRiskCriterion[];
 }
+
+// Lo que queda guardado en el Anexo 27: lo que envía el evaluador más los
+// datos que el backend completa automáticamente (cuestionario/usuario).
+export interface Annex27StoredData extends Annex27Payload {
+  researchType?: string;
+  location?: string;
+  responsibleInstitutions?: string;
+  principalInvestigatorId?: string;
+  finalRiskLevel?: string;
+}
+
+export const RISK_CATEGORY_LABELS: Record<RiskLevel, string> = {
+  'no-risk': 'Investigación sin riesgo',
+  'minimal-risk': 'Investigación con riesgo mínimo',
+  'greater-than-minimal': 'Investigación con riesgo mayor al mínimo',
+};
+
+// Mismos textos (fragmentos únicos) que RISK_CATEGORY_TEMPLATE_INDICATORS en
+// backend/src/common/annexes/annex-document.service.ts — el orden importa,
+// ya que el backend empareja cada criterio con su fila del Word por posición.
+export const RISK_CATEGORY_INDICATORS: Record<RiskLevel, string[]> = {
+  'no-risk': [
+    'No se realiza sobre seres humanos, sus datos o muestras biológicas.',
+    'Utiliza únicamente datos abiertos o públicos.',
+    'Analiza datos consolidados o bases anonimizadas obtenidas de registros existentes.',
+    'Revisa políticas públicas o reglamentación.',
+    'Utiliza fuentes secundarias de literatura científica.',
+    'Evalúa anónimamente sabor, calidad de alimentos o aceptación del consumidor.',
+    'Evalúa anónimamente programas públicos o prácticas educativas.',
+    'Recopila información anónima sin datos identificativos, sensibles ni población vulnerable.',
+  ],
+  'minimal-risk': [
+    'Usa datos de salud o muestras biológicas anonimizadas que no permiten identificar a los titulares.',
+    'Recopila información identificativa de seres humanos.',
+    'Usa muestras biológicas anonimizadas almacenadas en colecciones o biobancos, con consentimiento amplio.',
+    'Usa medicamentos de amplio margen terapéutico registrados por la ARCSA (incluye Ensayos Fase IV).',
+    'Usa mediciones o procedimientos aprobados en la práctica habitual.',
+    'Usa intervenciones ya probadas y eficaces.',
+    'Interroga, observa o mide a los participantes en un tema no sensible, de forma anonimizada.',
+  ],
+  'greater-than-minimal': [
+    'Usa información privada, datos personales, datos sensibles o muestras biológicas identificables, y/o población vulnerable.',
+    'Es un estudio de farmacología clínica Fases I a III.',
+    'Es un ensayo clínico con medicamentos, vacunas, dispositivos médicos, innovación quirúrgica o productos biológicos/naturales sujetos a registro sanitario.',
+    'Es un estudio experimental con nuevos dispositivos o métodos diagnósticos/preventivos/quirúrgicos invasivos.',
+    'Es un estudio psicológico que implica manipulación de la conducta.',
+    'Es un estudio realizado por primera vez en seres humanos.',
+    'Usa fármacos con margen de seguridad estrecho.',
+    'Es un estudio con intervención social.',
+    'Usa procedimientos invasivos fuera de la indicación o frecuencia estándar.',
+    'Requiere el abandono o retiro de la medicación habitual.',
+    'Es una investigación en situación de emergencia sanitaria.',
+  ],
+};
 
 export interface RegistrationRequestItem {
   id: string;
   name: string;
   email: string;
+  cedula: string | null;
   researcher_type: ResearcherType;
   affiliation: string;
   status: RegistrationStatus;
@@ -49,10 +100,13 @@ export interface StratificationTask {
   assigned_at: string;
   decided_at: string | null;
   research_code: string;
+  research_type: string;
   title: string;
   document_name: string;
   researcher_name: string;
   researcher_email: string;
+  researcher_cedula: string | null;
+  questionnaire: Record<string, string | string[]> | null;
   classification_status: string;
   final_risk_level: RiskLevel | null;
   documents: WorkflowDocument[];
@@ -64,7 +118,7 @@ export interface StratificationTask {
   conflict_data: Record<string, unknown> | null;
   annex_27_id: string | null;
   annex_27_status: string | null;
-  annex_27_data: Partial<Annex27Payload> | null;
+  annex_27_data: Partial<Annex27StoredData> | null;
 }
 
 export type QualificationStatus =
@@ -105,12 +159,33 @@ export interface QualificationAnnex {
   documentReady: boolean;
 }
 
+export interface CommitteeResearch {
+  id: string;
+  researchCode: string;
+  title: string;
+  researcherId: string;
+  researcherName: string;
+}
+
+export interface CommitteeDistribution {
+  members: Array<{
+    id: string;
+    name: string;
+    email: string;
+    stratification: CommitteeResearch[];
+    evaluation: CommitteeResearch[];
+  }>;
+  active: number;
+  evaluating: number;
+}
+
 export interface AdminResearchItem {
   submission_id: string;
   document_name: string;
   submitted_at: string;
   researcher_name: string;
   researcher_email: string;
+  questionnaire: Record<string, string | string[]> | null;
   classification_status: string;
   risk_level: RiskLevel | null;
   stratifier_id: string | null;
@@ -154,6 +229,10 @@ export const workflowService = {
     return apiGet('/api/registration-requests');
   },
 
+  getCommitteeDistribution(): Promise<CommitteeDistribution> {
+    return apiGet('/api/admin/committee-distribution');
+  },
+
   getAdminResearch(): Promise<AdminResearchItem[]> {
     return apiGet('/api/admin/research');
   },
@@ -180,17 +259,17 @@ export const workflowService = {
 
   declareConflict(
     id: string,
-    declaration: { placeDate: string; hasConflict: boolean; details: string },
+    declaration: { hasConflict: boolean },
   ): Promise<{ result: string; message: string }> {
     return apiPost(`/api/stratifications/${id}/conflict`, declaration);
   },
 
-  updateAnnex11(id: string, data: Record<string, unknown>): Promise<{ message: string }> {
-    return apiPatch(`/api/stratifications/${id}/annex-11`, { data });
-  },
-
   getAnnexDocumentUrl(id: string): Promise<{ url: string; documentName: string }> {
     return apiGet(`/api/annexes/${id}/document`);
+  },
+
+  getAnnexDocumentRawUrl(id: string, download = false): string {
+    return `/api/annexes/${id}/document/raw${download ? '?download=1' : ''}`;
   },
 
   saveNoRiskDecision(id: string, annex27: Annex27Payload): Promise<{ result: string; message: string }> {
@@ -221,5 +300,9 @@ export const workflowService = {
   async getCorrectionDocumentUrl(cycleId: string): Promise<string> {
     const response = await apiGet<{ url: string }>(`/api/qualification-corrections/${cycleId}`);
     return response.url;
+  },
+
+  getCorrectionDocumentRawUrl(cycleId: string, download = false): string {
+    return `/api/qualification-corrections/${cycleId}/raw${download ? '?download=1' : ''}`;
   },
 };

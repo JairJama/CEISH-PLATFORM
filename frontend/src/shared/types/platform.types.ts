@@ -10,6 +10,7 @@ export interface User {
 }
 
 export type SubmissionStatus = 'pending' | 'under-review' | 'reviewed';
+export type ResearchType = 'general';
 export type ClassificationStatus =
   | 'awaiting-assignment'
   | 'awaiting-first'
@@ -37,7 +38,9 @@ export interface ResearchDocument {
 export interface StudentSubmission {
   id: string;
   studentId: string;
+  leaderName: string;
   researchCode: string;
+  researchType: ResearchType;
   title: string;
   documentName: string;
   documents: ResearchDocument[];

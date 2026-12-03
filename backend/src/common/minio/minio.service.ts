@@ -84,4 +84,14 @@ export class MinioService implements OnModuleInit {
     await this.ensureBucket();
     return this.client.getObject(this.bucket, key);
   }
+
+  async removeObject(key: string): Promise<void> {
+    try {
+      await this.client.removeObject(this.bucket, key);
+    } catch (error) {
+      this.logger.warn(
+        `No se pudo eliminar el objeto "${key}" de MinIO: ${error}`,
+      );
+    }
+  }
 }

@@ -16,6 +16,7 @@ import {
   IsIn,
   IsNotEmpty,
   IsString,
+  Matches,
   MaxLength,
   MinLength,
   ValidateIf,
@@ -55,13 +56,17 @@ class RegisterRequestDto {
   @MaxLength(128)
   password!: string;
 
+  @IsString()
+  @Matches(/^\d{10}$/, {
+    message: "La cédula debe tener 10 dígitos numéricos",
+  })
+  cedula!: string;
+
   @IsIn(["internal", "external"])
   researcherType!: "internal" | "external";
 
   @ValidateIf(
-    (request: RegisterRequestDto) =>
-      request.researcherType === "external" ||
-      request.affiliation !== undefined,
+    (request: RegisterRequestDto) => request.researcherType === "external",
   )
   @IsString()
   @IsNotEmpty()
@@ -105,7 +110,12 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const session = getSessionFromRequest(req);
-    if (session) await this.authService.invalidateSessions(session.id);
+    if (session) {
+      await this.authService.invalidateSessions(
+        session.id,
+        session.sessionVersion,
+      );
+    }
     clearSessionCookie(res);
     return { ok: true };
   }

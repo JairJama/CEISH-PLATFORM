@@ -10,8 +10,11 @@ import {
   Param,
   Patch,
   Post,
+  Query,
+  Res,
   UseGuards,
 } from "@nestjs/common";
+import type { Response } from "express";
 import {
   QualificationsService,
   QualificationReviewInput,
@@ -20,6 +23,7 @@ import { AuthGuard, RolesGuard } from "../../common/guards";
 import { CurrentUser, Roles } from "../../common/decorators";
 import type { SessionUser } from "../../common/auth/session.util";
 import { MinioService } from "../../common/minio/minio.service";
+import { streamMinioDocument } from "../../common/minio/document-stream.util";
 
 class SubmitCorrectionBodyDto {
   documentName!: string;
@@ -84,10 +88,9 @@ export class QualificationsController {
     );
   }
 
-  @Get("qualification-corrections/:id")
-  async getCorrectionDocument(
-    @Param("id") id: string,
-    @CurrentUser() user: SessionUser,
+  private async resolveAuthorizedCorrectionDocument(
+    id: string,
+    user: SessionUser,
   ) {
     const doc = await this.qualificationsService.getCorrectionDocument(id);
     if (!doc)
@@ -103,7 +106,33 @@ export class QualificationsController {
       );
     }
 
+    return doc;
+  }
+
+  @Get("qualification-corrections/:id")
+  async getCorrectionDocument(
+    @Param("id") id: string,
+    @CurrentUser() user: SessionUser,
+  ) {
+    const doc = await this.resolveAuthorizedCorrectionDocument(id, user);
     const url = await this.minioService.getPresignedUrl(doc.documentPath);
     return { url };
+  }
+
+  @Get("qualification-corrections/:id/raw")
+  async getCorrectionDocumentRaw(
+    @Param("id") id: string,
+    @CurrentUser() user: SessionUser,
+    @Query("download") download: string | undefined,
+    @Res() res: Response,
+  ) {
+    const doc = await this.resolveAuthorizedCorrectionDocument(id, user);
+    await streamMinioDocument(
+      res,
+      this.minioService,
+      doc.documentPath,
+      doc.documentName,
+      download === "1" || download === "true",
+    );
   }
 }

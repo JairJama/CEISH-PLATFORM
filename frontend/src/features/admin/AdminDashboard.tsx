@@ -1,55 +1,146 @@
 import { useEffect, useState } from 'react';
-import { platformService } from '../../shared/services/platformService';
-import type { Assignment, StudentSubmission, User } from '../../shared/types/platform.types';
-import './admin.css';
+import { Link } from 'react-router-dom';
+import { workflowService, type CommitteeDistribution, type CommitteeResearch } from '../../services/workflowService';
+import { btnClass, pageLayout, spinnerClass } from '../../shared/components/common/ui';
 
-interface MemberRow { member: User; researchers: Array<{ student: User; submission: StudentSubmission | null }> }
+function assignedResearchers(count: number) {
+  return count === 1 ? '1 investigador asignado' : `${count} investigadores asignados`;
+}
 
-function stage(submission: StudentSubmission | null) {
-  if (!submission) return 'Sin investigación enviada';
-  if (submission.classificationStatus !== 'classified') return 'Estratificación';
-  if (submission.qualificationStatus === 'approved') return 'Aprobada';
-  return 'Evaluación ética';
+function AssignmentList({ title, researches }: { title: string; researches: CommitteeResearch[] }) {
+  const byResearcher = new Map<string, CommitteeResearch[]>();
+  for (const research of researches) {
+    const existing = byResearcher.get(research.researcherId);
+    if (existing) existing.push(research);
+    else byResearcher.set(research.researcherId, [research]);
+  };
+
+  return (
+    <section className="py-4">
+      <div className="flex items-baseline justify-between gap-3">
+        <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
+        <span className="text-xs tabular-nums text-slate-600">
+          {researches.length} {researches.length === 1 ? 'expediente' : 'expedientes'}
+        </span>
+      </div>
+      {researches.length ? (
+        <ul className="mt-2 space-y-3">
+          {[...byResearcher.entries()].map(([researcherId, expedientes]) => (
+            <li key={researcherId}>
+              <p className="wrap-anywhere text-sm font-medium text-slate-800">{expedientes[0].researcherName}</p>
+              <ul className="mt-1 space-y-1">
+                {expedientes.map((research) => (
+                  <li key={research.id} className="text-sm leading-relaxed">
+                    <Link
+                      className="wrap-anywhere rounded-sm text-slate-600 underline decoration-slate-300 underline-offset-4 hover:text-brand-hover hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-hover"
+                      to={`/admin/investigaciones/${research.id}`}
+                    >
+                      {research.researchCode} · {research.title}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="mt-1 text-sm text-slate-600">Sin asignaciones en esta etapa.</p>}
+    </section>
+  );
 }
 
 export function AdminDashboard() {
-  const [rows, setRows] = useState<MemberRow[]>([]);
-  const [submissions, setSubmissions] = useState<StudentSubmission[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [distribution, setDistribution] = useState<CommitteeDistribution | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    void Promise.all([platformService.getUsers(), platformService.getAssignments(), platformService.getAllSubmissions()])
-      .then(([users, assignments, researches]: [User[], Assignment[], StudentSubmission[]]) => {
-        setSubmissions(researches);
-        setRows(users.filter((user) => user.role === 'evaluator').map((member) => {
-          const ids = assignments.filter((item) => item.evaluatorId === member.id).map((item) => item.studentId);
-          return { member, researchers: users.filter((user) => ids.includes(user.id)).map((student) => ({ student, submission: researches.find((item) => item.studentId === student.id) ?? null })) };
-        }));
-      }).finally(() => setLoading(false));
-  }, []);
+    let current = true;
+    void workflowService.getCommitteeDistribution()
+      .then((result) => { if (current) setDistribution(result); })
+      .catch(() => { if (current) setFailed(true); });
+    return () => { current = false; };
+  }, [attempt]);
 
-  const active = submissions.filter((item) => item.classificationStatus !== 'cancelled' && item.qualificationStatus !== 'approved');
-  const evaluating = active.filter((item) => item.classificationStatus === 'classified').length;
+  const { members, active, evaluating } = distribution ?? { members: [], active: 0, evaluating: 0 };
+  const researcherIds = new Set(members.flatMap((member) =>
+    [...member.stratification, ...member.evaluation].map((research) => research.researcherId),
+  ));
+  const metrics = [
+    { label: 'Investigaciones activas', value: active },
+    { label: 'En estratificación', value: active - evaluating },
+    { label: 'En evaluación', value: evaluating },
+    { label: 'Miembros CEISH', value: members.length },
+  ];
 
-  return <div className="page">
-    <div className="page__header"><div><h1 className="page__title">Panel de control</h1><p className="page__subtitle">Actividad actual del comité y distribución de investigadores.</p></div></div>
-    <div className="page__body">
-      {loading ? <div className="page__loading"><div className="pdf-spinner" />Cargando panel...</div> : <>
-        <section className="admin-metrics" aria-label="Resumen de investigaciones">
-          <article><span>Investigaciones activas</span><strong>{active.length}</strong><small>En proceso institucional</small></article>
-          <article><span>En estratificación</span><strong>{active.length - evaluating}</strong><small>Pendientes de definir riesgo</small></article>
-          <article><span>En evaluación</span><strong>{evaluating}</strong><small>Checklist o dictamen activos</small></article>
-          <article><span>Miembros CEISH activos</span><strong>{rows.length}</strong><small>Con investigadores asignados</small></article>
-        </section>
-        <section className="admin-section"><div className="section-heading"><div><p>MIEMBROS ACTIVOS</p><h2>Distribución del comité</h2></div><span>{rows.reduce((total, row) => total + row.researchers.length, 0)} investigadores asignados</span></div>
-          <div className="member-grid">
-            {rows.map(({ member, researchers }) => <details className="member-folder" key={member.id}>
-              <summary><span className="member-folder__avatar">{member.name.charAt(0)}</span><span><strong>{member.name}</strong><small>{member.email}</small></span><b>{researchers.length}<i>asignados</i></b><em>⌄</em></summary>
-              <div className="member-folder__inside">{researchers.length ? researchers.map(({ student, submission }) => <div key={student.id} className="member-researcher"><span><strong>{student.name}</strong><small>{submission?.title ?? 'Sin investigación enviada'}</small></span><span className={`stage-chip stage-chip--${submission?.classificationStatus === 'classified' ? 'evaluation' : 'stratification'}`}>{stage(submission)}</span></div>) : <p>Este miembro no tiene investigadores asignados.</p>}</div>
-            </details>)}
+  return (
+    <div className={pageLayout.root}>
+      <header className={pageLayout.header}>
+        <div>
+          <h1 className={pageLayout.title}>Panel de control</h1>
+          <p className={pageLayout.subtitle}>Seguimiento de investigaciones y asignaciones del comité.</p>
+        </div>
+      </header>
+      <div className={pageLayout.body}>
+        {failed ? (
+          <div className={pageLayout.alertError} role="alert">
+            <p>No se pudo cargar la distribución del comité.</p>
+            <button type="button" className={btnClass('outline', 'mt-2')} onClick={() => {
+              setFailed(false);
+              setAttempt((previous) => previous + 1);
+            }}>Reintentar</button>
           </div>
-        </section>
-      </>}
+        ) : !distribution ? (
+          <div className={pageLayout.loading} role="status">
+            <div className={spinnerClass} aria-hidden="true" />
+            Cargando panel…
+          </div>
+        ) : (
+          <>
+            <dl className="grid grid-cols-2 overflow-hidden rounded-xl border border-slate-200 bg-white md:grid-cols-4" aria-label="Resumen de investigaciones">
+              {metrics.map(({ label, value }) => (
+                <div key={label} className="border-slate-200 px-3 py-3.5 odd:border-r nth-[-n+2]:border-b sm:px-4 md:not-last:border-r md:nth-[-n+2]:border-b-0">
+                  <dt className="text-sm font-medium text-slate-600">{label}</dt>
+                  <dd className="mt-1 text-xl font-semibold tabular-nums text-slate-900 sm:text-2xl">{value}</dd>
+                </div>
+              ))}
+            </dl>
+
+            <section className="mt-3" aria-labelledby="committee-distribution">
+              <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <h2 id="committee-distribution" className="text-lg font-semibold text-slate-900">Distribución del comité</h2>
+                <p className="text-sm tabular-nums text-slate-600">{assignedResearchers(researcherIds.size)} en el comité</p>
+              </div>
+
+              {members.length === 0 ? (
+                <p className="rounded-xl border border-slate-200 bg-white px-4 py-5 text-sm text-slate-600">Aún no hay miembros CEISH registrados.</p>
+              ) : (
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] items-start gap-3">
+                  {members.map((member) => {
+                    const assigned = new Set([...member.stratification, ...member.evaluation].map((research) => research.researcherId));
+                    return (
+                      <details className="group min-w-0 rounded-xl border border-slate-200 bg-white" key={member.id}>
+                        <summary className="flex cursor-pointer list-none items-start gap-3 rounded-xl px-4 py-3.5 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-hover group-open:rounded-b-none group-open:bg-slate-50 [&::-webkit-details-marker]:hidden">
+                          <span className="min-w-0 flex-1">
+                            <strong className="block wrap-anywhere text-sm font-semibold text-slate-900">{member.name}</strong>
+                            <small className="block wrap-anywhere text-xs text-slate-600">{member.email}</small>
+                            <span className="mt-2 block text-xs font-medium tabular-nums text-slate-700">{assignedResearchers(assigned.size)}</span>
+                          </span>
+                          <span aria-hidden="true" className="mt-1 size-2 shrink-0 rotate-45 border-r-2 border-b-2 border-slate-500 group-open:translate-y-1 group-open:rotate-225" />
+                        </summary>
+
+                        <div className="divide-y divide-slate-200 border-t border-slate-200 px-4">
+                          <AssignmentList title="Estratificación" researches={member.stratification} />
+                          <AssignmentList title="Evaluación" researches={member.evaluation} />
+                        </div>
+                      </details>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          </>
+        )}
+      </div>
     </div>
-  </div>;
+  );
 }

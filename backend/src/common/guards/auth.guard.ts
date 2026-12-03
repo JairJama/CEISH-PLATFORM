@@ -50,6 +50,7 @@ export class AuthGuard implements CanActivate {
     const role = account ? normalizeRole(account.role.name) : null;
     if (
       !account ||
+      !account.isActive ||
       !role ||
       account.authSessionVersion !== session.sessionVersion
     ) {

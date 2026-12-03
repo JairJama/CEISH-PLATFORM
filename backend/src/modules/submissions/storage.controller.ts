@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  Body,
   Controller,
   ForbiddenException,
   Get,
@@ -7,6 +8,7 @@ import {
   Param,
   PayloadTooLargeException,
   Post,
+  Query,
   Res,
   UploadedFile,
   UseGuards,
@@ -18,9 +20,25 @@ import { AuthGuard, RolesGuard } from "../../common/guards";
 import { CurrentUser, Roles } from "../../common/decorators";
 import type { SessionUser } from "../../common/auth/session.util";
 import { MinioService } from "../../common/minio/minio.service";
+import { streamMinioDocument } from "../../common/minio/document-stream.util";
 import { SubmissionsService } from "./submissions.service";
 
 const MAX_BYTES = 15 * 1024 * 1024; // 15 MB
+
+const utf8FilenameDecoder = new TextDecoder("utf-8", {
+  fatal: true,
+  ignoreBOM: true,
+});
+
+function decodeMultipartFilename(filename: string): string {
+  // Compatibilidad con clientes que solo envían filename, que Multer lee como Latin-1.
+  if (/[^\u0000-\u00ff]/u.test(filename)) return filename;
+  try {
+    return utf8FilenameDecoder.decode(Buffer.from(filename, "latin1"));
+  } catch {
+    return filename;
+  }
+}
 
 @Controller()
 @UseGuards(AuthGuard, RolesGuard)
@@ -33,7 +51,10 @@ export class StorageController {
   @Post("upload")
   @Roles("student")
   @UseInterceptors(FileInterceptor("file", { limits: { fileSize: MAX_BYTES } }))
-  async uploadFile(@UploadedFile() file: Express.Multer.File) {
+  async uploadFile(
+    @UploadedFile() file: Express.Multer.File,
+    @Body("documentName") documentName?: unknown,
+  ) {
     if (!file) {
       throw new BadRequestException("No se recibió ningún archivo");
     }
@@ -42,8 +63,16 @@ export class StorageController {
         "El archivo supera el límite de 15 MB",
       );
     }
+    const originalName =
+      typeof documentName === "string"
+        ? documentName
+        : decodeMultipartFilename(file.originalname);
+
+    if (/[\\/\p{Cc}]/u.test(originalName) || [...originalName].length > 255) {
+      throw new BadRequestException("El nombre del archivo no es válido");
+    }
     const ext = file.originalname.toLowerCase().match(/\.(docx?|pdf)$/)?.[0];
-    if (!ext) {
+    if (!ext || !originalName.toLowerCase().endsWith(ext)) {
       throw new BadRequestException(
         "Solo se permiten documentos Word (.doc, .docx) o PDF",
       );
@@ -58,13 +87,13 @@ export class StorageController {
 
     const documentPath = await this.minioService.uploadDocument(
       file.buffer,
-      file.originalname,
+      originalName,
       mimeType,
     );
 
     return {
       documentPath,
-      documentName: file.originalname,
+      documentName: originalName,
       mimeType,
       size: file.size,
     };
@@ -90,6 +119,36 @@ export class StorageController {
 
     const url = await this.minioService.getPresignedUrl(doc.documentPath);
     return { url };
+  }
+
+  @Get("submission-documents/:id/raw")
+  async getSubmissionDocumentRaw(
+    @Param("id") id: string,
+    @CurrentUser() user: SessionUser,
+    @Query("download") download: string | undefined,
+    @Res() res: Response,
+  ) {
+    const doc = await this.submissionsService.getSubmissionDocument(id);
+    if (!doc) throw new NotFoundException("Documento no encontrado");
+
+    const canAccess = await this.submissionsService.canAccessSubmission(
+      user.id,
+      user.role,
+      doc.submissionId,
+    );
+    if (!canAccess) {
+      throw new ForbiddenException(
+        "No tienes permiso para consultar este documento",
+      );
+    }
+
+    await streamMinioDocument(
+      res,
+      this.minioService,
+      doc.documentPath,
+      doc.documentName || "documento",
+      download === "1" || download === "true",
+    );
   }
 
   @Get("documents/:id")
@@ -119,6 +178,7 @@ export class StorageController {
   async getDocumentRaw(
     @Param("id") submissionId: string,
     @CurrentUser() user: SessionUser,
+    @Query("download") download: string | undefined,
     @Res() res: Response,
   ) {
     const canAccess = await this.submissionsService.canAccessSubmission(
@@ -135,37 +195,12 @@ export class StorageController {
     if (!sub || !sub.document_path)
       throw new NotFoundException("La entrega no tiene documento asociado");
 
-    try {
-      const stream = await this.minioService.getObjectStream(sub.document_path);
-      const filename = sub.document_name || "documento";
-      const isDocx = filename.toLowerCase().endsWith(".docx");
-      const isDoc = filename.toLowerCase().endsWith(".doc");
-
-      if (isDocx) {
-        res.setHeader(
-          "Content-Type",
-          "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        );
-        res.setHeader(
-          "Content-Disposition",
-          `attachment; filename="${encodeURIComponent(filename)}"`,
-        );
-      } else if (isDoc) {
-        res.setHeader("Content-Type", "application/msword");
-        res.setHeader(
-          "Content-Disposition",
-          `attachment; filename="${encodeURIComponent(filename)}"`,
-        );
-      } else {
-        res.setHeader("Content-Type", "application/pdf");
-        res.setHeader("Content-Disposition", "inline");
-      }
-
-      (stream as any).pipe(res);
-    } catch {
-      throw new NotFoundException(
-        "El documento no existe en el almacenamiento",
-      );
-    }
+    await streamMinioDocument(
+      res,
+      this.minioService,
+      sub.document_path,
+      sub.document_name || "documento",
+      download === "1" || download === "true",
+    );
   }
 }

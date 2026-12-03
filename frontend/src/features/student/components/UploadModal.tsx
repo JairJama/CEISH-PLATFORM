@@ -1,15 +1,14 @@
-import { useRef, useState } from 'react';
-import { MAX_MB, validateResearchDocument } from '../../../services/storage';
+import { useState } from 'react';
+import { submissionsService } from '../../../services/submissions';
+import { validateResearchDocument, MAX_MB } from '../../../services/storage';
+import type { StudentSubmission } from '../../../shared/types/platform.types';
+import { btnClass, modalLayout } from '../../../shared/components/common/ui';
 
 interface Props {
-  onConfirm: (files: File[], title: string, comment: string) => void;
+  submission: StudentSubmission;
   onCancel: () => void;
-  initialTitle?: string;
-  initialComment?: string;
-  mode?: 'create' | 'edit';
+  onChanged: (updated: StudentSubmission) => void;
 }
-
-const MAX_FILES = 10;
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -17,149 +16,155 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function fileKey(file: File): string {
-  return `${file.name}:${file.size}:${file.lastModified}`;
-}
+export function UploadModal({ submission, onCancel, onChanged }: Props) {
+  const [title, setTitle] = useState(submission.title);
+  const [comment, setComment] = useState(submission.comment);
+  const [savingDetails, setSavingDetails] = useState(false);
+  const [detailsError, setDetailsError] = useState<string | null>(null);
+  const [addingFile, setAddingFile] = useState(false);
+  const [removingId, setRemovingId] = useState<string | null>(null);
+  const [documentsError, setDocumentsError] = useState<string | null>(null);
 
-export function UploadModal({
-  onConfirm,
-  onCancel,
-  initialTitle = '',
-  initialComment = '',
-  mode = 'create',
-}: Props) {
-  const [files, setFiles] = useState<File[]>([]);
-  const [title, setTitle] = useState(initialTitle);
-  const [comment, setComment] = useState(initialComment);
-  const [error, setError] = useState<string | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
+  const canSaveDetails = title.trim().length > 0;
+  const onlyOneDocument = submission.documents.length <= 1;
 
-  const selectFiles = (selected: File[]) => {
-    const combined = [...files, ...selected]
-      .filter((file, index, all) => all.findIndex((candidate) => fileKey(candidate) === fileKey(file)) === index);
-    if (combined.length > MAX_FILES) {
-      setError(`Puedes adjuntar hasta ${MAX_FILES} documentos.`);
-      return;
+  const handleSaveDetails = async () => {
+    setSavingDetails(true);
+    setDetailsError(null);
+    try {
+      const updated = await submissionsService.updateDetails(submission.id, title.trim(), comment.trim());
+      onChanged(updated);
+    } catch (cause) {
+      setDetailsError((cause as Error).message);
+    } finally {
+      setSavingDetails(false);
     }
-    const invalid = combined.find((file) => validateResearchDocument(file));
-    if (invalid) {
-      setError(`${invalid.name}: ${validateResearchDocument(invalid)}`);
-      return;
+  };
+
+  const handleAddFiles = async (fileList: FileList | null) => {
+    const files = Array.from(fileList ?? []);
+    if (files.length === 0) return;
+    setDocumentsError(null);
+    for (const file of files) {
+      const invalid = validateResearchDocument(file);
+      if (invalid) {
+        setDocumentsError(`${file.name}: ${invalid}`);
+        continue;
+      }
+      setAddingFile(true);
+      try {
+        const updated = await submissionsService.addDocument(submission.id, file);
+        onChanged(updated);
+      } catch (cause) {
+        setDocumentsError((cause as Error).message);
+      } finally {
+        setAddingFile(false);
+      }
     }
-    setError(null);
-    setFiles(combined);
   };
 
-  const handleFiles = (event: React.ChangeEvent<HTMLInputElement>) => {
-    selectFiles(Array.from(event.target.files ?? []));
-    event.target.value = '';
+  const handleRemove = async (documentId: string) => {
+    if (!window.confirm('¿Eliminar este documento?')) return;
+    setRemovingId(documentId);
+    setDocumentsError(null);
+    try {
+      const updated = await submissionsService.removeDocument(submission.id, documentId);
+      onChanged(updated);
+    } catch (cause) {
+      setDocumentsError((cause as Error).message);
+    } finally {
+      setRemovingId(null);
+    }
   };
-
-  const handleDrop = (event: React.DragEvent) => {
-    event.preventDefault();
-    selectFiles(Array.from(event.dataTransfer.files));
-  };
-
-  const removeFile = (key: string) => {
-    setFiles((current) => current.filter((file) => fileKey(file) !== key));
-  };
-
-  const canConfirm = files.length > 0 && title.trim().length > 0;
 
   return (
-    <div className="modal-backdrop" onClick={(event) => { if (event.target === event.currentTarget) onCancel(); }}>
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="research-upload-title">
-        <div className="modal__header">
-          <h2 className="modal__title" id="research-upload-title">
-            {mode === 'edit' ? 'Reemplazar documentos' : 'Enviar investigación'}
-          </h2>
-          <button className="modal__close" onClick={onCancel} aria-label="Cerrar" type="button">
+    <div className={modalLayout.backdrop} onClick={(event) => { if (event.target === event.currentTarget) onCancel(); }}>
+      <div className={modalLayout.panel} role="dialog" aria-modal="true" aria-labelledby="manage-documents-title">
+        <div className={modalLayout.header}>
+          <h2 className={modalLayout.title} id="manage-documents-title">Gestionar documentos</h2>
+          <button className={modalLayout.close} onClick={onCancel} aria-label="Cerrar" type="button">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
               <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
             </svg>
           </button>
         </div>
 
-        <div className="modal__body">
-          <div className="modal__field">
-            <label className="modal__label" htmlFor="research-title">Título de la investigación</label>
+        <div className={modalLayout.body}>
+          <div className={modalLayout.field}>
+            <label className={modalLayout.label} htmlFor="manage-documents-title-input">Título</label>
             <input
-              className="modal__input"
-              id="research-title"
+              id="manage-documents-title-input"
+              className={modalLayout.input}
               value={title}
               onChange={(event) => setTitle(event.target.value)}
-              placeholder="Escribe el título completo"
-              maxLength={300}
             />
           </div>
-
+          <div className={modalLayout.field}>
+            <label className={modalLayout.label} htmlFor="manage-documents-comment-input">Comentario</label>
+            <textarea
+              id="manage-documents-comment-input"
+              className={modalLayout.textarea}
+              value={comment}
+              onChange={(event) => setComment(event.target.value)}
+              rows={2}
+            />
+          </div>
+          {detailsError && <p className="text-[12px] text-red-600">{detailsError}</p>}
           <button
-            className={`upload-zone upload-zone--multiple ${files.length ? 'upload-zone--has-file' : ''}`}
-            onDrop={handleDrop}
-            onDragOver={(event) => event.preventDefault()}
-            onClick={() => fileRef.current?.click()}
+            className={btnClass('outline', 'self-start')}
             type="button"
+            onClick={() => void handleSaveDetails()}
+            disabled={!canSaveDetails || savingDetails}
           >
-            <div className="upload-zone__empty">
-              <svg width="40" height="40" viewBox="0 0 40 40" fill="none" aria-hidden="true">
-                <rect width="40" height="40" rx="10" fill="#f1f5f9" />
-                <path d="M20 12v16M12 20h16" stroke="#94a3b8" strokeWidth="2" strokeLinecap="round" />
-              </svg>
-              <p className="upload-zone__empty-title">Adjunta uno o varios documentos Word o PDF</p>
-              <p className="upload-zone__empty-desc">
-                .DOC, .DOCX o .PDF · hasta {MAX_FILES} archivos · máx. {MAX_MB} MB cada uno
-              </p>
-            </div>
+            {savingDetails ? 'Guardando...' : 'Guardar cambios'}
           </button>
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".doc,.docx,.pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/pdf"
-            multiple
-            onChange={handleFiles}
-            hidden
-          />
-          {error && <p className="upload-zone__error" role="alert">{error}</p>}
 
-          {files.length > 0 && (
-            <ul className="upload-file-list" aria-label="Documentos seleccionados">
-              {files.map((file) => (
-                <li key={fileKey(file)}>
-                  <div>
-                    <strong>{file.name}</strong>
-                    <span>{formatBytes(file.size)}</span>
+          <div className="pt-3 border-t border-slate-200 flex flex-col gap-2.5">
+            <h3 className={modalLayout.label}>Documentos</h3>
+            {documentsError && <p className="text-[12px] text-red-600">{documentsError}</p>}
+            <ul className="flex flex-col gap-2 list-none m-0 p-0">
+              {submission.documents.map((document) => (
+                <li
+                  key={document.id}
+                  className="flex items-center justify-between gap-3 px-3 py-2 border border-slate-200 rounded-[7px] bg-slate-50/60"
+                >
+                  <div className="min-w-0">
+                    <p className="text-[12px] font-semibold text-slate-900 truncate">{document.name}</p>
+                    <p className="text-[11px] text-slate-500">{formatBytes(document.sizeBytes)}</p>
                   </div>
-                  <button type="button" onClick={() => removeFile(fileKey(file))} aria-label={`Quitar ${file.name}`}>
-                    Quitar
+                  <button
+                    className={btnClass('dangerOutline', 'min-h-[30px] px-2.5 py-1 shrink-0')}
+                    type="button"
+                    onClick={() => void handleRemove(document.id)}
+                    disabled={removingId === document.id || onlyOneDocument}
+                    title={onlyOneDocument ? 'Debes mantener al menos un documento' : undefined}
+                  >
+                    {removingId === document.id ? 'Eliminando...' : 'Eliminar'}
                   </button>
                 </li>
               ))}
             </ul>
-          )}
 
-          <div className="modal__field">
-            <label className="modal__label" htmlFor="research-comment">Comentario (opcional)</label>
-            <textarea
-              className="modal__textarea"
-              id="research-comment"
-              placeholder="Información adicional para el CEISH"
-              value={comment}
-              onChange={(event) => setComment(event.target.value)}
-              rows={3}
-            />
+            <label className={btnClass('outline', 'self-start cursor-pointer')}>
+              {addingFile ? 'Subiendo...' : 'Agregar documento'}
+              <input
+                type="file"
+                className="hidden"
+                multiple
+                accept=".doc,.docx,.pdf"
+                disabled={addingFile}
+                onChange={(event) => {
+                  void handleAddFiles(event.target.files);
+                  event.target.value = '';
+                }}
+              />
+            </label>
+            <p className="text-[11px] text-slate-500">Documentos Word (.doc, .docx) o PDF, máx. {MAX_MB} MB cada uno.</p>
           </div>
         </div>
 
-        <div className="modal__footer">
-          <button className="eval-btn eval-btn--outline" onClick={onCancel} type="button">Cancelar</button>
-          <button
-            className="eval-btn eval-btn--primary"
-            onClick={() => onConfirm(files, title.trim(), comment.trim())}
-            disabled={!canConfirm}
-            type="button"
-          >
-            {mode === 'edit' ? 'Guardar cambios' : 'Enviar investigación'}
-          </button>
+        <div className={modalLayout.footer}>
+          <button className={btnClass('outline')} onClick={onCancel} type="button">Cerrar</button>
         </div>
       </div>
     </div>

@@ -5,6 +5,7 @@ type RegistrationRequestRecord = {
   id: string;
   name: string;
   email: string;
+  cedula: string | null;
   researcherType: string;
   affiliation: string;
   status: string;
@@ -12,11 +13,18 @@ type RegistrationRequestRecord = {
   reviewedAt: Date | null;
 };
 
+const STATUS_SORT_PRIORITY: Record<string, number> = {
+  pending: 0,
+  rejected: 1,
+  approved: 2,
+};
+
 function mapRegistrationRequest(request: RegistrationRequestRecord) {
   return {
     id: request.id,
     name: request.name,
     email: request.email,
+    cedula: request.cedula,
     researcher_type: request.researcherType,
     affiliation: request.affiliation,
     status: request.status,
@@ -35,15 +43,21 @@ export class RegistrationRequestsService {
         id: true,
         name: true,
         email: true,
+        cedula: true,
         researcherType: true,
         affiliation: true,
         status: true,
         createdAt: true,
         reviewedAt: true,
       },
-      orderBy: [{ status: "asc" }, { createdAt: "desc" }],
+      orderBy: { createdAt: "desc" },
     });
-    return requests.map(mapRegistrationRequest);
+    const sorted = requests.sort(
+      (a, b) =>
+        (STATUS_SORT_PRIORITY[a.status] ?? 99) -
+        (STATUS_SORT_PRIORITY[b.status] ?? 99),
+    );
+    return sorted.map(mapRegistrationRequest);
   }
 
   async reviewRequest(
@@ -88,6 +102,7 @@ export class RegistrationRequestsService {
                 name: request.name,
                 email: request.email,
                 password: request.passwordHash,
+                cedula: request.cedula,
                 roleId: studentRole.id,
               },
             });
@@ -98,6 +113,19 @@ export class RegistrationRequestsService {
                 researcherType: request.researcherType,
                 affiliation: request.affiliation,
               },
+            });
+
+            // Si otro investigador ya lo había listado por cédula en la pregunta 8
+            // del cuestionario, vincula ahora esas investigaciones pendientes.
+            if (request.cedula) {
+              await tx.submissionCollaborator.updateMany({
+                where: { cedula: request.cedula, userId: null },
+                data: { userId: user.id, linkedAt: new Date() },
+              });
+            }
+
+            await tx.registrationApprovalEmail.create({
+              data: { registrationRequestId: request.id },
             });
           }
 
@@ -112,6 +140,7 @@ export class RegistrationRequestsService {
               id: true,
               name: true,
               email: true,
+              cedula: true,
               researcherType: true,
               affiliation: true,
               status: true,

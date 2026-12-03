@@ -1,7 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { useAuthStore } from '../../store/authStore';
-import { EvaluationPage } from '../../features/evaluation/EvaluationPage';
 import { LoginPage } from '../../features/auth/LoginPage';
 import { RegistrationPage } from '../../features/auth/RegistrationPage';
 import { AppShell } from '../../shared/components/AppShell';
@@ -10,17 +9,19 @@ import { EvaluatorDashboard } from '../../features/evaluator/EvaluatorDashboard'
 import { ReviewPage } from '../../features/evaluator/components/ReviewPage';
 import { AdminDashboard } from '../../features/admin/AdminDashboard';
 import { RegistrationRequestsPanel } from '../../features/admin/components/RegistrationRequestsPanel';
+import { UserManagementPanel } from '../../features/admin/components/UserManagementPanel';
 import { ResearchManagementPanel } from '../../features/admin/components/ResearchManagementPanel';
 import { ResearchDetailPage } from '../../features/admin/components/ResearchDetailPage';
 import { StratificationDashboard } from '../../features/evaluator/StratificationDashboard';
 import { QualificationDashboard } from '../../features/evaluator/QualificationDashboard';
+import { QuestionnairePage } from '../../shared/components/QuestionnairePage';
 
 function RootRedirect() {
   const currentUser = useAuthStore((s) => s.currentUser);
   const isRestored = useAuthStore((s) => s.isRestored);
   if (!isRestored) return null;
   if (!currentUser) return <Navigate to="/login" replace />;
-  if (currentUser.role === 'student') return <Navigate to="/estudiante" replace />;
+  if (currentUser.role === 'student') return <Navigate to="/investigador" replace />;
   if (currentUser.role === 'evaluator') return <Navigate to="/evaluador/estratificacion" replace />;
   return <Navigate to="/admin" replace />;
 }
@@ -42,24 +43,26 @@ export function AppRouter() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/registro" element={<RegistrationPage />} />
 
-        {/* Full-screen evaluation routes (existing + review) */}
-        <Route path="/evaluacion" element={<RequireRole role="evaluator"><EvaluationPage /></RequireRole>} />
-        <Route path="/evaluacion/:id" element={<RequireRole role="evaluator"><EvaluationPage /></RequireRole>} />
+        {/* Full-screen evaluation route */}
         <Route path="/evaluador/revision/:submissionId" element={<RequireRole role="evaluator"><ReviewPage /></RequireRole>} />
 
         {/* Dashboard routes wrapped in AppShell */}
         <Route element={<AppShell />}>
-          <Route path="/estudiante" element={<RequireRole role="student"><SubmissionPage /></RequireRole>} />
+          <Route path="/investigador" element={<RequireRole role="student"><SubmissionPage /></RequireRole>} />
           <Route path="/evaluador" element={<RequireRole role="evaluator"><EvaluatorDashboard /></RequireRole>} />
           <Route path="/evaluador/estratificacion" element={<RequireRole role="evaluator"><StratificationDashboard /></RequireRole>} />
+          <Route path="/evaluador/estratificacion/:submissionId/cuestionario" element={<RequireRole role="evaluator"><QuestionnairePage /></RequireRole>} />
           <Route path="/evaluador/calificacion" element={<RequireRole role="evaluator"><QualificationDashboard /></RequireRole>} />
           <Route path="/admin" element={<RequireRole role="admin"><AdminDashboard /></RequireRole>} />
           <Route path="/admin/solicitudes" element={<RequireRole role="admin"><RegistrationRequestsPanel /></RequireRole>} />
+          <Route path="/admin/usuarios" element={<RequireRole role="admin"><UserManagementPanel /></RequireRole>} />
           <Route path="/admin/investigaciones" element={<RequireRole role="admin"><ResearchManagementPanel /></RequireRole>} />
           <Route path="/admin/investigaciones/:submissionId" element={<RequireRole role="admin"><ResearchDetailPage /></RequireRole>} />
+          <Route path="/admin/investigaciones/:submissionId/cuestionario" element={<RequireRole role="admin"><QuestionnairePage /></RequireRole>} />
         </Route>
 
         {/* Root redirect */}
+        <Route path="/estudiante" element={<Navigate to="/investigador" replace />} />
         <Route path="/" element={<RootRedirect />} />
       </Routes>
     </BrowserRouter>
