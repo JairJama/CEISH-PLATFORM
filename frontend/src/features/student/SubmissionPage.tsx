@@ -212,7 +212,7 @@ export function SubmissionPage() {
             <span>Cargando...</span>
           </div>
         ) : submissions.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-[repeat(auto-fit,minmax(320px,1fr))] items-start gap-3.5">
+          <div className="columns-1 gap-x-4 lg:columns-3">
             {submissions.map((submission) => (
               <SubmissionCard
                 key={submission.id}

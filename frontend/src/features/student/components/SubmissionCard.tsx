@@ -105,30 +105,32 @@ export function SubmissionCard({
   })();
 
   return (
-    <div className="bg-white border border-slate-200 rounded-[9px] p-[18px] flex flex-col gap-4 min-h-[265px] shadow-xs hover:border-slate-300 hover:shadow-md transition-all">
-      <div className="flex items-start gap-3.5">
-        <div className="shrink-0">
+    <article className="mb-4 inline-flex w-full break-inside-avoid flex-col gap-3.5 rounded-xl border border-slate-200 bg-white p-4 align-top shadow-xs transition-shadow hover:shadow-md sm:p-5">
+      <header className="flex min-w-0 items-start gap-3">
+        <div className="mt-0.5 shrink-0">
           <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
             <rect width="28" height="28" rx="6" fill="#fef2f2" />
             <path d="M7 5h14a2 2 0 012 2v14a2 2 0 01-2 2H7a2 2 0 01-2-2V7a2 2 0 012-2z" stroke="#ef3e3a" strokeWidth="1.3" fill="none" />
             <path d="M9 11h10M9 14.5h10M9 18h6" stroke="#ef3e3a" strokeWidth="1.3" strokeLinecap="round" />
           </svg>
         </div>
-        <div className="flex-1 min-w-0">
-          <span className="block mb-0.5 text-slate-500 text-[10px] font-extrabold tracking-[0.08em]">
-            {submission.researchCode}
-          </span>
-          <span className="block mb-0.5 text-slate-600 text-[11px] font-semibold">
+        <div className="min-w-0 flex-1">
+          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <span className="rounded-md bg-slate-100 px-2 py-1 font-mono text-[11px] font-bold tracking-wide text-slate-700">
+              {submission.researchCode}
+            </span>
+            <span className={badgeClass(status.variant)}>{status.label}</span>
+          </div>
+          <span className="block text-[11px] font-semibold text-slate-500">
             {RESEARCH_TYPE_LABEL[submission.researchType]}
           </span>
-          <p className="text-[15px] font-semibold text-slate-900 truncate">{submission.title}</p>
-          <p className="text-[12px] text-slate-500 mt-0.5">Enviado el {formatDateTime(submission.submittedAt)}</p>
-          {!isLeader && (
-            <p className="text-[11px] text-slate-500 mt-0.5">Liderada por {submission.leaderName}</p>
-          )}
+          <h2 className="mt-1 break-words text-[16px] font-semibold leading-snug text-slate-900 sm:text-[17px]">
+            {submission.title}
+          </h2>
+          <p className="mt-1 text-[12px] text-slate-500">Enviado el {formatDateTime(submission.submittedAt)}</p>
+          {!isLeader && <p className="mt-1 text-[12px] text-slate-600">Liderada por {submission.leaderName}</p>}
         </div>
-        <span className={badgeClass(status.variant)}>{status.label}</span>
-      </div>
+      </header>
 
       {submission.comment && (
         <div className="p-3 bg-slate-50 border border-slate-200 border-l-[3px] border-l-[#ef3e3a] rounded-md flex flex-col gap-1">
@@ -146,15 +148,15 @@ export function SubmissionCard({
           {submission.documents.map((document) => {
             const kind = documentKind(document);
             return (
-              <li key={document.id} className="flex items-center justify-between gap-3 pt-2 border-t border-slate-200">
-                <span className={cn('grid w-8 h-[34px] place-items-center border rounded-[5px] text-[9px] font-extrabold shrink-0', FILE_KIND_CLASSES[kind])}>
+              <li key={document.id} className="grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-x-2 gap-y-2 border-t border-slate-200 pt-2">
+                <span className={cn('row-span-2 grid h-[34px] w-8 shrink-0 place-items-center rounded-[5px] border text-[9px] font-extrabold', FILE_KIND_CLASSES[kind])}>
                   {kind}
                 </span>
-                <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+                <div className="flex min-w-0 flex-col gap-0.5">
                   <strong className="truncate text-slate-900 text-[12px]">{document.name}</strong>
                   <span className="text-slate-500 text-[10px]">{(document.sizeBytes / 1024 / 1024).toFixed(2)} MB</span>
                 </div>
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="col-start-2 row-start-2 flex min-w-0 items-center justify-end gap-1.5">
                   <button
                     className={btnClass('outline', 'min-h-[28px] px-2.5 py-1')}
                     type="button"
@@ -306,6 +308,6 @@ export function SubmissionCard({
           </button>
         </div>
       )}
-    </div>
+    </article>
   );
 }

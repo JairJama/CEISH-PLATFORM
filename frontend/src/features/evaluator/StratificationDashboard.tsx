@@ -940,11 +940,13 @@ export function StratificationDashboard() {
                             : 'bg-white border-slate-200 hover:border-slate-300 hover:shadow-xs',
                         )}
                       >
-                        <div className="flex items-center justify-between gap-2 w-full">
-                          <span className="text-[10px] font-extrabold tracking-[0.06em] text-slate-500 uppercase">
+                        <div className="flex w-full min-w-0 flex-wrap items-start justify-between gap-x-2 gap-y-1">
+                          <span className="shrink-0 text-[10px] font-extrabold tracking-[0.06em] text-slate-500 uppercase">
                             {task.research_code}
                           </span>
-                          <span className={badgeClass(meta.variant)}>{meta.label}</span>
+                          <span className={badgeClass(meta.variant, 'max-w-full whitespace-normal break-words text-left leading-tight')}>
+                            {meta.label}
+                          </span>
                         </div>
                         <p className="text-[13.5px] font-semibold text-slate-900 line-clamp-2 leading-snug">
                           {task.title}
