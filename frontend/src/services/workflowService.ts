@@ -260,6 +260,7 @@ export interface AdminResearchItem {
   submitted_at: string;
   researcher_name: string;
   researcher_email: string;
+  researcher_cedula: string | null;
   questionnaire: Record<string, string | string[]> | null;
   classification_status: string;
   risk_level: RiskLevel | null;

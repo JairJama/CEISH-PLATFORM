@@ -7,19 +7,44 @@ function assignedResearchers(count: number) {
   return count === 1 ? '1 investigador asignado' : `${count} investigadores asignados`;
 }
 
-function AssignmentList({ title, researches }: { title: string; researches: CommitteeResearch[] }) {
+const STAGE_STYLES = {
+  stratification: {
+    dot: 'bg-indigo-500',
+    badge: 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200',
+    link: 'text-indigo-700 decoration-indigo-300 hover:text-indigo-900',
+  },
+  evaluation: {
+    dot: 'bg-amber-500',
+    badge: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200',
+    link: 'text-amber-700 decoration-amber-300 hover:text-amber-900',
+  },
+} as const;
+
+function AssignmentList({
+  title,
+  researches,
+  stage,
+}: {
+  title: string;
+  researches: CommitteeResearch[];
+  stage: keyof typeof STAGE_STYLES;
+}) {
   const byResearcher = new Map<string, CommitteeResearch[]>();
   for (const research of researches) {
     const existing = byResearcher.get(research.researcherId);
     if (existing) existing.push(research);
     else byResearcher.set(research.researcherId, [research]);
   };
+  const styles = STAGE_STYLES[stage];
 
   return (
     <section className="py-4">
-      <div className="flex items-baseline justify-between gap-3">
-        <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
-        <span className="text-xs tabular-nums text-slate-600">
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+          <span aria-hidden="true" className={`size-1.5 rounded-full ${styles.dot}`} />
+          {title}
+        </h3>
+        <span className={`rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ${styles.badge}`}>
           {researches.length} {researches.length === 1 ? 'expediente' : 'expedientes'}
         </span>
       </div>
@@ -32,7 +57,7 @@ function AssignmentList({ title, researches }: { title: string; researches: Comm
                 {expedientes.map((research) => (
                   <li key={research.id} className="text-sm leading-relaxed">
                     <Link
-                      className="wrap-anywhere rounded-sm text-slate-600 underline decoration-slate-300 underline-offset-4 hover:text-brand-hover hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-hover"
+                      className={`wrap-anywhere rounded-sm underline underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-hover ${styles.link}`}
                       to={`/admin/investigaciones/${research.id}`}
                     >
                       {research.researchCode} · {research.title}
@@ -48,23 +73,57 @@ function AssignmentList({ title, researches }: { title: string; researches: Comm
   );
 }
 
+const AVATAR_PALETTE = [
+  'bg-indigo-100 text-indigo-700',
+  'bg-emerald-100 text-emerald-700',
+  'bg-amber-100 text-amber-700',
+  'bg-rose-100 text-rose-700',
+  'bg-sky-100 text-sky-700',
+  'bg-violet-100 text-violet-700',
+];
+
+function initials(name: string) {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join('');
+}
+
+function hashIndex(value: string, length: number) {
+  let hash = 0;
+  for (let i = 0; i < value.length; i += 1) hash = (hash * 31 + value.charCodeAt(i)) >>> 0;
+  return hash % length;
+}
+
 function CommitteeMemberCard({ member }: { member: CommitteeDistribution['members'][number] }) {
   const assigned = new Set([...member.stratification, ...member.evaluation].map((research) => research.researcherId));
+  const avatarTone = AVATAR_PALETTE[hashIndex(member.email, AVATAR_PALETTE.length)];
 
   return (
     <details className="group min-w-0 rounded-xl border border-slate-200 bg-white">
       <summary className="flex cursor-pointer list-none items-start gap-3 rounded-xl px-4 py-3.5 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-hover group-open:rounded-b-none group-open:bg-slate-50 [&::-webkit-details-marker]:hidden">
+        <span className={`flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${avatarTone}`} aria-hidden="true">
+          {initials(member.name)}
+        </span>
         <span className="min-w-0 flex-1">
           <strong className="block wrap-anywhere text-sm font-semibold text-slate-900">{member.name}</strong>
           <small className="block wrap-anywhere text-xs text-slate-600">{member.email}</small>
-          <span className="mt-2 block text-xs font-medium tabular-nums text-slate-700">{assignedResearchers(assigned.size)}</span>
+          <span
+            className={`mt-2 inline-block rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ${
+              assigned.size > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'
+            }`}
+          >
+            {assignedResearchers(assigned.size)}
+          </span>
         </span>
         <span aria-hidden="true" className="mt-1 size-2 shrink-0 rotate-45 border-r-2 border-b-2 border-slate-500 group-open:translate-y-1 group-open:rotate-225" />
       </summary>
 
       <div className="divide-y divide-slate-200 border-t border-slate-200 px-4">
-        <AssignmentList title="Estratificación" researches={member.stratification} />
-        <AssignmentList title="Evaluación" researches={member.evaluation} />
+        <AssignmentList title="Estratificación" researches={member.stratification} stage="stratification" />
+        <AssignmentList title="Evaluación" researches={member.evaluation} stage="evaluation" />
       </div>
     </details>
   );

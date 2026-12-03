@@ -177,6 +177,7 @@ export class AdminService {
         submitted_at: s.submittedAt,
         researcher_name: s.student.name,
         researcher_email: s.student.email,
+        researcher_cedula: s.student.cedula,
         questionnaire: s.questionnaire,
         classification_status: s.classificationStatus,
         risk_level: s.riskLevel,

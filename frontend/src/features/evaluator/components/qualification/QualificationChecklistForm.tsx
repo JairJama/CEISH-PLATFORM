@@ -340,15 +340,12 @@ export function QualificationChecklistForm({
                       </div>
 
                       <div className="flex flex-col gap-1 w-full">
+                        <label className="text-[11px] font-medium text-slate-600">
+                          Observación
+                          {!complies && <span className="text-[#ef3e3a]"> *</span>}
+                        </label>
                         <input
-                          className={cn(
-                            'w-full h-9 px-3 border rounded-lg text-[12.5px] text-slate-900 outline-none transition placeholder:text-slate-400',
-                            observationMissing
-                              ? 'border-[#ef3e3a] bg-red-50/50 focus:ring-2 focus:ring-[#ef3e3a]/15'
-                              : !complies
-                                ? 'border-amber-300 bg-amber-50/40 focus:border-[#ef3e3a] focus:ring-2 focus:ring-[#ef3e3a]/15'
-                                : 'border-slate-300 bg-white focus:border-[#ef3e3a] focus:ring-2 focus:ring-[#ef3e3a]/15',
-                          )}
+                          className="w-full h-9 px-3 border border-slate-300 bg-white rounded-lg text-[12.5px] text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#ef3e3a] focus:ring-2 focus:ring-[#ef3e3a]/15"
                           aria-label={
                             complies
                               ? `Observación opcional para ${criterion.characteristic}`
@@ -366,8 +363,8 @@ export function QualificationChecklistForm({
                           disabled={saving}
                         />
                         {observationMissing && (
-                          <span className="text-[10.5px] font-semibold text-[#b91c1c]">
-                            Obligatoria al marcar “No cumple”
+                          <span className="text-[10.5px] font-medium text-slate-500">
+                            Obligatoria al marcar “No cumple”<span className="text-[#ef3e3a]"> *</span>
                           </span>
                         )}
                       </div>

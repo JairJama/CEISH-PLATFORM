@@ -1,7 +1,8 @@
-import { useState, useEffect, type FormEvent } from 'react';
+import { useState, useEffect, useMemo, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import type { User } from '../../../shared/types/platform.types';
 import { workflowService, type AdminResearchItem } from '../../../services/workflowService';
+import { platformService } from '../../../shared/services/platformService';
 import { storageService } from '../../../services/storage';
 import { DocumentModal } from '../../../shared/components/DocumentModal';
 import { badgeClass, btnClass, pageLayout, spinnerClass } from '../../../shared/components/common/ui';
@@ -322,17 +323,37 @@ export function ResearchFolderCard({ research }: { research: AdminResearchItem }
 
 export function ResearchManagementPanel() {
   const [research, setResearch] = useState<AdminResearchItem[]>([]);
+  const [members, setMembers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [memberFilter, setMemberFilter] = useState('');
+  const [researcherQuery, setResearcherQuery] = useState('');
 
   useEffect(() => {
-    void workflowService.getAdminResearch()
-      .then((researchData) => {
+    void Promise.all([workflowService.getAdminResearch(), platformService.getUsers()])
+      .then(([researchData, users]) => {
         setResearch(researchData);
+        setMembers(users.filter((user) => user.role === 'evaluator'));
       })
       .catch((cause: Error) => setError(cause.message))
       .finally(() => setLoading(false));
   }, []);
+
+  const visibleResearch = useMemo(() => {
+    const query = researcherQuery.trim().toLowerCase();
+    return research.filter((item) => {
+      const matchesMember = !memberFilter || [
+        item.stratifier_id,
+        item.second_stratifier_id,
+        item.qualifier_id,
+        item.second_qualifier_id,
+      ].includes(memberFilter);
+      const matchesResearcher = !query
+        || item.researcher_name.toLowerCase().includes(query)
+        || (item.researcher_cedula ?? '').toLowerCase().includes(query);
+      return matchesMember && matchesResearcher;
+    });
+  }, [research, memberFilter, researcherQuery]);
 
   return (
     <div className={pageLayout.root}>
@@ -345,6 +366,40 @@ export function ResearchManagementPanel() {
       </div>
       <div className={pageLayout.body}>
         {error && <div className={pageLayout.alertError} role="alert">{error}</div>}
+        {!loading && research.length > 0 && (
+          <div className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3.5">
+            <label className="flex flex-col gap-1.5 text-[11px] font-bold uppercase tracking-[0.06em] text-slate-500">
+              Miembro CEISH
+              <select
+                className="h-[38px] min-w-[220px] rounded-md border border-slate-300 bg-white px-2.5 text-[13px] font-normal normal-case tracking-normal text-slate-900 outline-none focus:border-[#ef3e3a]"
+                value={memberFilter}
+                onChange={(event) => setMemberFilter(event.target.value)}
+              >
+                <option value="">Todos los miembros</option>
+                {members.map((member) => <option key={member.id} value={member.id}>{member.name} · {member.email}</option>)}
+              </select>
+            </label>
+            <label className="flex flex-1 flex-col gap-1.5 min-w-[220px] text-[11px] font-bold uppercase tracking-[0.06em] text-slate-500">
+              Investigador (nombre o cédula)
+              <input
+                className="h-[38px] rounded-md border border-slate-300 bg-white px-2.5 text-[13px] font-normal normal-case tracking-normal text-slate-900 outline-none placeholder:text-slate-400 focus:border-[#ef3e3a]"
+                type="text"
+                value={researcherQuery}
+                onChange={(event) => setResearcherQuery(event.target.value)}
+                placeholder="Buscar por nombre o cédula..."
+              />
+            </label>
+            {(memberFilter || researcherQuery) && (
+              <button
+                className={btnClass('ghost', 'min-h-[38px]')}
+                type="button"
+                onClick={() => { setMemberFilter(''); setResearcherQuery(''); }}
+              >
+                Limpiar filtros
+              </button>
+            )}
+          </div>
+        )}
         {loading ? (
           <div className={pageLayout.loading}>
             <div className={spinnerClass} />
@@ -354,9 +409,13 @@ export function ResearchManagementPanel() {
           <div className={pageLayout.emptyState}>
             <p className={pageLayout.emptyTitle}>No hay investigaciones enviadas</p>
           </div>
+        ) : visibleResearch.length === 0 ? (
+          <div className={pageLayout.emptyState}>
+            <p className={pageLayout.emptyTitle}>No hay investigaciones con esos filtros</p>
+          </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-[repeat(auto-fill,minmax(270px,1fr))] gap-[18px] items-stretch">
-            {research.map((item) => <ResearchFolderCard key={item.submission_id} research={item} />)}
+            {visibleResearch.map((item) => <ResearchFolderCard key={item.submission_id} research={item} />)}
           </div>
         )}
       </div>

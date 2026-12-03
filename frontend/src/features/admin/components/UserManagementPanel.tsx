@@ -234,7 +234,7 @@ export function UserManagementPanel() {
                       <p className="text-[13px] text-slate-600 wrap-break-word">{user.email}</p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 text-[13px] text-slate-700">
-                      <span>{isRole(user.role) ? ROLE_LABELS[user.role] : user.role}</span>
+                      <span className="inline-block w-[104px] shrink-0">{isRole(user.role) ? ROLE_LABELS[user.role] : user.role}</span>
                       <span className={badgeClass(user.is_active ? 'success' : 'neutral')}>{user.is_active ? 'Activa' : 'De baja'}</span>
                     </div>
                     <div className="flex flex-wrap gap-2 sm:justify-end">
@@ -242,9 +242,9 @@ export function UserManagementPanel() {
                         aria-label={`Editar a ${user.name}`} disabled={saving}
                         onClick={(event) => openAction(user.id, 'edit', event.currentTarget)}>Editar</button>
                       {!self && <button className={btnClass(user.is_active ? 'dangerOutline' : 'outline')} type="button"
-                        aria-expanded={expanded === 'status'} aria-label={`${user.is_active ? 'Dar de baja a' : 'Reactivar a'} ${user.name}`}
+                        aria-expanded={expanded === 'status'} aria-label={`${user.is_active ? 'Eliminar a' : 'Reactivar a'} ${user.name}`}
                         disabled={saving} onClick={(event) => openAction(user.id, 'status', event.currentTarget)}>
-                        {user.is_active ? 'Dar de baja' : 'Reactivar'}
+                        {user.is_active ? 'Eliminar' : 'Reactivar'}
                       </button>}
                     </div>
                   </div>
@@ -256,7 +256,7 @@ export function UserManagementPanel() {
                           onSave={(edits) => void runAction(() => adminUsersService.update(user.id, edits), 'Cambios guardados.')} />
                       ) : (
                         <div>
-                          <h3 className="text-sm font-semibold text-slate-900">{user.is_active ? 'Dar de baja' : 'Reactivar cuenta'}</h3>
+                          <h3 className="text-sm font-semibold text-slate-900">{user.is_active ? 'Eliminar cuenta' : 'Reactivar cuenta'}</h3>
                           <p className="mt-1 text-[13px] text-slate-600">
                             {user.is_active
                               ? `${user.name} perderá el acceso y se cerrarán sus sesiones. Se conservará el historial de la cuenta.`
@@ -266,9 +266,9 @@ export function UserManagementPanel() {
                             <button className={btnClass()} type="button" ref={confirmationCancel} onClick={closeAction} disabled={saving}>Cancelar</button>
                             <button className={btnClass(user.is_active ? 'dangerOutline' : 'primary')} type="button" disabled={saving}
                               onClick={() => void (user.is_active
-                                ? runAction(() => adminUsersService.deactivate(user.id), 'Cuenta dada de baja.')
+                                ? runAction(() => adminUsersService.deactivate(user.id), 'Cuenta eliminada.')
                                 : runAction(() => adminUsersService.reactivate(user.id), 'Cuenta reactivada.'))}>
-                              {saving ? 'Procesando…' : user.is_active ? 'Confirmar baja' : 'Confirmar reactivación'}
+                              {saving ? 'Procesando…' : user.is_active ? 'Confirmar eliminación' : 'Confirmar reactivación'}
                             </button>
                           </div>
                         </div>
