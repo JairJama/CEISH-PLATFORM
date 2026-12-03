@@ -475,16 +475,6 @@ export class AnnexDocumentService {
         "no poseer conflicto de interés personal o profesional",
         "poseer conflicto de interés personal o profesional",
       );
-      const details = val(
-        annex.data,
-        "details",
-        "No se proporcionó detalle adicional.",
-      );
-      next = replaceText(
-        next,
-        "eximiré mi participación.",
-        `eximiré mi participación. Detalle declarado: ${details}`,
-      );
     }
     return next;
   }
@@ -505,7 +495,7 @@ export class AnnexDocumentService {
       next,
       "Investigador Principal.Cédula.Título de 4to Nivel (si aplica):",
       [
-        `${annex.researcherName} · Cédula: ${val(annex.data, "principalInvestigatorId")} · ${val(annex.data, "principalInvestigatorDegree", "Sin título registrado")}`,
+        `${annex.researcherName} · Cédula: ${val(annex.data, "principalInvestigatorId", "No registrada")}`,
       ],
     );
 

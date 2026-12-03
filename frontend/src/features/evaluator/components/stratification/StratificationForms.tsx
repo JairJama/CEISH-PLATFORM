@@ -27,7 +27,6 @@ function createCriteria(saved?: NoRiskCriterion[]): NoRiskCriterion[] {
   }));
 }
 
-const fieldLabelClass = 'flex flex-col gap-1.5 w-full text-slate-600 text-[11px] font-bold tracking-[0.04em] uppercase';
 const fieldInputClass =
   'w-full h-[38px] px-3 border border-slate-300 rounded-lg text-slate-900 bg-white text-[13px] font-normal tracking-normal normal-case outline-none transition focus:border-[#ef3e3a] focus:ring-3 focus:ring-[#ef3e3a]/15 placeholder:text-slate-400';
 
@@ -38,9 +37,7 @@ export function ConflictForm({
   task: StratificationTask;
   onSaved: () => Promise<void>;
 }) {
-  const [placeDate, setPlaceDate] = useState(`Manta, ${new Date().toLocaleDateString('es-EC')}`);
   const [decision, setDecision] = useState<'yes' | 'no' | ''>('');
-  const [details, setDetails] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -53,16 +50,10 @@ export function ConflictForm({
       setError('Selecciona si existe un conflicto de interés para continuar.');
       return;
     }
-    if (decision === 'yes' && !details.trim()) {
-      setError('Describe brevemente el motivo del conflicto de interés.');
-      return;
-    }
     setSaving(true);
     try {
       const result = await workflowService.declareConflict(task.id, {
-        placeDate: placeDate.trim(),
         hasConflict: decision === 'yes',
-        details: details.trim(),
       });
       setSuccess(result.message);
       await onSaved();
@@ -94,17 +85,6 @@ export function ConflictForm({
         </div>
         <span className={badgeClass('warning')}>Paso 1 de 2</span>
       </div>
-
-      <label className={cn(fieldLabelClass, 'max-w-[420px]')}>
-        <span>Lugar y fecha de firma</span>
-        <input
-          className={fieldInputClass}
-          value={placeDate}
-          onChange={(event) => setPlaceDate(event.target.value)}
-          required
-          disabled={saving}
-        />
-      </label>
 
       <fieldset className="flex flex-col gap-2.5 p-0 m-0 border-0" disabled={saving}>
         <legend className="mb-1 text-slate-800 text-[13px] font-semibold">
@@ -165,20 +145,6 @@ export function ConflictForm({
         </div>
       </fieldset>
 
-      {decision === 'yes' && (
-        <label className={fieldLabelClass}>
-          <span>Detalle del conflicto de interés</span>
-          <textarea
-            className="w-full px-3 py-2.5 border border-slate-300 rounded-lg text-slate-900 bg-white text-[13px] font-normal tracking-normal normal-case resize-y leading-relaxed outline-none transition focus:border-[#ef3e3a] focus:ring-3 focus:ring-[#ef3e3a]/15 placeholder:text-slate-400"
-            value={details}
-            onChange={(event) => setDetails(event.target.value)}
-            rows={3}
-            placeholder="Describe brevemente la relación o motivo del conflicto..."
-            required
-          />
-        </label>
-      )}
-
       <div className="flex items-start gap-2.5 px-3.5 py-3 rounded-lg bg-slate-50 border border-slate-200 text-slate-600 text-[12px] leading-relaxed">
         <svg className="shrink-0 mt-0.5 text-slate-500" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
           <path d="M8 1.5l5 2.3v3.7c0 3.2-2.1 5.6-5 6.8-2.9-1.2-5-3.6-5-6.8V3.8l5-2.3z" stroke="currentColor" strokeWidth="1.4" />
@@ -202,7 +168,7 @@ export function ConflictForm({
 
       <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200">
         <span className="text-[11px] text-slate-500">Se generará automáticamente el documento Word del Anexo 23.</span>
-        <button className={btnClass('primary', 'min-h-[38px] px-4')} type="submit" disabled={saving || !placeDate.trim()}>
+        <button className={btnClass('primary', 'min-h-[38px] px-4')} type="submit" disabled={saving || !decision}>
           {saving ? 'Registrando declaración...' : 'Firmar y registrar Anexo 23'}
         </button>
       </div>
@@ -218,23 +184,26 @@ export function Annex27Form({
   onSaved: () => Promise<void>;
 }) {
   const saved = task.annex_27_data;
-  const [researchType, setResearchType] = useState(saved?.researchType ?? 'Investigación sin riesgo');
-  const [location, setLocation] = useState(saved?.location ?? '');
-  const [responsibleInstitutions, setResponsibleInstitutions] = useState(saved?.responsibleInstitutions ?? '');
-  const [principalInvestigatorId, setPrincipalInvestigatorId] = useState(saved?.principalInvestigatorId ?? '');
-  const [principalInvestigatorDegree, setPrincipalInvestigatorDegree] = useState(saved?.principalInvestigatorDegree ?? '');
   const [criteria, setCriteria] = useState(() => createCriteria(saved?.criteria));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
   const yesCount = criteria.filter((criterion) => criterion.answer === 'yes').length;
+  const location = typeof task.questionnaire?.q18 === 'string' ? task.questionnaire.q18 : '';
+  const institutionsAnswer = task.questionnaire?.q19;
+  const responsibleInstitutions = Array.isArray(institutionsAnswer)
+    ? institutionsAnswer.filter((item) => item.trim()).join(', ')
+    : (institutionsAnswer ?? '');
 
   const updateCriterion = (index: number, patch: Partial<NoRiskCriterion>) => {
     setCriteria((current) =>
-      current.map((criterion, criterionIndex) =>
-        criterionIndex === index ? { ...criterion, ...patch } : criterion,
-      ),
+      current.map((criterion, criterionIndex) => {
+        if (criterionIndex !== index) return criterion;
+        const next = { ...criterion, ...patch };
+        if (next.answer === 'yes') next.observations = '';
+        return next;
+      }),
     );
   };
 
@@ -246,14 +215,7 @@ export function Annex27Form({
       setError('Marca “Sí” en al menos un indicador que sustente la clasificación sin riesgo.');
       return;
     }
-    const payload: Annex27Payload = {
-      researchType: researchType.trim(),
-      location: location.trim(),
-      responsibleInstitutions: responsibleInstitutions.trim(),
-      principalInvestigatorId: principalInvestigatorId.trim(),
-      principalInvestigatorDegree: principalInvestigatorDegree.trim(),
-      criteria,
-    };
+    const payload: Annex27Payload = { criteria };
     setSaving(true);
     try {
       const result = await workflowService.saveNoRiskDecision(task.id, payload);
@@ -294,61 +256,28 @@ export function Annex27Form({
         <h4 className="text-[12px] font-bold text-slate-800 uppercase tracking-[0.05em]">
           1. Datos del proyecto e investigador principal
         </h4>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-          <label className={fieldLabelClass}>
-            <span>Tipo de investigación</span>
-            <input
-              className={fieldInputClass}
-              value={researchType}
-              onChange={(event) => setResearchType(event.target.value)}
-              placeholder="Ej: Investigación sin riesgo"
-              required
-              disabled={saving}
-            />
-          </label>
-          <label className={fieldLabelClass}>
-            <span>Lugar donde se efectuará</span>
-            <input
-              className={fieldInputClass}
-              value={location}
-              onChange={(event) => setLocation(event.target.value)}
-              placeholder="Ej: Manta, Manabí"
-              required
-              disabled={saving}
-            />
-          </label>
-          <label className={fieldLabelClass}>
-            <span>Institución o instituciones responsables</span>
-            <input
-              className={fieldInputClass}
-              value={responsibleInstitutions}
-              onChange={(event) => setResponsibleInstitutions(event.target.value)}
-              placeholder="Ej: Universidad Laica Eloy Alfaro de Manabí"
-              required
-              disabled={saving}
-            />
-          </label>
-          <label className={fieldLabelClass}>
-            <span>Cédula del investigador principal</span>
-            <input
-              className={fieldInputClass}
-              value={principalInvestigatorId}
-              onChange={(event) => setPrincipalInvestigatorId(event.target.value)}
-              placeholder="Ej: 1312345678"
-              required
-              disabled={saving}
-            />
-          </label>
-          <label className={cn(fieldLabelClass, 'md:col-span-2')}>
-            <span>Título de cuarto nivel (si aplica)</span>
-            <input
-              className={fieldInputClass}
-              value={principalInvestigatorDegree}
-              onChange={(event) => setPrincipalInvestigatorDegree(event.target.value)}
-              placeholder="Opcional: Magíster / PhD / Especialista..."
-              disabled={saving}
-            />
-          </label>
+        <p className="text-[11px] text-slate-500">
+          Estos datos se tomaron del cuestionario que el investigador llenó al subir la investigación; no se vuelven a pedir aquí.
+        </p>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[13px]">
+          <div className="flex flex-col gap-0.5">
+            <span className="text-slate-500 text-[11px] font-bold uppercase tracking-[0.04em]">Tipo de investigación</span>
+            <span className="text-slate-900">{task.research_type}</span>
+          </div>
+          <div className="flex flex-col gap-0.5">
+            <span className="text-slate-500 text-[11px] font-bold uppercase tracking-[0.04em]">Lugar donde se efectuará</span>
+            <span className="text-slate-900">{location || 'No especificado'}</span>
+          </div>
+          <div className="flex flex-col gap-0.5">
+            <span className="text-slate-500 text-[11px] font-bold uppercase tracking-[0.04em]">Institución/es responsables</span>
+            <span className="text-slate-900">{responsibleInstitutions || 'No especificado'}</span>
+          </div>
+          <div className="flex flex-col gap-0.5">
+            <span className="text-slate-500 text-[11px] font-bold uppercase tracking-[0.04em]">Investigador principal</span>
+            <span className="text-slate-900">
+              {task.researcher_name} · Cédula: {task.researcher_cedula ?? 'No registrada'}
+            </span>
+          </div>
         </div>
       </div>
 
@@ -418,14 +347,16 @@ export function Annex27Form({
                   </button>
                 </div>
 
-                <input
-                  className={fieldInputClass}
-                  aria-label={`Observaciones del indicador ${index + 1}`}
-                  placeholder="Observaciones (opcional)"
-                  value={criterion.observations}
-                  onChange={(event) => updateCriterion(index, { observations: event.target.value })}
-                  disabled={saving}
-                />
+                {!isYes && (
+                  <input
+                    className={fieldInputClass}
+                    aria-label={`Observaciones del indicador ${index + 1}`}
+                    placeholder="Observaciones (opcional)"
+                    value={criterion.observations}
+                    onChange={(event) => updateCriterion(index, { observations: event.target.value })}
+                    disabled={saving}
+                  />
+                )}
               </div>
             );
           })}

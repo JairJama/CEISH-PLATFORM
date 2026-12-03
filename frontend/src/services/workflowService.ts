@@ -21,12 +21,17 @@ export interface NoRiskCriterion {
 }
 
 export interface Annex27Payload {
-  researchType: string;
-  location: string;
-  responsibleInstitutions: string;
-  principalInvestigatorId: string;
-  principalInvestigatorDegree: string;
   criteria: NoRiskCriterion[];
+}
+
+// Lo que queda guardado en el Anexo 27: lo que envía el evaluador más los
+// datos que el backend completa automáticamente (cuestionario/usuario).
+export interface Annex27StoredData extends Annex27Payload {
+  researchType?: string;
+  location?: string;
+  responsibleInstitutions?: string;
+  principalInvestigatorId?: string;
+  finalRiskLevel?: string;
 }
 
 export interface RegistrationRequestItem {
@@ -50,10 +55,12 @@ export interface StratificationTask {
   assigned_at: string;
   decided_at: string | null;
   research_code: string;
+  research_type: string;
   title: string;
   document_name: string;
   researcher_name: string;
   researcher_email: string;
+  researcher_cedula: string | null;
   questionnaire: Record<string, string | string[]> | null;
   classification_status: string;
   final_risk_level: RiskLevel | null;
@@ -66,7 +73,7 @@ export interface StratificationTask {
   conflict_data: Record<string, unknown> | null;
   annex_27_id: string | null;
   annex_27_status: string | null;
-  annex_27_data: Partial<Annex27Payload> | null;
+  annex_27_data: Partial<Annex27StoredData> | null;
 }
 
 export type QualificationStatus =
@@ -207,7 +214,7 @@ export const workflowService = {
 
   declareConflict(
     id: string,
-    declaration: { placeDate: string; hasConflict: boolean; details: string },
+    declaration: { hasConflict: boolean },
   ): Promise<{ result: string; message: string }> {
     return apiPost(`/api/stratifications/${id}/conflict`, declaration);
   },

@@ -11,16 +11,30 @@ import { AnnexDocumentService } from "../../common/annexes/annex-document.servic
 import { MinioService } from "../../common/minio/minio.service";
 
 export interface Annex27Input {
-  researchType: string;
-  location: string;
-  responsibleInstitutions: string;
-  principalInvestigatorId: string;
-  principalInvestigatorDegree: string;
   criteria: Array<{
     indicator: string;
     answer: "yes" | "no";
     observations: string;
   }>;
+}
+
+const RESEARCH_TYPE_LABELS: Record<string, string> = {
+  general: "General",
+  scientific: "Científica",
+  clinical: "Clínica",
+  social: "Social",
+};
+
+function questionnaireText(
+  questionnaire: Record<string, unknown>,
+  id: string,
+): string {
+  const value = questionnaire[id];
+  if (typeof value === "string") return value.trim();
+  if (Array.isArray(value)) {
+    return value.filter((item) => typeof item === "string").join(", ");
+  }
+  return "";
 }
 
 @Injectable()
@@ -55,11 +69,22 @@ export class StratificationService {
 
     return assignments.map((sa) => {
       const activeAnnex11 = sa.submission.annexes?.[0];
+      // Importante: una reasignación (por conflicto de interés) conserva el
+      // mismo StratificationAssignment, solo cambia stratifierId. Si no
+      // filtráramos por completedBy/createdBy, el nuevo evaluador heredaría
+      // el Anexo 23 con conflicto (o un borrador de Anexo 27) que dejó el
+      // evaluador anterior en esa misma asignación.
       const annex23 = sa.annexes.find(
-        (a) => a.annexNumber === 23 && a.status === "completed",
+        (a) =>
+          a.annexNumber === 23 &&
+          a.status === "completed" &&
+          a.completedBy === sa.stratifierId,
       );
       const annex27 = sa.annexes.find(
-        (a) => a.annexNumber === 27 && a.status !== "voided",
+        (a) =>
+          a.annexNumber === 27 &&
+          a.status !== "voided" &&
+          a.createdBy === sa.stratifierId,
       );
 
       const conflictData = (annex23?.data as Record<string, unknown>) ?? null;
@@ -76,10 +101,14 @@ export class StratificationService {
         assigned_at: sa.assignedAt,
         decided_at: sa.decidedAt,
         research_code: sa.submission.researchCode,
+        research_type:
+          RESEARCH_TYPE_LABELS[sa.submission.researchType] ??
+          sa.submission.researchType,
         title: sa.submission.title,
         document_name: sa.submission.documentName,
         researcher_name: sa.submission.student.name,
         researcher_email: sa.submission.student.email,
+        researcher_cedula: sa.submission.student.cedula,
         questionnaire: sa.submission.questionnaire,
         classification_status: sa.submission.classificationStatus,
         final_risk_level: sa.submission.riskLevel,
@@ -136,7 +165,7 @@ export class StratificationService {
   async declareConflict(
     assignmentId: string,
     stratifierId: string,
-    input: { placeDate: string; hasConflict: boolean; details: string },
+    input: { hasConflict: boolean },
   ) {
     const assignment = await this.prisma.stratificationAssignment.findFirst({
       where: { id: assignmentId, stratifierId },
@@ -151,6 +180,9 @@ export class StratificationService {
       throw new ConflictException("Esta investigación ya fue clasificada");
     }
 
+    // Siempre es Manta, en la fecha de la firma: no depende del usuario.
+    const placeDate = `Manta, ${new Date().toLocaleDateString("es-EC")}`;
+
     const annex23 = await this.prisma.researchAnnex.create({
       data: {
         submissionId: assignment.submissionId,
@@ -158,9 +190,8 @@ export class StratificationService {
         annexNumber: 23,
         status: "completed",
         data: {
-          placeDate: input.placeDate,
+          placeDate,
           hasConflict: input.hasConflict,
-          details: input.details,
           memberName: assignment.stratifier.name,
           researchCode: assignment.submission.researchCode,
           researchTitle: assignment.submission.title,
@@ -304,7 +335,7 @@ export class StratificationService {
     const assignment = await this.prisma.stratificationAssignment.findFirst({
       where: { id: assignmentId, stratifierId },
       include: {
-        submission: true,
+        submission: { include: { student: true } },
         annexes: { where: { annexNumber: { in: [23, 27] } } },
       },
     });
@@ -345,7 +376,22 @@ export class StratificationService {
         },
         orderBy: { createdAt: "desc" },
       });
-      const annexData = { ...annex, finalRiskLevel: "no-risk" };
+      // Los datos generales del Anexo 27 ya se recogieron al subir la
+      // investigación (cuestionario) o al registrar al investigador; no se
+      // vuelven a pedir manualmente al evaluador.
+      const questionnaire =
+        (assignment.submission.questionnaire as Record<string, unknown>) ?? {};
+      const annexData = {
+        criteria: annex.criteria,
+        researchType:
+          RESEARCH_TYPE_LABELS[assignment.submission.researchType] ??
+          assignment.submission.researchType,
+        location: questionnaireText(questionnaire, "q18"),
+        responsibleInstitutions: questionnaireText(questionnaire, "q19"),
+        principalInvestigatorId:
+          assignment.submission.student.cedula ?? "No registrada",
+        finalRiskLevel: "no-risk",
+      };
 
       if (existingAnnex27) {
         const updatedAnnex27 = await tx.researchAnnex.update({

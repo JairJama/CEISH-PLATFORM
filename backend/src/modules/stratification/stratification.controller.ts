@@ -14,9 +14,7 @@ import { CurrentUser, Roles } from "../../common/decorators";
 import type { SessionUser } from "../../common/auth/session.util";
 
 class ConflictBodyDto {
-  placeDate!: string;
   hasConflict!: boolean;
-  details?: string;
 }
 
 class Annex27BodyDto {
@@ -54,15 +52,11 @@ export class StratificationController {
     @CurrentUser() user: SessionUser,
     @Body() body: ConflictBodyDto,
   ) {
-    if (!body.placeDate?.trim() || typeof body.hasConflict !== "boolean") {
-      throw new BadRequestException(
-        "Completa el lugar, fecha y declaración de conflicto",
-      );
+    if (typeof body.hasConflict !== "boolean") {
+      throw new BadRequestException("Completa la declaración de conflicto");
     }
     return this.stratificationService.declareConflict(id, user.id, {
-      placeDate: body.placeDate.trim(),
       hasConflict: body.hasConflict,
-      details: body.details?.trim() ?? "",
     });
   }
 
@@ -75,16 +69,10 @@ export class StratificationController {
   ) {
     const annex = body.annex27;
     const criteria = Array.isArray(annex?.criteria) ? annex.criteria : [];
-    const required = [
-      annex?.researchType,
-      annex?.location,
-      annex?.responsibleInstitutions,
-      annex?.principalInvestigatorId,
-    ];
 
-    if (required.some((v) => !v?.trim()) || criteria.length !== 8) {
+    if (criteria.length !== 8) {
       throw new BadRequestException(
-        "Completa la información general y los ocho indicadores del Anexo 27",
+        "Completa los ocho indicadores del Anexo 27",
       );
     }
 
