@@ -4,7 +4,9 @@ import {
   Injectable,
   UnauthorizedException,
 } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../common/prisma/prisma.service";
+import { lockRegistrationEmail } from "../../common/auth/account-locks";
 import {
   hashPassword,
   normalizeRole,
@@ -50,6 +52,9 @@ export class AuthService {
     if (!isValid) {
       throw new UnauthorizedException("Credenciales incorrectas");
     }
+    if (!user.isActive) {
+      throw new ForbiddenException("La cuenta está dada de baja");
+    }
 
     // Si la contraseña estaba en texto plano o scrypt anterior, actualizamos a scrypt seguro
     if (!user.password.startsWith("scrypt$")) {
@@ -76,57 +81,55 @@ export class AuthService {
   async register(dto: RegisterDto) {
     const email = dto.email.trim().toLowerCase();
     const cedula = dto.cedula.trim();
-    const existingUser = await this.prisma.user.findUnique({
-      where: { email },
-    });
-    const existingRequest = await this.prisma.registrationRequest.findUnique({
-      where: { email },
-    });
-
-    if (existingUser || existingRequest) {
-      throw new ConflictException(
-        "Ya existe una cuenta o una solicitud con este correo",
-      );
-    }
-
-    const existingUserByCedula = await this.prisma.user.findUnique({
-      where: { cedula },
-    });
-    const existingRequestByCedula =
-      await this.prisma.registrationRequest.findUnique({
-        where: { cedula },
-      });
-    if (existingUserByCedula || existingRequestByCedula) {
-      throw new ConflictException(
-        "Ya existe una cuenta o una solicitud con este número de cédula",
-      );
-    }
-
     const passwordHash = await hashPassword(dto.password);
     try {
-      await this.prisma.registrationRequest.create({
-        data: {
-          name: dto.name.trim(),
-          email,
-          passwordHash,
-          cedula,
-          researcherType: dto.researcherType,
-          affiliation:
-            dto.researcherType === "internal"
-              ? ""
-              : (dto.affiliation?.trim() ?? ""),
-          status: "pending",
-        },
+      await this.prisma.$transaction(async (tx) => {
+        await lockRegistrationEmail(tx, email);
+        const existingUser = await tx.user.findUnique({ where: { email } });
+        const existingRequest = await tx.registrationRequest.findUnique({
+          where: { email },
+        });
+        if (existingUser || existingRequest) {
+          throw new ConflictException(
+            "Ya existe una cuenta o una solicitud con este correo",
+          );
+        }
+        const existingUserByCedula = await tx.user.findUnique({
+          where: { cedula },
+        });
+        const existingRequestByCedula = await tx.registrationRequest.findUnique({
+          where: { cedula },
+        });
+        if (existingUserByCedula || existingRequestByCedula) {
+          throw new ConflictException(
+            "Ya existe una cuenta o una solicitud con este número de cédula",
+          );
+        }
+        await tx.registrationRequest.create({
+          data: {
+            name: dto.name.trim(),
+            email,
+            passwordHash,
+            cedula,
+            researcherType: dto.researcherType,
+            affiliation:
+              dto.researcherType === "internal"
+                ? ""
+                : (dto.affiliation?.trim() ?? ""),
+            status: "pending",
+          },
+        });
       });
     } catch (error) {
       if (
-        typeof error === "object" &&
-        error !== null &&
-        "code" in error &&
+        error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === "P2002"
       ) {
+        const target = error.meta?.target;
         throw new ConflictException(
-          "Ya existe una cuenta o una solicitud con este correo",
+          Array.isArray(target) && target.includes("cedula")
+            ? "Ya existe una cuenta o una solicitud con este número de cédula"
+            : "Ya existe una cuenta o una solicitud con este correo",
         );
       }
       throw error;
@@ -142,7 +145,8 @@ export class AuthService {
       where: { id: userId },
       include: { role: true },
     });
-    if (!user || user.authSessionVersion !== sessionVersion) return null;
+    if (!user?.isActive || user.authSessionVersion !== sessionVersion)
+      return null;
     const role = normalizeRole(user.role.name);
     if (!role) return null;
     return {
@@ -153,9 +157,12 @@ export class AuthService {
     };
   }
 
-  async invalidateSessions(userId: string): Promise<void> {
+  async invalidateSessions(
+    userId: string,
+    sessionVersion: number,
+  ): Promise<void> {
     await this.prisma.user.updateMany({
-      where: { id: userId },
+      where: { id: userId, authSessionVersion: sessionVersion },
       data: { authSessionVersion: { increment: 1 } },
     });
   }

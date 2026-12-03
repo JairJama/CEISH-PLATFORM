@@ -14,6 +14,7 @@ Las principales rutas de dominio son:
 | --- | --- | --- |
 | `/api/auth/*`, `/api/registration-requests` | `auth` | Login/registro públicos; revisión por admin |
 | `/api/users/*` | `users` | Por sesión, rol y relación con el usuario |
+| `/api/admin/users`, `/api/admin/users/:id` | `users` | Solo administradores. Listado, edición, baja y reactivación |
 | `/api/submissions/*`, `/api/upload`, `/api/documents/*` | `submissions` | Por rol, propiedad y asignación |
 | `/api/stratifications/*` | `stratification` | Miembro CEISH asignado o admin según ruta |
 | `/api/qualifications/*` | `qualification` | Evaluador asignado o investigador dueño |
@@ -25,6 +26,10 @@ La carga `POST /api/upload` acepta el campo de texto `documentName` en UTF-8 jun
 
 NestJS normaliza errores como JSON. El cliente HTTP compartido prioriza el mensaje de validación y conserva el contrato legible por las pantallas. Para cambios de respuesta o rutas, actualiza ambos lados en una misma rama y registra el cambio aquí.
 
+En **Usuarios** del panel de administración, se pueden editar el nombre, el correo, el rol y los datos de investigador. `PATCH /api/admin/users/:id` admite cambios parciales y permite reactivar una cuenta con `{ "isActive": true }`. `DELETE /api/admin/users/:id` da de baja la cuenta y conserva su historial. El cambio de correo, rol o estado invalida las sesiones anteriores.
+
+Un administrador puede editar sus datos, pero su rol y su baja deben gestionarse desde otra cuenta administradora. Antes de cambiar el rol o dar de baja a un miembro CEISH con casos pendientes, reasígnalos desde **Investigaciones**. El rol de un investigador con investigaciones abiertas se conserva hasta que se cierren sus casos.
+
 ## Infraestructura y entorno
 
 Compose define PostgreSQL (puerto host 5433), MinIO (9000/9001), creación del bucket, NestJS (3000) y un frontend Nginx (5173). Para desarrollo interactivo el frontend Vite puede ejecutarse localmente en el puerto 5173; para probar el stack completo compilado usa `docker compose up -d --build`, que sirve `frontend/dist` y reenvía `/api/*` a NestJS.
@@ -32,6 +37,8 @@ Compose define PostgreSQL (puerto host 5433), MinIO (9000/9001), creación del b
 La app lee el `.env` de la raíz. Si NestJS corre directamente desde `backend/`, usa su `.env.example` o carga `../.env`; su URL de PostgreSQL debe apuntar a `localhost:5433`. Dentro de Compose, el hostname es `postgres` y el puerto `5432`. MinIO usa `localhost` desde el host y `minio` desde Compose. No compartas ni subas `.env`.
 
 PostgreSQL ejecuta el esquema y seed inicial solo al crear el volumen vacío. En instalaciones existentes, aplica los archivos SQL nuevos mediante `node scripts/migrate.mjs` desde la raíz. Las migraciones ejecutadas son inmutables. La migración `014-repair-research-utf8.sql` repara texto legado de investigaciones y nombres de documentos en bases existentes.
+
+Aplica `018-user-account-status.sql` antes de desplegar la gestión de usuarios. Las cuentas existentes quedan activas al aplicar la migración.
 
 ## Correo de aprobación de registro
 
