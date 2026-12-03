@@ -55,8 +55,9 @@ Verificación antes de entregar: `npm run lint` + `npm run build` en cada paquet
 ## Anexos CEISH
 
 - Fuente de verdad: modelos institucionales en `/home/marcodev/Documents/ceish/ANEXOS PARA MIEMBROS/ANEXOS PARA MIEMBROS/Anexos para miembros`; no reutilizar un número de anexo para otra finalidad.
-- Leer `docs/flujo-anexos-evaluacion.md` antes de tocar calificación, correcciones o generación documental.
-- Cada emisión es un registro independiente: un Anexo 12 nuevo por decisión (nunca sobrescribir); aprobación = Anexo 12 sin observaciones + Anexo 11; cierre tras correcciones = Anexo 12 + Anexo 13 y estado `cancelled`; plazo de correcciones vencido = `expired`. Anexo 26 solo para suspender/revocar aprobadas (aún no implementado).
+- Leer `docs/flujo-anexos-evaluacion.md` antes de tocar estratificación, calificación, correcciones o generación documental.
+- Cada emisión es un registro independiente: un Anexo 12 nuevo por decisión (nunca sobrescribir). Aprobación sin riesgo = Anexo 12 sin observaciones + Anexo 11 (carta de exención); aprobación con riesgo mínimo o mayor al mínimo = Anexo 12 + Anexo 13 (aprobación definitiva); anulación por el evaluador = Anexo 12 + Anexo 13 y estado `cancelled`; plazo de correcciones vencido = Anexo 13 y estado `expired`. Anexo 26 solo para suspender/revocar aprobadas (aún no implementado).
+- Riesgo mínimo y mayor al mínimo usan dos estratificadores (rondas de Anexo 23 y consenso sobre el Anexo 27) que luego son los dos evaluadores del caso.
 - Autorización por rol y pertenencia a la investigación, aplicada en servidor.
 
 ## Calidad y seguridad

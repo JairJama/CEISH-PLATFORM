@@ -45,6 +45,13 @@ export interface StudentSubmission {
   documentName: string;
   documents: ResearchDocument[];
   annex11Status?: string;
+  /** Anexo 11 (carta de exención, sin riesgo) o 13 (aprobación definitiva, con riesgo). */
+  approvalAnnexNumber: 11 | 13;
+  approvalAnnexId?: string;
+  approvalAnnexStatus?: string;
+  /** Anexo 13 que comunica la anulación del caso (por decisión o por vencimiento). */
+  closureAnnexId?: string;
+  closureAnnexDecision?: string;
   comment: string;
   status: SubmissionStatus;
   submittedAt: string;

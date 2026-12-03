@@ -154,8 +154,17 @@ CREATE TABLE stratification_assignments (
   submission_id   UUID NOT NULL REFERENCES submissions(id) ON DELETE CASCADE,
   stratifier_id   UUID NOT NULL REFERENCES users(id),
   round_number    SMALLINT NOT NULL CHECK (round_number IN (1, 2)),
+  status          VARCHAR(20) NOT NULL DEFAULT 'active'
+                    CHECK (status IN ('active', 'withdrawn')),
+  -- Ronda vigente del Anexo 23: se incrementa cuando un miembro declara
+  -- conflicto y entra un reemplazo; los dos vuelven a declarar.
+  conflict_round  SMALLINT NOT NULL DEFAULT 1 CHECK (conflict_round >= 1),
   risk_level      VARCHAR(30)
                     CHECK (risk_level IN ('no-risk', 'minimal-risk', 'greater-than-minimal')),
+  -- Acuerdo del miembro agregado (ronda 2) con el Anexo 27 vigente.
+  agreement       VARCHAR(20)
+                    CHECK (agreement IS NULL OR agreement IN ('agree', 'disagree')),
+  agreement_at    TIMESTAMPTZ,
   assigned_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   decided_at      TIMESTAMPTZ,
   CONSTRAINT stratification_round_unique UNIQUE (submission_id, round_number),
@@ -166,6 +175,8 @@ CREATE INDEX idx_stratification_member
   ON stratification_assignments(stratifier_id, decided_at);
 CREATE INDEX idx_stratification_submission
   ON stratification_assignments(submission_id);
+CREATE INDEX idx_stratification_active
+  ON stratification_assignments(submission_id, status, round_number);
 
 -- ----------------------------------------------------------------------------
 -- research_annexes
@@ -214,12 +225,15 @@ CREATE INDEX idx_research_annexes_document
 -- ----------------------------------------------------------------------------
 -- qualification_cases / qualification_cycles
 -- Para investigaciones sin riesgo, el primer estratificador continúa como
--- calificador. Cada ciclo conserva observaciones y el informe de corrección.
+-- calificador único. En riesgo mínimo o mayor al mínimo los dos estratificadores
+-- continúan como evaluadores del caso. Cada ciclo conserva observaciones y el
+-- informe de corrección.
 -- ----------------------------------------------------------------------------
 CREATE TABLE qualification_cases (
   id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   submission_id  UUID NOT NULL UNIQUE REFERENCES submissions(id) ON DELETE CASCADE,
   qualifier_id   UUID NOT NULL REFERENCES users(id),
+  second_qualifier_id UUID REFERENCES users(id),
   status         VARCHAR(30) NOT NULL DEFAULT 'pending-review'
                    CHECK (status IN (
                      'pending-review', 'corrections-required', 'resubmitted',
@@ -229,11 +243,15 @@ CREATE TABLE qualification_cases (
   created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   completed_at   TIMESTAMPTZ,
-  cancelled_at   TIMESTAMPTZ
+  cancelled_at   TIMESTAMPTZ,
+  CONSTRAINT qualification_cases_distinct_qualifiers_check
+    CHECK (second_qualifier_id IS NULL OR second_qualifier_id <> qualifier_id)
 );
 
 CREATE INDEX idx_qualification_qualifier
   ON qualification_cases(qualifier_id, status);
+CREATE INDEX idx_qualification_second_qualifier
+  ON qualification_cases(second_qualifier_id, status);
 
 CREATE TABLE qualification_cycles (
   id                       UUID PRIMARY KEY DEFAULT gen_random_uuid(),

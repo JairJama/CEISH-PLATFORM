@@ -127,6 +127,94 @@ function fillLastTableCell(
   });
 }
 
+/**
+ * Rellena las filas de datos de la tabla que contiene `headerText`, en orden y
+ * empezando después de la fila del encabezado. Las filas sobrantes se dejan
+ * vacías; las que no caben se descartan.
+ */
+function fillTableRowsAfterHeader(
+  xml: string,
+  headerText: string,
+  rows: string[][],
+): string {
+  let done = false;
+  return xml.replace(/<w:tbl>[\s\S]*?<\/w:tbl>/g, (table) => {
+    if (done || !plainText(table).includes(headerText)) return table;
+    done = true;
+    let headerSeen = false;
+    let dataIndex = 0;
+    return table.replace(/<w:tr\b[\s\S]*?<\/w:tr>/g, (row) => {
+      if (!headerSeen) {
+        if (plainText(row).includes(headerText)) headerSeen = true;
+        return row;
+      }
+      const values = rows[dataIndex];
+      dataIndex += 1;
+      if (!values) return row;
+      const cells = row.match(/<w:tc\b[\s\S]*?<\/w:tc>/g);
+      if (!cells?.length) return row;
+      const replaced = cells.map((cell, index) =>
+        index < values.length ? writeCellText(cell, values[index]) : cell,
+      );
+      let cursor = 0;
+      return row.replace(/<w:tc\b[\s\S]*?<\/w:tc>/g, () => replaced[cursor++]);
+    });
+  });
+}
+
+/**
+ * Reescribe el texto completo de la n-ésima aparición del párrafo que contiene
+ * `text`. Con `value` vacío deja el párrafo en blanco sin eliminarlo.
+ */
+function writeParagraphText(
+  xml: string,
+  text: string,
+  value: string,
+  occurrence = 1,
+): string {
+  let done = false;
+  let matches = 0;
+  return xml.replace(/<w:p\b[\s\S]*?<\/w:p>/g, (paragraph) => {
+    if (done || !plainText(paragraph).includes(text)) return paragraph;
+    matches += 1;
+    if (matches !== occurrence) return paragraph;
+    done = true;
+    let wrote = false;
+    return paragraph.replace(
+      /(<w:t\b[^>]*>)[\s\S]*?(<\/w:t>)/g,
+      (_match, start, end) => {
+        if (wrote || !value) return `${start}${end}`;
+        wrote = true;
+        return `${start}${xmlEscape(value)}${end}`;
+      },
+    );
+  });
+}
+
+/**
+ * Reescribe el primer párrafo formado solo por guiones bajos (la raya de firma)
+ * con varias líneas separadas por saltos de línea reales de Word.
+ */
+function writeSignatureLines(xml: string, lines: string[]): string {
+  let done = false;
+  return xml.replace(/<w:p\b[\s\S]*?<\/w:p>/g, (paragraph) => {
+    if (done || !/^_{10,}$/.test(plainText(paragraph).trim())) return paragraph;
+    done = true;
+    const runs = lines
+      .map(
+        (line, index) =>
+          `${index > 0 ? "<w:r><w:br/></w:r>" : ""}<w:r><w:t xml:space="preserve">${xmlEscape(line)}</w:t></w:r>`,
+      )
+      .join("");
+    let wrote = false;
+    return paragraph.replace(/<w:r\b[\s\S]*?<\/w:r>/g, () => {
+      if (wrote) return "";
+      wrote = true;
+      return runs;
+    });
+  });
+}
+
 function replaceRiskConclusion(xml: string, conclusion: string): string {
   let updated = false;
   return xml.replace(/<w:p\b[\s\S]*?<\/w:p>/g, (paragraph) => {
@@ -396,9 +484,11 @@ export class AnnexDocumentService {
     let next = fillTableRow(xml, "Título de laInvestigación:", [annex.title]);
     next = fillTableRow(next, "Código:", [annex.researchCode]);
     next = fillTableRow(next, "Tipo de Investigación:", [
-      val(annex.data, "researchType", "Investigación sin riesgo"),
+      val(annex.data, "researchType", "No registrado"),
     ]);
-    next = fillTableRow(next, "Carrera/Instituto:", [affiliation]);
+    next = fillTableRow(next, "Carrera/Instituto:", [
+      val(annex.data, "careerOrInstitute", affiliation),
+    ]);
     next = fillTableRow(next, "Lugar a Efectuarse:", [
       val(annex.data, "location", "No registrado"),
     ]);
@@ -414,18 +504,55 @@ export class AnnexDocumentService {
     next = fillTableRow(next, "Institución/esResponsables:", [
       val(annex.data, "responsibleInstitutions", affiliation),
     ]);
+    // Título de 4to nivel: el cuestionario no lo recoge todavía ("No aplica").
     next = fillTableRow(next, "Investigador Principal.", [
-      `${annex.researcherName} · Cédula: ${val(annex.data, "researcherId", "No registrada")} · ${val(annex.data, "researcherDegree", "Título no registrado")}`,
+      `${annex.researcherName} · Cédula: ${val(annex.data, "researcherId", "No registrada")} · Título de 4to nivel: ${val(annex.data, "researcherDegree", "No aplica")}`,
     ]);
+    const startDate = val(annex.data, "startDate");
+    const endDate = val(annex.data, "endDate");
     next = fillTableRow(next, "Fecha de Comienzo:", [
-      val(annex.data, "startDate", "No registrada"),
+      startDate ? formatDate(startDate) : "No registrada",
     ]);
     next = fillTableRow(next, "Facha Propuesta deCulminación:", [
-      val(annex.data, "endDate", "No registrada"),
+      endDate ? formatDate(endDate) : "No registrada",
     ]);
     next = fillTableRow(next, "Fecha de Recepción:", [
       formatDate(val(annex.data, "receivedAt", issueDate)),
     ]);
+
+    // El cuerpo del resumen es la segunda aparición del rótulo (la primera es
+    // el encabezado de la sección y debe conservarse).
+    const summary = val(annex.data, "projectSummary");
+    if (summary) {
+      next = writeParagraphText(
+        next,
+        "RESUMEN DEL PROYECTO (250 Palabras)",
+        summary,
+        2,
+      );
+    }
+
+    // Otros investigadores y asesores: nombres y cédulas de la pregunta 8.
+    const coResearchers = Array.isArray(annex.data.coResearchers)
+      ? (annex.data.coResearchers as unknown[])
+      : [];
+    const coResearcherRows = coResearchers
+      .filter(
+        (item): item is Record<string, unknown> =>
+          !!item && typeof item === "object",
+      )
+      .map((item) => [
+        val(item, "name", "No registrado"),
+        val(item, "cedula", "No registrada"),
+        val(item, "degree", "No aplica"),
+      ]);
+    if (coResearcherRows.length > 0) {
+      next = fillTableRowsAfterHeader(
+        next,
+        "CEDULA/PASAPORTE",
+        coResearcherRows,
+      );
+    }
 
     const checklist = Array.isArray(annex.data.checklist)
       ? annex.data.checklist
@@ -445,14 +572,24 @@ export class AnnexDocumentService {
       );
     }
 
+    // Las observaciones generales van sobre la raya de firma; la etiqueta
+    // "(Firma del miembro evaluador CEISH-Uleam)" se retira del documento.
     const general = val(annex.data, "generalObservations");
-    if (general) {
-      next = replaceText(
-        next,
-        "(Firma del miembro evaluador CEISH-Uleam)",
-        `Observaciones generales: ${general}\n\n(Firma del miembro evaluador CEISH-Uleam)`,
-      );
-    }
+    const signatureLines = general
+      ? [
+          "Observaciones generales:",
+          ...general.split(/\r?\n/),
+          "",
+          "____________________________________",
+        ]
+      : ["____________________________________"];
+    next = writeSignatureLines(next, signatureLines);
+    next = writeParagraphText(
+      next,
+      "(Firma del miembro evaluador CEISH-Uleam)",
+      "",
+    );
+
     next = replaceText(next, "Nombres y Apellidos", annex.memberName);
     next = replaceText(
       next,
@@ -491,13 +628,53 @@ export class AnnexDocumentService {
     );
     next = replaceText(next, '"TITULO"', `"${annex.title}"`);
     next = replaceText(next, "(NOMBRE DE LA INSTITUCIÓN)", affiliation);
-    if (val(annex.data, "decision") === "cancelled") {
+
+    const decision = val(annex.data, "decision");
+    const COMPLIANCE_CLAUSE =
+      "al cumplir con todos los requerimientos éticos, metodológicos y jurídicos establecidos por el reglamento vigente para tal efecto.";
+
+    if (decision === "cancelled") {
       next = replaceText(
         next,
         "carta de aprobación definitiva- estudios observacionales/de intervención",
         "resolución de no aprobación y cierre del caso",
       );
-      next = replaceText(next, "APROBADO", "NO APROBADO");
+      next = replaceText(
+        next,
+        "está APROBADO para su ejecución",
+        "NO está aprobado para su ejecución",
+      );
+      next = replaceText(
+        next,
+        COMPLIANCE_CLAUSE,
+        "por no haber subsanado las observaciones éticas, metodológicas o jurídicas señaladas por el CEISH-Uleam. La investigación queda ANULADA y el caso cerrado.",
+      );
+    } else if (decision === "expired") {
+      next = replaceText(
+        next,
+        "carta de aprobación definitiva- estudios observacionales/de intervención",
+        "resolución de anulación por vencimiento del plazo de correcciones",
+      );
+      next = replaceText(
+        next,
+        "está APROBADO para su ejecución",
+        "queda ANULADO y no está aprobado para su ejecución",
+      );
+      next = replaceText(
+        next,
+        COMPLIANCE_CLAUSE,
+        "por haber vencido el plazo de treinta (30) días otorgado para la entrega de las correcciones solicitadas. Para una nueva revisión, el investigador deberá presentar el protocolo desde el inicio.",
+      );
+    } else {
+      // Aprobación definitiva: se precisa la categoría de riesgo evaluada.
+      const riskLabel = val(annex.data, "riskLevelLabel");
+      if (riskLabel) {
+        next = replaceText(
+          next,
+          COMPLIANCE_CLAUSE,
+          `al cumplir con todos los requerimientos éticos, metodológicos y jurídicos establecidos por el reglamento vigente para tal efecto, en la categoría de ${riskLabel.toLowerCase()}.`,
+        );
+      }
     }
     return next;
   }

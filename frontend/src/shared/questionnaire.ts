@@ -182,10 +182,10 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   {
     id: 'q18',
     number: 16,
-    type: 'text',
+    type: 'cards',
     required: true,
     label:
-      'DETALLE EL NOMBRE DEL BARRIO/S, PARROQUIA/S, CIUDAD/ES, PROVINCIA/S, ZONA/S DE PLANIFICACIÓN, SEGÚN APLIQUE EN SU CASO PARTICULAR (ejemplo: CARRERA ODONTOLOGÍA, ULEAM, MANTA)',
+      'DETALLE EL NOMBRE DEL BARRIO/S, PARROQUIA/S, CIUDAD/ES, PROVINCIA/S, ZONA/S DE PLANIFICACIÓN, SEGÚN APLIQUE EN SU CASO PARTICULAR (ejemplo: CARRERA ODONTOLOGÍA, ULEAM, MANTA). Agrega una tarjeta por item',
   },
   {
     id: 'q19',
@@ -239,6 +239,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
     number: 23,
     type: 'single',
     required: true,
+    showIf: { questionId: 'q24', equals: 'SECUNDARIA (USA INFORMACIÓN PROVENIENTE DE LITERATURA CIENTÍFICA)' },
     label: 'TIPO DE INVESTIGACIÓN SECUNDARIA',
     options: ['REVISIÓN BIBLIOGRÁFICA', 'REVISIÓN SISTEMÁTICA', 'META ANÁLISIS'],
   },
@@ -247,6 +248,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
     number: 24,
     type: 'single',
     required: true,
+    showIf: { questionId: 'q24', equals: 'PRIMARIA (USA DATOS ORIGINALES)' },
     label: 'TIPO DE INVESTIGACIÓN PRIMARIA',
     options: [
       'OBSERVACIONAL: empírico, donde no se intervienen o modifican las variables',
@@ -259,6 +261,10 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
     number: 25,
     type: 'single',
     required: true,
+    showIf: {
+      questionId: 'q26',
+      equals: 'OBSERVACIONAL: empírico, donde no se intervienen o modifican las variables',
+    },
     label: 'SU INVESTIGACIÓN PRIMARIA OBSERVACIONAL TIENE UN ENFOQUE',
     options: ['CUALITATIVO', 'CUANTITATIVO', 'MIXTO'],
   },
@@ -267,6 +273,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
     number: 26,
     type: 'single',
     required: true,
+    showIf: { questionId: 'q27', oneOf: ['CUANTITATIVO', 'MIXTO'] },
     label:
       'SU INVESTIGACIÓN PRIMARIA OBSERVACIONAL CON ENFOQUE CUANTITATIVO CORRESPONDE CON EL SIGUIENTE DISEÑO',
     options: [
@@ -284,6 +291,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
     number: 27,
     type: 'single',
     required: true,
+    showIf: { questionId: 'q27', oneOf: ['CUALITATIVO', 'MIXTO'] },
     label:
       'SU INVESTIGACIÓN PRIMARIA OBSERVACIONAL CON ENFOQUE CUALITATIVO CORRESPONDE CON EL SIGUIENTE DISEÑO',
     options: [
@@ -299,6 +307,11 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
     number: 28,
     type: 'single',
     required: true,
+    showIf: {
+      questionId: 'q26',
+      equals:
+        'DE INTERVENCIÓN: el investigador controla la exposición a una medida educativa, conductual, nutricional, ambiental, preventiva o terapéutica; excluye los ensayos clínicos',
+    },
     label: 'SU INVESTIGACIÓN PRIMARIA DE INTERVENCIÓN CORRESPONDE CON EL SIGUIENTE DISEÑO',
     options: ['ENSAYO DE CAMPO', 'ENSAYOS COMUNITARIOS'],
     allowOther: true,
@@ -308,6 +321,11 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
     number: 29,
     type: 'single',
     required: true,
+    showIf: {
+      questionId: 'q26',
+      equals:
+        'ENSAYO CLÍNICO: el investigador controla la exposición a medicamentos, dispositivos médicos, productos biológicos, productos medicinales de origen natural y otros productos sujetos a registro y control sanitario',
+    },
     label: 'SU INVESTIGACIÓN PRIMARIA DE ENSAYO CLÍNICO CORRESPONDE CON EL SIGUIENTE DISEÑO',
     options: [
       'ENSAYO CLÍNICO NO CONTROLADO',
@@ -330,6 +348,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
     number: 31,
     type: 'text',
     required: true,
+    showIf: { questionId: 'q32', equals: 'SÍ' },
     label: 'DETALLE EL NOMBRE DE SU PATROCINADOR/PROMOTOR',
   },
   {
@@ -415,6 +434,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
     number: 39,
     type: 'single',
     required: true,
+    showIf: { questionId: 'q41', equals: 'SÍ' },
     label: 'LA MUESTRA BIOLÓGICA QUE EMPLEARÁ EN EL ESTUDIO',
     options: [
       'ES RECOLECTADA POR EL EQUIPO DE INVESTIGACIÓN',
@@ -426,6 +446,10 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
     number: 40,
     type: 'single',
     required: true,
+    showIf: {
+      questionId: 'q42',
+      equals: 'ES UNA MUESTRA BIOLÓGICA PREVIAMENTE RECOLECTADA Y ALMACENADA',
+    },
     label:
       'SI ES UNA MUESTRA BIOLÓGICA PREVIAMENTE RECOLECTADA Y ALMACENADA, ¿ESTA CUENTA CON UN CONSENTIMIENTO INFORMADO AMPLIO QUE HAYA PERMITIDO SU ALMACENAMIENTO O USO EN FUTURAS INVESTIGACIONES?',
     options: ['SÍ', 'NO'],
@@ -435,6 +459,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
     number: 41,
     type: 'single',
     required: true,
+    showIf: { questionId: 'q42', equals: 'ES RECOLECTADA POR EL EQUIPO DE INVESTIGACIÓN' },
     label: '¿LA MUESTRA BIOLÓGICA ES RECOLECTADA ÚNICAMENTE CON EL PROPÓSITO DE ESTA INVESTIGACIÓN?',
     options: ['SÍ', 'NO'],
   },
@@ -443,6 +468,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
     number: 42,
     type: 'single',
     required: true,
+    showIf: { questionId: 'q42', equals: 'ES RECOLECTADA POR EL EQUIPO DE INVESTIGACIÓN' },
     label:
       'SI LA MUESTRA BIOLÓGICA ES RECOLECTADA POR EL EQUIPO DE INVESTIGACIÓN, ¿CUÁL ES EL PROCEDIMIENTO DE RECOLECCIÓN?',
     options: [
@@ -462,6 +488,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
     number: 43,
     type: 'single',
     required: true,
+    showIf: { questionId: 'q42', equals: 'ES RECOLECTADA POR EL EQUIPO DE INVESTIGACIÓN' },
     label:
       'SI LA MUESTRA BIOLÓGICA ES RECOLECTADA POR EL EQUIPO DE INVESTIGACIÓN, ¿CUÁL ES EL TIPO DE MUESTRA BIOLÓGICA RECOLECTADA?',
     options: [
@@ -483,6 +510,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
     number: 44,
     type: 'single',
     required: true,
+    showIf: { questionId: 'q41', equals: 'SÍ' },
     label:
       'CON EL PROPÓSITO DEL ANÁLISIS DE LA MUESTRA BIOLÓGICA, ¿ESTA DEBE SER EXPORTADA?',
     options: ['SÍ', 'NO'],
@@ -492,6 +520,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
     number: 45,
     type: 'single',
     required: true,
+    showIf: { questionId: 'q47', equals: 'SÍ' },
     label:
       'SI CON EL PROPÓSITO DEL ANÁLISIS DE LA MUESTRA BIOLÓGICA ESTA DEBE SER EXPORTADA, ¿EL PROTOCOLO CUENTA CON PERMISO DEL ARCSA?',
     options: ['SÍ', 'NO'],
@@ -501,6 +530,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
     number: 46,
     type: 'single',
     required: true,
+    showIf: { questionId: 'q42', equals: 'ES RECOLECTADA POR EL EQUIPO DE INVESTIGACIÓN' },
     label:
       'SI LA MUESTRA BIOLÓGICA ES RECOLECTADA POR EL EQUIPO DE INVESTIGACIÓN, ¿ESTA SERÁ ALMACENADA DE FORMA TEMPORAL O INDEFINIDA?',
     options: ['TEMPORAL', 'INDEFINIDA'],
@@ -510,6 +540,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
     number: 47,
     type: 'text',
     required: true,
+    showIf: { questionId: 'q49', equals: 'TEMPORAL' },
     label:
       'SI LA MUESTRA BIOLÓGICA RECOLECTADA POR EL EQUIPO DE INVESTIGACIÓN ES ALMACENADA DE FORMA TEMPORAL, DETALLE EL TIEMPO DE ALMACENAMIENTO O MOMENTO DE ELIMINACIÓN',
   },
@@ -518,6 +549,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
     number: 48,
     type: 'text',
     required: true,
+    showIf: { questionId: 'q49', equals: 'TEMPORAL' },
     label:
       'SI LA MUESTRA BIOLÓGICA RECOLECTADA POR EL EQUIPO DE INVESTIGACIÓN ES ALMACENADA DE FORMA TEMPORAL, DETALLE LA FORMA DE ELIMINACIÓN',
   },
@@ -526,6 +558,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
     number: 49,
     type: 'text',
     required: true,
+    showIf: { questionId: 'q49', equals: 'INDEFINIDA' },
     label:
       'SI LA MUESTRA BIOLÓGICA RECOLECTADA POR EL EQUIPO DE INVESTIGADORES SERÁ ALMACENADA DE FORMA INDEFINIDA, DETALLE EL NOMBRE DE LA PERSONA RESPONSABLE, SU CARGO Y LA INSTITUCIÓN A LA QUE PERTENECE',
   },
@@ -545,6 +578,10 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
     number: 51,
     type: 'single',
     required: true,
+    showIf: {
+      questionId: 'q53',
+      equals: 'PRIMARIA (DATOS RECOLECTADOS DIRECTAMENTE DE LA FUENTE ORIGINAL)',
+    },
     label: 'SI EL MÉTODO DE RECOLECCIÓN ES PRIMARIO, LA INFORMACIÓN SE RECOLECTARÁ DE FORMA',
     options: [
       'AUTÓNOMA (EL PARTICIPANTE LLENARÁ EL INSTRUMENTO DE RECOLECCIÓN DE DATOS DE FORMA INDEPENDIENTE SIN RECIBIR AYUDA DEL INVESTIGADOR, DE TAL FORMA QUE SE CONSERVA LA PRIVACIDAD)',
@@ -597,6 +634,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
     number: 55,
     type: 'cards',
     required: true,
+    showIf: { questionId: 'q57', equals: 'SÍ' },
     label: 'DEFINA CUÁL/ES ES/SON EL/LOS DATO/S SENSIBLE/S EN SU PROTOCOLO. Agrega una tarjeta por dato',
   },
   {
@@ -630,6 +668,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
     number: 59,
     type: 'single',
     required: true,
+    showIf: { questionId: 'q61', equals: 'IDENTIFICATIVO' },
     label: 'SI EL INSTRUMENTO DE RECOLECCIÓN DE DATOS ES IDENTIFICATIVO, LOS DATOS IDENTIFICATIVOS SERÁN',
     options: ['ANONIMIZADOS', 'PSEUDONIMIZADOS'],
   },
@@ -638,6 +677,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
     number: 60,
     type: 'text',
     required: true,
+    showIf: { questionId: 'q61', equals: 'IDENTIFICATIVO' },
     label: 'DETALLE POR QUÉ ES IMPORTANTE QUE LA INFORMACIÓN RECOLECTADA SEA IDENTIFICATIVA',
   },
   {
@@ -656,6 +696,11 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
     number: 62,
     type: 'text',
     required: true,
+    showIf: {
+      questionId: 'q64',
+      equals:
+        'ALMACENADOS DE FORMA INDEFINIDA PARA SU USO EN FUTURAS INVESTIGACIONES, LO CUAL ADEMÁS CATEGORIZA SU CONSENTIMIENTO INFORMADO COMO AMPLIO',
+    },
     label:
       'SI SU PROTOCOLO CONTEMPLA ALMACENAR LOS DATOS DE FORMA INDEFINIDA PARA SU USO EN FUTURAS INVESTIGACIONES, POR FAVOR DETALLE EL NOMBRE, CARGO E INSTITUCIÓN A LA QUE PERTENECE LA PERSONA RESPONSABLE DE SU CUSTODIA Y ALMACENAMIENTO',
   },
@@ -687,6 +732,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
     number: 65,
     type: 'multiple',
     required: true,
+    showIf: { questionId: 'q67', equals: 'SÍ' },
     label: 'SELECCIONE CUÁL ES EL TIPO DE RIESGO',
     options: ['RIESGOS FÍSICOS', 'RIESGOS SOCIALES', 'RIESGOS PSICOLÓGICOS'],
     allowOther: true,
@@ -696,6 +742,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
     number: 66,
     type: 'textarea',
     required: true,
+    showIf: { questionId: 'q67', equals: 'SÍ' },
     label: 'DETALLE EL RIESGO Y LA FORMA QUE HA CONTEMPLADO PARA MITIGARLO',
   },
   {

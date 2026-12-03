@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '../../store/authStore';
 import { workflowService } from '../../services/workflowService';
 import type { QuestionnaireAnswers } from '../questionnaire';
@@ -19,10 +19,18 @@ export function QuestionnairePage() {
   const [error, setError] = useState<string | null>(null);
   const [found, setFound] = useState(true);
 
+  const { pathname } = useLocation();
+  const fromQualification = pathname.startsWith('/evaluador/calificacion');
   const backTo = role === 'admin'
     ? `/admin/investigaciones/${submissionId}`
-    : '/evaluador/estratificacion';
-  const backLabel = role === 'admin' ? 'Volver al expediente' : 'Volver a estratificación';
+    : fromQualification
+      ? '/evaluador/calificacion'
+      : '/evaluador/estratificacion';
+  const backLabel = role === 'admin'
+    ? 'Volver al expediente'
+    : fromQualification
+      ? 'Volver a calificación'
+      : 'Volver a estratificación';
 
   useEffect(() => {
     let cancelled = false;
@@ -42,9 +50,16 @@ export function QuestionnairePage() {
           setAnswers(research.questionnaire);
           return;
         }
-        const tasks = await workflowService.getStratificationTasks();
-        const task = tasks.find((item) => item.submission_id === submissionId);
+        // Un miembro puede llegar aquí desde estratificación o desde la
+        // evaluación; el expediente puede estar en cualquiera de las dos.
+        const [stratifications, qualifications] = await Promise.all([
+          workflowService.getStratificationTasks(),
+          workflowService.getQualificationTasks(),
+        ]);
         if (cancelled) return;
+        const task =
+          stratifications.find((item) => item.submission_id === submissionId) ??
+          qualifications.find((item) => item.submission_id === submissionId);
         if (!task) {
           setFound(false);
           return;

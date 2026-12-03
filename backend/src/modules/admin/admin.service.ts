@@ -62,10 +62,12 @@ export class AdminService {
               },
             },
             stratifications: {
-              where: { decidedAt: null },
+              where: { decidedAt: null, status: "active" },
               select: { stratifierId: true },
             },
-            qualificationCase: { select: { qualifierId: true } },
+            qualificationCase: {
+              select: { qualifierId: true, secondQualifierId: true },
+            },
           },
           orderBy: { submittedAt: "desc" },
         }),
@@ -96,6 +98,8 @@ export class AdminService {
           membersById
             .get(submission.qualificationCase.qualifierId)
             ?.evaluation.push(research);
+          const second = submission.qualificationCase.secondQualifierId;
+          if (second) membersById.get(second)?.evaluation.push(research);
         } else if (submission.riskLevel !== "no-risk") {
           // Revisión por etapas: sus permisos siguen la asignación general del investigador.
           for (const { teacherId } of submission.student.studentAssignments) {
@@ -117,18 +121,19 @@ export class AdminService {
       include: {
         student: true,
         stratifications: {
-          where: { roundNumber: 1 },
           include: { stratifier: true },
+          orderBy: { roundNumber: "asc" },
         },
         qualificationCase: {
           include: {
             qualifier: true,
+            secondQualifier: true,
             cycles: true,
           },
         },
         annexes: {
           where: {
-            status: "completed",
+            status: { in: ["completed", "voided"] },
             annexNumber: { in: [11, 12, 13, 23, 27] },
           },
           include: { qualificationCycle: true },
@@ -139,7 +144,12 @@ export class AdminService {
     });
 
     return submissions.map((s) => {
-      const firstStrat = s.stratifications[0];
+      const firstStrat = s.stratifications.find(
+        (item) => item.roundNumber === 1,
+      );
+      const secondStrat = s.stratifications.find(
+        (item) => item.roundNumber === 2 && item.status === "active",
+      );
       const qualCase = s.qualificationCase;
 
       const annexes = s.annexes.map((a) => {
@@ -147,9 +157,12 @@ export class AdminService {
         return {
           id: a.id,
           annexNumber: a.annexNumber as 11 | 12 | 13 | 23 | 27,
+          status: a.status,
           cycleNumber: a.qualificationCycle?.cycleNumber ?? null,
           revisionNumber: (data.revisionNumber as number) ?? null,
           decision: (data.decision as string) ?? null,
+          issuedBy:
+            (data.issuedBy as string) ?? (data.memberName as string) ?? null,
           createdAt: a.createdAt,
           documentName: a.documentName ?? `Anexo-${a.annexNumber}.docx`,
           documentReady: !!a.documentPath,
@@ -158,6 +171,8 @@ export class AdminService {
 
       return {
         submission_id: s.id,
+        research_code: s.researchCode,
+        title: s.title,
         document_name: s.documentName,
         submitted_at: s.submittedAt,
         researcher_name: s.student.name,
@@ -169,10 +184,17 @@ export class AdminService {
         stratifier_name: firstStrat?.stratifier.name ?? null,
         stratifier_email: firstStrat?.stratifier.email ?? null,
         stratification_decided_at: firstStrat?.decidedAt ?? null,
+        second_stratifier_id: secondStrat?.stratifierId ?? null,
+        second_stratifier_name: secondStrat?.stratifier.name ?? null,
+        second_stratifier_email: secondStrat?.stratifier.email ?? null,
+        second_stratifier_agreement: secondStrat?.agreement ?? null,
         qualification_status: qualCase?.status ?? null,
         qualifier_id: qualCase?.qualifierId ?? null,
         qualifier_name: qualCase?.qualifier.name ?? null,
         qualifier_email: qualCase?.qualifier.email ?? null,
+        second_qualifier_id: qualCase?.secondQualifierId ?? null,
+        second_qualifier_name: qualCase?.secondQualifier?.name ?? null,
+        second_qualifier_email: qualCase?.secondQualifier?.email ?? null,
         annexes,
       };
     });
@@ -182,7 +204,7 @@ export class AdminService {
     return this.prisma.$transaction(async (tx) => {
       await lockAccounts(tx, [nextStratifierId], "share");
       const assignment = await tx.stratificationAssignment.findFirst({
-        where: { submissionId, roundNumber: 1 },
+        where: { submissionId, roundNumber: 1, status: "active" },
         include: { submission: true },
       });
       if (!assignment)
@@ -243,6 +265,11 @@ export class AdminService {
       if (["approved", "cancelled", "expired"].includes(qualCase.status)) {
         throw new ConflictException(
           "No se puede cambiar el evaluador de una investigación cerrada",
+        );
+      }
+      if (qualCase.secondQualifierId === nextQualifierId) {
+        throw new BadRequestException(
+          "El miembro seleccionado ya es el segundo evaluador de esta investigación",
         );
       }
 

@@ -53,6 +53,11 @@ interface SubmissionDTO {
     size_bytes: number | string; uploaded_at: string;
   }>;
   annex_11_status: string | null;
+  approval_annex_number: 11 | 13;
+  approval_annex_id: string | null;
+  approval_annex_status: string | null;
+  closure_annex_id: string | null;
+  closure_annex_decision: string | null;
 }
 interface AssignmentDTO {
   id: string; teacher_id: string; student_id: string; created_at: string;
@@ -104,6 +109,11 @@ function mapSubmission(d: SubmissionDTO): StudentSubmission {
       uploadedAt: document.uploaded_at,
     })),
     annex11Status: d.annex_11_status ?? undefined,
+    approvalAnnexNumber: d.approval_annex_number ?? 11,
+    approvalAnnexId: d.approval_annex_id ?? undefined,
+    approvalAnnexStatus: d.approval_annex_status ?? undefined,
+    closureAnnexId: d.closure_annex_id ?? undefined,
+    closureAnnexDecision: d.closure_annex_decision ?? undefined,
     comment: d.comment,
     status: mapSubStatus(d.status),
     submittedAt: d.submitted_at,

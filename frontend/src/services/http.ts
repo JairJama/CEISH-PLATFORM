@@ -21,10 +21,29 @@ export async function apiErrorMessage(response: Response, fallback?: string): Pr
   return message ?? payload.error ?? fallback ?? `Error ${response.status}`;
 }
 
+/** Error de la API que conserva el código HTTP para distinguir el motivo. */
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
+/** `true` cuando el servidor rechazó la acción porque el estado ya avanzó. */
+export function isStaleStateError(cause: unknown): boolean {
+  return cause instanceof ApiError && (cause.status === 404 || cause.status === 409 || cause.status === 410);
+}
+
 export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await apiFetch(path, init);
   if (!response.ok) {
-    throw new Error(await apiErrorMessage(response, `Error ${response.status} en ${path}`));
+    throw new ApiError(
+      await apiErrorMessage(response, `Error ${response.status} en ${path}`),
+      response.status,
+    );
   }
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;

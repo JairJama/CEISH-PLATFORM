@@ -99,7 +99,8 @@ export class QualificationsController {
     const allowed =
       user.role === "admin" ||
       user.id === doc.researcherId ||
-      user.id === doc.qualifierId;
+      user.id === doc.qualifierId ||
+      user.id === doc.secondQualifierId;
     if (!allowed) {
       throw new ForbiddenException(
         "No tienes permiso para consultar este informe",
