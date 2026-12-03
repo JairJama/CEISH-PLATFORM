@@ -202,6 +202,20 @@ export function ConflictForm({ task, onSaved, onStale }: StratificationFormProps
         </div>
       </fieldset>
 
+      {decision === 'yes' && (
+        <label className="flex items-start gap-2.5 px-3.5 py-3 rounded-lg border border-red-200 bg-red-50 text-red-900 text-[12px] leading-relaxed">
+          <input
+            type="checkbox"
+            checked={confirmedExit}
+            onChange={(event) => setConfirmedExit(event.target.checked)}
+            className="mt-0.5 accent-[#ef3e3a]"
+          />
+          <span>
+            Confirmo que entiendo que declarar un conflicto me retira de esta investigación y que otro miembro CEISH continuará el proceso.
+          </span>
+        </label>
+      )}
+
       <div className="flex items-start gap-2.5 px-3.5 py-3 rounded-lg bg-slate-50 border border-slate-200 text-slate-600 text-[12px] leading-relaxed">
         <svg className="shrink-0 mt-0.5 text-slate-500" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
           <path d="M8 1.5l5 2.3v3.7c0 3.2-2.1 5.6-5 6.8-2.9-1.2-5-3.6-5-6.8V3.8l5-2.3z" stroke="currentColor" strokeWidth="1.4" />

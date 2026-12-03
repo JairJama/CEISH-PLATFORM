@@ -48,6 +48,28 @@ function AssignmentList({ title, researches }: { title: string; researches: Comm
   );
 }
 
+function CommitteeMemberCard({ member }: { member: CommitteeDistribution['members'][number] }) {
+  const assigned = new Set([...member.stratification, ...member.evaluation].map((research) => research.researcherId));
+
+  return (
+    <details className="group min-w-0 rounded-xl border border-slate-200 bg-white">
+      <summary className="flex cursor-pointer list-none items-start gap-3 rounded-xl px-4 py-3.5 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-hover group-open:rounded-b-none group-open:bg-slate-50 [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0 flex-1">
+          <strong className="block wrap-anywhere text-sm font-semibold text-slate-900">{member.name}</strong>
+          <small className="block wrap-anywhere text-xs text-slate-600">{member.email}</small>
+          <span className="mt-2 block text-xs font-medium tabular-nums text-slate-700">{assignedResearchers(assigned.size)}</span>
+        </span>
+        <span aria-hidden="true" className="mt-1 size-2 shrink-0 rotate-45 border-r-2 border-b-2 border-slate-500 group-open:translate-y-1 group-open:rotate-225" />
+      </summary>
+
+      <div className="divide-y divide-slate-200 border-t border-slate-200 px-4">
+        <AssignmentList title="Estratificación" researches={member.stratification} />
+        <AssignmentList title="Evaluación" researches={member.evaluation} />
+      </div>
+    </details>
+  );
+}
+
 export function AdminDashboard() {
   const [distribution, setDistribution] = useState<CommitteeDistribution | null>(null);
   const [failed, setFailed] = useState(false);
@@ -62,6 +84,10 @@ export function AdminDashboard() {
   }, [attempt]);
 
   const { members, active, evaluating } = distribution ?? { members: [], active: 0, evaluating: 0 };
+  const memberColumns = [
+    members.filter((_, index) => index % 2 === 0),
+    members.filter((_, index) => index % 2 === 1),
+  ];
   const researcherIds = new Set(members.flatMap((member) =>
     [...member.stratification, ...member.evaluation].map((research) => research.researcherId),
   ));
@@ -114,28 +140,18 @@ export function AdminDashboard() {
               {members.length === 0 ? (
                 <p className="rounded-xl border border-slate-200 bg-white px-4 py-5 text-sm text-slate-600">Aún no hay miembros CEISH registrados.</p>
               ) : (
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,18rem),1fr))] items-start gap-3">
-                  {members.map((member) => {
-                    const assigned = new Set([...member.stratification, ...member.evaluation].map((research) => research.researcherId));
-                    return (
-                      <details className="group min-w-0 rounded-xl border border-slate-200 bg-white" key={member.id}>
-                        <summary className="flex cursor-pointer list-none items-start gap-3 rounded-xl px-4 py-3.5 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-hover group-open:rounded-b-none group-open:bg-slate-50 [&::-webkit-details-marker]:hidden">
-                          <span className="min-w-0 flex-1">
-                            <strong className="block wrap-anywhere text-sm font-semibold text-slate-900">{member.name}</strong>
-                            <small className="block wrap-anywhere text-xs text-slate-600">{member.email}</small>
-                            <span className="mt-2 block text-xs font-medium tabular-nums text-slate-700">{assignedResearchers(assigned.size)}</span>
-                          </span>
-                          <span aria-hidden="true" className="mt-1 size-2 shrink-0 rotate-45 border-r-2 border-b-2 border-slate-500 group-open:translate-y-1 group-open:rotate-225" />
-                        </summary>
-
-                        <div className="divide-y divide-slate-200 border-t border-slate-200 px-4">
-                          <AssignmentList title="Estratificación" researches={member.stratification} />
-                          <AssignmentList title="Evaluación" researches={member.evaluation} />
-                        </div>
-                      </details>
-                    );
-                  })}
-                </div>
+                <>
+                  <div className="grid grid-cols-1 items-start gap-3 sm:hidden">
+                    {members.map((member) => <CommitteeMemberCard key={member.id} member={member} />)}
+                  </div>
+                  <div className="hidden grid-cols-2 items-start gap-3 sm:grid">
+                    {memberColumns.map((column, columnIndex) => (
+                      <div className="flex min-w-0 flex-col gap-3" key={columnIndex}>
+                        {column.map((member) => <CommitteeMemberCard key={member.id} member={member} />)}
+                      </div>
+                    ))}
+                  </div>
+                </>
               )}
             </section>
           </>
