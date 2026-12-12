@@ -1,6 +1,7 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { useAuthStore } from '../../store/authStore';
+import AuthLayout from '../../features/auth/AuthLayout';
 import { LoginPage } from '../../features/auth/LoginPage';
 import { RegistrationPage } from '../../features/auth/RegistrationPage';
 import { AppShell } from '../../shared/components/AppShell';
@@ -40,8 +41,10 @@ export function AppRouter() {
     <BrowserRouter>
       <Routes>
         {/* Auth */}
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/registro" element={<RegistrationPage />} />
+        <Route element={<AuthLayout />}>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/registro" element={<RegistrationPage />} />
+        </Route>
 
         {/* Full-screen evaluation route */}
         <Route path="/evaluador/revision/:submissionId" element={<RequireRole role="evaluator"><ReviewPage /></RequireRole>} />

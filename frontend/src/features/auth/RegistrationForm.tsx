@@ -119,7 +119,8 @@ const RegistrationForm: React.FC<RegistrationFormProps> = ({ onSubmit }) => {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="flex flex-col gap-3.5 mb-5" noValidate>
+      <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-2 gap-x-3.5 gap-y-3 mb-4" noValidate>
+        <div className="sm:col-span-2">
         <Input
           label="Nombres y apellidos"
           name="name"
@@ -129,6 +130,7 @@ const RegistrationForm: React.FC<RegistrationFormProps> = ({ onSubmit }) => {
           disabled={isLoading}
           autoComplete="name"
         />
+        </div>
         <Input
           label="Correo electrónico"
           type="email"
@@ -151,58 +153,50 @@ const RegistrationForm: React.FC<RegistrationFormProps> = ({ onSubmit }) => {
           maxLength={10}
         />
 
-        <fieldset className="border-0 p-0 m-0 text-slate-700" disabled={isLoading}>
+        <fieldset className="sm:col-span-2 border-0 p-0 m-0 text-slate-700" disabled={isLoading}>
           <legend className="mb-1.5 text-[12px] font-semibold text-slate-700">
             Tipo de investigador <span className="text-[#ef3e3a]" aria-hidden="true">*</span>
           </legend>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <label
+          <div className="relative grid grid-cols-2 rounded-xl bg-black/[0.05] p-1">
+            <span
+              aria-hidden="true"
               className={cn(
-                'flex items-start gap-2 p-2.5 border rounded-[7px] cursor-pointer transition-colors',
-                researcherType === 'internal'
-                  ? 'border-[#ef3e3a] bg-red-50/70'
-                  : 'border-slate-300 bg-white hover:border-slate-400',
+                'pointer-events-none absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-lg bg-white shadow-[0_1px_3px_rgb(0_0_0/14%),0_0_0_1px_rgb(0_0_0/4%)] transition-transform duration-300 ease-[cubic-bezier(0.3,0.9,0.3,1)]',
+                researcherType === 'external' && 'translate-x-full',
               )}
-            >
-              <input
-                type="radio"
-                name="researcherType"
-                value="internal"
-                checked={researcherType === 'internal'}
-                onChange={() => setResearcherType('internal')}
-                className="mt-0.5 accent-[#ef3e3a]"
-              />
-              <span>
-                <strong className="block text-[11px] font-semibold text-slate-900">Investigador interno</strong>
-                <small className="block text-[10px] text-slate-500">Vinculado a Uleam</small>
-              </span>
-            </label>
-            <label
-              className={cn(
-                'flex items-start gap-2 p-2.5 border rounded-[7px] cursor-pointer transition-colors',
-                researcherType === 'external'
-                  ? 'border-[#ef3e3a] bg-red-50/70'
-                  : 'border-slate-300 bg-white hover:border-slate-400',
-              )}
-            >
-              <input
-                type="radio"
-                name="researcherType"
-                value="external"
-                checked={researcherType === 'external'}
-                onChange={() => setResearcherType('external')}
-                className="mt-0.5 accent-[#ef3e3a]"
-              />
-              <span>
-                <strong className="block text-[11px] font-semibold text-slate-900">Investigador externo</strong>
-                <small className="block text-[10px] text-slate-500">Otra institución</small>
-              </span>
-            </label>
+            />
+            {([
+              ['internal', 'Interno', 'Vinculado a Uleam'],
+              ['external', 'Externo', 'Otra institución'],
+            ] as const).map(([value, title, hint]) => (
+              <label
+                key={value}
+                className="relative z-[1] flex cursor-pointer flex-col items-center rounded-lg px-3 py-2 text-center has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand"
+              >
+                <input
+                  type="radio"
+                  name="researcherType"
+                  value={value}
+                  checked={researcherType === value}
+                  onChange={() => setResearcherType(value)}
+                  className="sr-only"
+                />
+                <strong
+                  className={cn(
+                    'text-[13px] font-semibold transition-colors',
+                    researcherType === value ? 'text-slate-900' : 'text-slate-500',
+                  )}
+                >
+                  {title}
+                </strong>
+                <small className="text-[11px] text-slate-500">{hint}</small>
+              </label>
+            ))}
           </div>
         </fieldset>
 
         {researcherType === 'external' && (
-          <Input
+          <div className="sm:col-span-2"><Input
             label="Institución de procedencia"
             name="affiliation"
             value={affiliation}
@@ -210,7 +204,7 @@ const RegistrationForm: React.FC<RegistrationFormProps> = ({ onSubmit }) => {
             required
             disabled={isLoading}
             autoComplete="organization"
-          />
+          /></div>
         )}
         <Input
           label="Contraseña"
@@ -240,7 +234,7 @@ const RegistrationForm: React.FC<RegistrationFormProps> = ({ onSubmit }) => {
           fullWidth
           isLoading={isLoading}
           disabled={isLoading}
-          className="mt-1 rounded-[7px]"
+          className="sm:col-span-2 mt-1 rounded-[7px]"
         >
           {isLoading ? 'Enviando…' : 'Enviar solicitud'}
         </Button>

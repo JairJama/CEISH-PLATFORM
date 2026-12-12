@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { FileTypeIcon } from '../../shared/components/common/FileTypeIcon';
 import { Link } from 'react-router-dom';
 import {
   RISK_CATEGORY_LABELS,
@@ -78,14 +79,6 @@ const STEP_BADGE = {
   failed: 'bg-[#ef3e3a] text-white',
   blocked: 'bg-slate-200 text-slate-600',
 } as const;
-
-function fileKindLabel(filename: string): 'PDF' | 'WORD' | 'XLS' | 'DOC' {
-  const lower = filename.toLowerCase();
-  if (lower.endsWith('.pdf')) return 'PDF';
-  if (lower.endsWith('.docx') || lower.endsWith('.doc')) return 'WORD';
-  if (/\.xlsx?$/.test(lower)) return 'XLS';
-  return 'DOC';
-}
 
 function StratificationWorkspace({
   task,
@@ -324,16 +317,13 @@ function StratificationWorkspace({
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {task.documents.map((doc) => {
-                  const kind = fileKindLabel(doc.document_name);
                   return (
                     <div
                       key={doc.id}
                       className="flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg border border-slate-200 bg-slate-50/70"
                     >
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="px-1.5 py-0.5 rounded border border-slate-200 bg-white text-[9px] font-extrabold text-slate-700 shrink-0">
-                          {kind}
-                        </span>
+                        <FileTypeIcon name={doc.document_name} className="h-7" />
                         <span className="truncate text-[12px] font-medium text-slate-800" title={doc.document_name}>
                           {doc.document_name}
                         </span>
@@ -484,16 +474,13 @@ function StratificationWorkspace({
             ) : (
               <ul className="flex flex-col gap-2 list-none m-0 p-0">
                 {task.documents.map((doc) => {
-                  const kind = fileKindLabel(doc.document_name);
                   return (
                     <li
                       key={doc.id}
                       className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-lg border border-slate-200 bg-slate-50/70"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <span className="px-2 py-1 rounded border border-slate-200 bg-white text-[10px] font-extrabold text-slate-700 shrink-0">
-                          {kind}
-                        </span>
+                        <FileTypeIcon name={doc.document_name} />
                         <div className="min-w-0">
                           <p className="text-[13px] font-semibold text-slate-900 truncate">{doc.document_name}</p>
                           <p className="text-[11px] text-slate-500">

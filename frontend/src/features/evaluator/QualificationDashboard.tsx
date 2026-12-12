@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { FileTypeIcon } from '../../shared/components/common/FileTypeIcon';
 import { Link } from 'react-router-dom';
 import {
   workflowService,
@@ -63,14 +64,6 @@ const RISK_LABEL: Record<string, string> = {
   'minimal-risk': 'Riesgo mínimo',
   'greater-than-minimal': 'Riesgo mayor al mínimo',
 };
-
-function fileKindLabel(filename: string): 'PDF' | 'WORD' | 'XLS' | 'DOC' {
-  const lower = filename.toLowerCase();
-  if (lower.endsWith('.pdf')) return 'PDF';
-  if (lower.endsWith('.docx') || lower.endsWith('.doc')) return 'WORD';
-  if (/\.xlsx?$/.test(lower)) return 'XLS';
-  return 'DOC';
-}
 
 interface TimelineEntry {
   id: string;
@@ -323,9 +316,7 @@ function QualificationWorkspace({
                   className="flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg border border-slate-200 bg-slate-50/70"
                 >
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="px-1.5 py-0.5 rounded border border-slate-200 bg-white text-[9px] font-extrabold text-slate-700 shrink-0">
-                      {fileKindLabel(doc.document_name)}
-                    </span>
+                    <FileTypeIcon name={doc.document_name} className="h-7" />
                     <span className="truncate text-[12px] font-medium text-slate-800" title={doc.document_name}>
                       {doc.document_name}
                     </span>
