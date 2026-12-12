@@ -13,8 +13,8 @@ const PADDING_CLASSES: Record<NonNullable<CardProps['padding']>, string> = {
 };
 
 const VARIANT_CLASSES: Record<NonNullable<CardProps['variant']>, string> = {
-  default: 'bg-white border border-slate-200 shadow-xs',
-  elevated: 'bg-white border border-slate-200 shadow-[0_20px_50px_rgba(15,23,42,0.08)]',
+  default: 'bg-white border border-black/10',
+  elevated: 'bg-white border border-black/10 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.22)]',
 };
 
 /**
@@ -25,7 +25,7 @@ const Card = React.forwardRef<HTMLDivElement, CardProps>(
   ({ variant = 'elevated', padding = 'lg', className, children, ...props }, ref) => (
     <div
       ref={ref}
-      className={cn('rounded-xl transition-all duration-200', PADDING_CLASSES[padding], VARIANT_CLASSES[variant], className)}
+      className={cn('rounded-xl animate-rise', PADDING_CLASSES[padding], VARIANT_CLASSES[variant], className)}
       {...props}
     >
       {children}

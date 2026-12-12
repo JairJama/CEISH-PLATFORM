@@ -305,7 +305,7 @@ export function Annex27Form({ task, onSaved, onStale }: StratificationFormProps)
       </div>
 
       <div className="flex flex-col gap-3">
-        <h4 className="text-[12px] font-bold text-slate-800 uppercase tracking-[0.05em]">
+        <h4 className="text-[12px] font-bold text-slate-800 tracking-[0.05em]">
           1. Datos del proyecto e investigador principal
         </h4>
         <p className="text-[11px] text-slate-500">
@@ -313,19 +313,19 @@ export function Annex27Form({ task, onSaved, onStale }: StratificationFormProps)
         </p>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[13px]">
           <div className="flex flex-col gap-0.5">
-            <span className="text-slate-500 text-[11px] font-bold uppercase tracking-[0.04em]">Tipo de investigación</span>
+            <span className="text-slate-500 text-[11px] font-bold tracking-[0.04em]">Tipo de investigación</span>
             <span className="text-slate-900">{task.research_type}</span>
           </div>
           <div className="flex flex-col gap-0.5">
-            <span className="text-slate-500 text-[11px] font-bold uppercase tracking-[0.04em]">Lugar donde se efectuará</span>
+            <span className="text-slate-500 text-[11px] font-bold tracking-[0.04em]">Lugar donde se efectuará</span>
             <span className="text-slate-900">{location || 'No especificado'}</span>
           </div>
           <div className="flex flex-col gap-0.5">
-            <span className="text-slate-500 text-[11px] font-bold uppercase tracking-[0.04em]">Institución/es responsables</span>
+            <span className="text-slate-500 text-[11px] font-bold tracking-[0.04em]">Institución/es responsables</span>
             <span className="text-slate-900">{responsibleInstitutions || 'No especificado'}</span>
           </div>
           <div className="flex flex-col gap-0.5">
-            <span className="text-slate-500 text-[11px] font-bold uppercase tracking-[0.04em]">Investigador principal</span>
+            <span className="text-slate-500 text-[11px] font-bold tracking-[0.04em]">Investigador principal</span>
             <span className="text-slate-900">
               {task.researcher_name} · Cédula: {task.researcher_cedula ?? 'No registrada'}
             </span>
@@ -334,7 +334,7 @@ export function Annex27Form({ task, onSaved, onStale }: StratificationFormProps)
       </div>
 
       <div className="flex flex-col gap-3">
-        <h4 className="text-[12px] font-bold text-slate-800 uppercase tracking-[0.05em]">
+        <h4 className="text-[12px] font-bold text-slate-800 tracking-[0.05em]">
           2. Categoría de riesgo
         </h4>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -364,7 +364,7 @@ export function Annex27Form({ task, onSaved, onStale }: StratificationFormProps)
       {riskCategory && (
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h4 className="text-[12px] font-bold text-slate-800 uppercase tracking-[0.05em]">
+          <h4 className="text-[12px] font-bold text-slate-800 tracking-[0.05em]">
             3. Indicadores de {RISK_CATEGORY_LABELS[riskCategory].toLowerCase()}
           </h4>
           <span className="text-[11px] text-slate-500">

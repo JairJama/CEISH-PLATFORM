@@ -99,7 +99,7 @@ export function SubmissionPage() {
     <div className={pageLayout.root}>
       <div className={pageLayout.header}>
         <div>
-          <span className={pageLayout.kicker}>ESPACIO CEISH</span>
+          <span className={pageLayout.kicker}>Espacio CEISH</span>
           <h1 className={pageLayout.title}>Mis investigaciones</h1>
           <p className={pageLayout.subtitle}>Envía y da seguimiento independiente a cada investigación</p>
         </div>
@@ -118,12 +118,12 @@ export function SubmissionPage() {
       </div>
 
       <div className={pageLayout.body}>
-        <div className="flex gap-1.5 mb-4 border-b border-slate-200 overflow-x-auto" role="tablist" aria-label="Investigaciones">
+        <div className="flex gap-1.5 mb-2 border-b border-black/10 overflow-x-auto" role="tablist" aria-label="Investigaciones">
           <button
             className={cn(
-              'shrink-0 border-0 border-b-2 px-2.5 sm:px-3.5 py-2.5 bg-transparent text-[13px] font-bold cursor-pointer transition-colors',
+              'shrink-0 border-0 border-b-2 px-2.5 sm:px-3.5 py-2.5 bg-transparent text-[14px] font-medium cursor-pointer transition-colors',
               activeTab === 'create'
-                ? 'border-[#ef3e3a] text-slate-900'
+                ? 'border-slate-900 text-slate-900'
                 : 'border-transparent text-slate-500 hover:text-slate-900',
             )}
             onClick={() => setActiveTab('create')}
@@ -135,9 +135,9 @@ export function SubmissionPage() {
           </button>
           <button
             className={cn(
-              'shrink-0 border-0 border-b-2 px-2.5 sm:px-3.5 py-2.5 bg-transparent text-[13px] font-bold cursor-pointer transition-colors',
+              'shrink-0 border-0 border-b-2 px-2.5 sm:px-3.5 py-2.5 bg-transparent text-[14px] font-medium cursor-pointer transition-colors',
               activeTab === 'active'
-                ? 'border-[#ef3e3a] text-slate-900'
+                ? 'border-slate-900 text-slate-900'
                 : 'border-transparent text-slate-500 hover:text-slate-900',
             )}
             onClick={() => setActiveTab('active')}
@@ -147,7 +147,7 @@ export function SubmissionPage() {
           >
             Investigaciones activas{' '}
             {!loading && (
-              <span className="inline-grid min-w-[18px] h-[18px] ml-1.5 px-1 place-items-center rounded-full bg-slate-200 text-slate-700 text-[10px]">
+              <span className="inline-grid min-w-[18px] h-[18px] ml-1.5 px-1 place-items-center rounded-full bg-black/7 text-slate-700 text-[11px]">
                 {submissions.length}
               </span>
             )}
@@ -172,7 +172,7 @@ export function SubmissionPage() {
 
         {activeTab === 'create' ? (
           <section className="max-w-[1040px] w-full mx-auto" aria-labelledby="research-type-heading">
-            <div className="mb-5 text-center">
+            <div className="mb-6 max-w-[560px] mx-auto">
               <h2 id="research-type-heading" className="text-slate-900 text-[21px] font-semibold">
                 Sube tu investigación
               </h2>
@@ -181,7 +181,7 @@ export function SubmissionPage() {
               </p>
             </div>
             <div className="grid grid-cols-1 max-w-[560px] mx-auto gap-4">
-              <article className="flex flex-col p-5 border border-slate-200 rounded-[10px] bg-white shadow-xs hover:border-slate-300 hover:shadow-md transition-all">
+              <article className="rise lift flex flex-col p-6 border border-black/10 rounded-xl bg-white">
                 <h3 className="text-slate-900 text-[16px] font-semibold">Investigación general</h3>
                 <p className="mt-2 mb-5 text-slate-500 text-[12px] leading-relaxed">
                   Sube el protocolo y todos los documentos Word o PDF que formen parte de tu investigación.
@@ -202,10 +202,26 @@ export function SubmissionPage() {
             <span>Cargando...</span>
           </div>
         ) : submissions.length > 0 ? (
-          <div className="columns-1 gap-x-4 lg:columns-3">
-            {submissions.map((submission) => (
+          <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-8">
+            {submissions
+              .filter((item) => item.qualificationStatus === 'corrections-required' && item.studentId === currentUser.id)
+              .map((item) => (
+                <p
+                  key={item.id}
+                  role="status"
+                  className="rise flex flex-wrap items-baseline gap-x-4 gap-y-1 rounded-xl bg-[#ef3e3a]/6 px-5 py-4 text-[15px] text-slate-900"
+                >
+                  <span className="text-[13px] font-medium text-[#b91c1c]">Requiere tu acción</span>
+                  {item.researchCode} · sube el informe de correcciones
+                  {item.correctionDueAt ? ` antes del ${new Date(item.correctionDueAt).toLocaleDateString('es-EC', { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}
+                </p>
+              ))}
+          <div className="mx-auto w-full max-w-[1120px]">
+            {submissions.map((submission, index) => (
               <SubmissionCard
                 key={submission.id}
+                index={index}
+                defaultOpen={submission.qualificationStatus === 'corrections-required'}
                 submission={submission}
                 isLeader={submission.studentId === currentUser.id}
                 onView={handleView}
@@ -215,6 +231,7 @@ export function SubmissionPage() {
                 onViewResolution={handleViewResolution}
               />
             ))}
+          </div>
           </div>
         ) : (
           <div className={pageLayout.emptyState}>

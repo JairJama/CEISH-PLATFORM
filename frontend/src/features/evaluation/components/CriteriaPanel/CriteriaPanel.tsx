@@ -50,15 +50,15 @@ export function CriteriaPanel({
       <div className="flex gap-2 px-4 py-3 border-b border-slate-200 shrink-0">
         <div className="flex-1 flex flex-col items-center py-2 px-1 rounded-lg border border-emerald-200 bg-emerald-50 gap-0.5">
           <span className="text-[22px] font-bold leading-none tabular-nums text-emerald-700">{stats.approved}</span>
-          <span className="text-[10px] font-semibold uppercase tracking-[0.06em] text-emerald-700">Aprobados</span>
+          <span className="text-[10px] font-semibold  tracking-[0.06em] text-emerald-700">Aprobados</span>
         </div>
         <div className="flex-1 flex flex-col items-center py-2 px-1 rounded-lg border border-red-200 bg-red-50 gap-0.5">
           <span className="text-[22px] font-bold leading-none tabular-nums text-[#d92f2c]">{stats.rejected}</span>
-          <span className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[#d92f2c]">Rechazados</span>
+          <span className="text-[10px] font-semibold  tracking-[0.06em] text-[#d92f2c]">Rechazados</span>
         </div>
         <div className="flex-1 flex flex-col items-center py-2 px-1 rounded-lg border border-slate-200 bg-slate-50 gap-0.5">
           <span className="text-[22px] font-bold leading-none tabular-nums text-slate-500">{stats.pending}</span>
-          <span className="text-[10px] font-semibold uppercase tracking-[0.06em] text-slate-500">Pendientes</span>
+          <span className="text-[10px] font-semibold  tracking-[0.06em] text-slate-500">Pendientes</span>
         </div>
       </div>
 
@@ -81,7 +81,7 @@ export function CriteriaPanel({
       <div className="flex-1 overflow-y-auto [scrollbar-width:thin] [scrollbar-color:#cbd5e1_transparent]">
         {groups.map(([category, items]) => (
           <div key={category} className="mb-0.5">
-            <h3 className="sticky top-0 z-2 px-4 pt-2.5 pb-1 text-[10px] font-bold uppercase tracking-[0.1em] text-slate-500 bg-slate-50 border-b border-slate-200">
+            <h3 className="sticky top-0 z-2 px-4 pt-2.5 pb-1 text-[10px] font-bold  tracking-[0.1em] text-slate-500 bg-slate-50 border-b border-slate-200">
               {category}
             </h3>
             {items.map((criterion) => (

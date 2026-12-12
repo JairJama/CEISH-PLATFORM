@@ -315,7 +315,7 @@ function StratificationWorkspace({
               aria-label="Material de referencia"
             >
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-[12px] font-bold text-slate-800 uppercase tracking-[0.04em]">
+                <h3 className="text-[12px] font-bold text-slate-800 tracking-[0.04em]">
                   Documentos del protocolo ({task.documents.length})
                 </h3>
                 <span className="text-[11px] text-slate-500">
@@ -416,19 +416,19 @@ function StratificationWorkspace({
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-slate-200 text-[12px]">
                   <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
-                    <span className="text-[10px] font-bold uppercase tracking-[0.05em] text-slate-500">Tipo de estudio</span>
+                    <span className="text-[10px] font-bold tracking-[0.05em] text-slate-500">Tipo de estudio</span>
                     <p className="mt-1 font-semibold text-slate-900">
                       {task.annex_27_data?.researchType || 'No registrado'}
                     </p>
                   </div>
                   <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
-                    <span className="text-[10px] font-bold uppercase tracking-[0.05em] text-slate-500">Lugar</span>
+                    <span className="text-[10px] font-bold tracking-[0.05em] text-slate-500">Lugar</span>
                     <p className="mt-1 font-semibold text-slate-900">
                       {task.annex_27_data?.location || 'No especificado'}
                     </p>
                   </div>
                   <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
-                    <span className="text-[10px] font-bold uppercase tracking-[0.05em] text-slate-500">Documentos Word</span>
+                    <span className="text-[10px] font-bold tracking-[0.05em] text-slate-500">Documentos Word</span>
                     <p className="mt-1 font-semibold text-slate-900">
                       {generatedAnnexes.length} anexo(s) listos
                     </p>

@@ -233,7 +233,7 @@ export function QualificationChecklistForm({
             >
               <header className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-slate-50 border-b border-slate-200">
                 <div className="flex items-center gap-2.5">
-                  <h4 className="text-[13px] font-bold text-slate-900 uppercase tracking-[0.04em]">
+                  <h4 className="text-[13px] font-bold text-slate-900 tracking-[0.04em]">
                     {section.component}
                   </h4>
                   <span className={badgeClass(allSectionOk ? 'success' : 'neutral')}>
@@ -468,7 +468,7 @@ export function QualificationChecklistForm({
         )}
 
         {decision && decision !== 'approved' && (
-          <label className="flex flex-col gap-1.5 w-full text-[11px] font-bold text-slate-600 uppercase tracking-[0.05em]">
+          <label className="flex flex-col gap-1.5 w-full text-[11px] font-bold text-slate-600 tracking-[0.05em]">
             <span>Observaciones generales para el investigador</span>
             <textarea
               className="w-full px-3.5 py-2.5 resize-y border border-slate-300 rounded-lg bg-white text-slate-900 text-[13px] font-normal leading-relaxed normal-case tracking-normal outline-none focus:border-[#ef3e3a] focus:ring-3 focus:ring-[#ef3e3a]/15"

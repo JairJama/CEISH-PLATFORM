@@ -68,7 +68,7 @@ function QuestionnaireQuestionCardImpl({
           <p className="m-0 text-slate-900 text-[13px] font-semibold leading-relaxed break-words">
             {question.label}
           </p>
-          <span className="block mt-1 text-slate-400 text-[10px] tracking-[0.04em] uppercase">
+          <span className="block mt-1 text-slate-400 text-[10px] tracking-[0.04em] ">
             Respuesta necesaria
           </span>
         </div>

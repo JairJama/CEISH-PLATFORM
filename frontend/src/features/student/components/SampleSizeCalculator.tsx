@@ -36,7 +36,7 @@ export function SampleSizeCalculator({ sampleSize, onSampleSizeChange }: Props) 
       </div>
 
       <div className="grid gap-3 mt-3 sm:grid-cols-3">
-        <label className="flex flex-col gap-1 text-[10px] font-bold uppercase tracking-[0.06em] text-slate-500">
+        <label className="flex flex-col gap-1 text-[10px] font-bold  tracking-[0.06em] text-slate-500">
           Población
           <input
             className={fieldClass}
@@ -48,7 +48,7 @@ export function SampleSizeCalculator({ sampleSize, onSampleSizeChange }: Props) 
             placeholder="Ej. 100000"
           />
         </label>
-        <label className="flex flex-col gap-1 text-[10px] font-bold uppercase tracking-[0.06em] text-slate-500">
+        <label className="flex flex-col gap-1 text-[10px] font-bold  tracking-[0.06em] text-slate-500">
           Margen de error (%)
           <input
             className={fieldClass}
@@ -61,7 +61,7 @@ export function SampleSizeCalculator({ sampleSize, onSampleSizeChange }: Props) 
           />
         </label>
         <fieldset className="flex flex-col gap-1">
-          <legend className="text-[10px] font-bold uppercase tracking-[0.06em] text-slate-500">
+          <legend className="text-[10px] font-bold  tracking-[0.06em] text-slate-500">
             Nivel de confianza
           </legend>
           <div className="flex h-[36px] items-center gap-3">
@@ -92,7 +92,7 @@ export function SampleSizeCalculator({ sampleSize, onSampleSizeChange }: Props) 
 
       <div className="flex flex-col sm:flex-row sm:items-end gap-3 mt-3">
         <div className="flex-1 rounded-[7px] border border-slate-200 bg-white px-3 py-2">
-          <span className="block text-[10px] font-bold uppercase tracking-[0.06em] text-slate-500">
+          <span className="block text-[10px] font-bold  tracking-[0.06em] text-slate-500">
             Resultado
           </span>
           <strong className="text-[18px] text-slate-900 tabular-nums">
@@ -114,7 +114,7 @@ export function SampleSizeCalculator({ sampleSize, onSampleSizeChange }: Props) 
         </button>
       </div>
 
-      <label className="flex flex-col gap-1 mt-3 text-[10px] font-bold uppercase tracking-[0.06em] text-slate-500">
+      <label className="flex flex-col gap-1 mt-3 text-[10px] font-bold  tracking-[0.06em] text-slate-500">
         Tamaño de muestra
         <input
           className={cn(fieldClass, 'max-w-[220px]')}
