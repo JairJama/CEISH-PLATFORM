@@ -218,8 +218,6 @@ export function AppShell() {
       <section className="flex flex-1 min-w-0 flex-col overflow-hidden">
         <header className="flex items-center justify-between h-[49px] px-4 sm:px-6 lg:px-[39px] bg-white/90 backdrop-blur border-b border-black/10 shrink-0">
           <div className="flex items-center gap-3 text-slate-500 text-[12px]">
-            <span>Panel</span>
-            <b className="text-slate-300 text-[17px] font-normal">›</b>
             {onQuestionnaire ? (
               <>
                 <span className="text-slate-600">{activeItem.label}</span>

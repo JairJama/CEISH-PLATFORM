@@ -177,6 +177,22 @@ export function SubmissionCard({
       className="rise border-t border-black/10 py-9 first:border-t-0 sm:py-10"
       style={{ '--i': index } as React.CSSProperties}
     >
+      <div
+        role="button"
+        tabIndex={0}
+        aria-expanded={open}
+        aria-controls={panelId}
+        aria-label={`${open ? 'Ocultar' : 'Ver'} detalles de ${submission.title}`}
+        className="group -mx-4 cursor-pointer rounded-2xl px-4 py-4 transition-colors hover:bg-black/[0.035] focus-visible:bg-black/[0.035] sm:-mx-5 sm:px-5"
+        onClick={() => setOpen((value) => !value)}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return;
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            setOpen((value) => !value);
+          }
+        }}
+      >
       <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-slate-500">
           <span className="font-mono font-medium text-slate-900">{submission.researchCode}</span>
@@ -189,17 +205,9 @@ export function SubmissionCard({
       </div>
 
       <h2 className="mt-3.5 max-w-[34ch] text-[22px] font-semibold leading-[1.2] tracking-[-0.02em] text-slate-900 sm:text-[26px]">
-        <button
-          type="button"
-          className="group border-0 bg-transparent p-0 text-left font-[inherit] text-inherit"
-          aria-expanded={open}
-          aria-controls={panelId}
-          onClick={() => setOpen((value) => !value)}
-        >
-          <span className="break-words underline decoration-transparent decoration-1 underline-offset-[6px] transition-colors group-hover:decoration-slate-900">
-            {submission.title}
-          </span>
-        </button>
+        <span className="break-words">
+          {submission.title}
+        </span>
       </h2>
       {!isLeader && <p className="mt-2 text-[13px] text-slate-500">Liderada por {submission.leaderName}</p>}
 
@@ -226,6 +234,14 @@ export function SubmissionCard({
           </li>
         ))}
       </ol>
+
+      <p className="mt-6 flex items-center gap-1.5 text-[13px] font-medium text-slate-500 transition-colors group-hover:text-slate-900" aria-hidden="true">
+        {open ? 'Ocultar detalles' : 'Ver detalles'}
+        <svg viewBox="0 0 20 20" className={cn('size-4 transition-transform duration-200', open ? 'rotate-180' : 'group-hover:translate-y-0.5')} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="m5 8 5 5 5-5" />
+        </svg>
+      </p>
+      </div>
 
       {open && (
         <div
