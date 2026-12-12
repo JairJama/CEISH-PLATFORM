@@ -36,8 +36,8 @@ export function CollaboratorsSection({ submission, canAdd, onAdded }: Props) {
   if (submission.collaborators.length === 0 && !canAdd) return null;
 
   return (
-    <section className="flex flex-col gap-2 border-t border-slate-200 pt-3.5" aria-label="Investigadores">
-      <span className="text-[12px] font-semibold text-slate-500">Otros investigadores</span>
+    <section className="flex flex-col gap-2.5 border-t border-black/10 pt-6" aria-label="Investigadores">
+      <span className="text-[13px] font-medium text-slate-500">Otros investigadores</span>
       {submission.collaborators.length === 0 ? (
         <p className="text-[12px] text-slate-500">Aún no hay otros investigadores vinculados.</p>
       ) : (
@@ -50,10 +50,10 @@ export function CollaboratorsSection({ submission, canAdd, onAdded }: Props) {
         </ul>
       )}
       {canAdd && (
-        <div className="flex flex-col gap-1.5">
+        <div className="flex max-w-[420px] flex-col gap-1.5">
           <div className="flex gap-2">
             <input
-              className="min-w-0 flex-1 rounded-md border border-slate-300 px-2.5 py-1.5 text-[13px]"
+              className="min-w-0 flex-1 h-9 rounded-lg border border-black/18 bg-white px-3 text-[13px] outline-none placeholder:text-slate-400 focus:border-black focus:ring-2 focus:ring-black/10 disabled:opacity-60"
               inputMode="numeric"
               maxLength={10}
               placeholder="Cédula del investigador (10 dígitos)"
@@ -62,11 +62,11 @@ export function CollaboratorsSection({ submission, canAdd, onAdded }: Props) {
               onChange={(event) => setCedula(event.target.value.replace(/\D/g, ''))}
               disabled={saving}
             />
-            <button className={btnClass('outline')} type="button" onClick={() => void handleAdd()} disabled={saving}>
+            <button className={btnClass('outline', 'shrink-0')} type="button" onClick={() => void handleAdd()} disabled={saving}>
               {saving ? 'Agregando…' : 'Agregar'}
             </button>
           </div>
-          <p className="text-[11px] text-slate-500">La persona debe tener una cuenta registrada en el sistema.</p>
+          <p className="text-[12px] text-slate-500">La persona debe tener una cuenta registrada en el sistema.</p>
           {error && <p className="text-[12px] text-[#b91c1c]" role="alert">{error}</p>}
         </div>
       )}

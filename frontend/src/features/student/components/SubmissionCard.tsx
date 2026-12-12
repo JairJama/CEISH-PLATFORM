@@ -131,6 +131,7 @@ export function SubmissionCard({
   onViewResolution,
 }: Props) {
   const [open, setOpen] = useState(defaultOpen);
+  const [showAllDocs, setShowAllDocs] = useState(false);
   const status = STATUS_CONFIG[submission.status];
   const isReviewed = submission.status === 'reviewed';
   const isCaseClosed = submission.classificationStatus === 'cancelled'
@@ -178,6 +179,9 @@ export function SubmissionCard({
   ];
   const currentIndex = stations.findIndex((station) => station.state === 'current' || station.state === 'blocked');
   const reachedUntil = currentIndex === -1 ? stations.length - 1 : currentIndex;
+  const DOC_PREVIEW = 6;
+  const visibleDocuments = showAllDocs ? submission.documents : submission.documents.slice(0, DOC_PREVIEW);
+  const hiddenCount = submission.documents.length - DOC_PREVIEW;
   const panelId = `route-${submission.id}`;
 
   return (
@@ -238,7 +242,7 @@ export function SubmissionCard({
       {open && (
         <div
           id={panelId}
-          className="animate-panel mt-9 grid gap-x-12 gap-y-8 rounded-2xl bg-black/[0.035] p-6 sm:p-8 lg:grid-cols-3"
+          className="animate-panel mt-9 grid gap-x-12 gap-y-8 rounded-2xl bg-black/[0.035] p-6 sm:p-8 lg:grid-cols-2"
         >
           <section className="min-w-0" aria-label="Estado">
             <h3 className="mb-3 text-[13px] font-medium text-slate-500">Dónde está hoy</h3>
@@ -298,46 +302,6 @@ export function SubmissionCard({
             )}
           </section>
 
-          <section className="min-w-0" aria-label="Documentación">
-            <div className="mb-3 flex items-baseline justify-between gap-3">
-              <h3 className="text-[13px] font-medium text-slate-500">Documentación enviada</h3>
-              <span className="text-[12px] text-slate-500 tabular-nums">{submission.documents.length}</span>
-            </div>
-            <ul className="m-0 flex list-none flex-col gap-3.5 p-0">
-              {submission.documents.map((document) => {
-                const kind = documentKind(document);
-                return (
-                  <li key={document.id} className="flex min-w-0 items-center gap-3">
-                    <span className={cn('grid h-[38px] w-[38px] shrink-0 place-items-center rounded-lg border bg-white text-[11px] font-medium', FILE_KIND_CLASSES[kind])}>
-                      {kind}
-                    </span>
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate text-[14px] font-medium text-slate-900">{document.name}</span>
-                      <span className="text-[12px] text-slate-500 tabular-nums">{(document.sizeBytes / 1024 / 1024).toFixed(2)} MB</span>
-                    </span>
-                    <button className={btnClass('outline', 'min-h-[32px] px-2.5')} type="button" onClick={() => onView(document.id, document.name)}>
-                      Visualizar
-                    </button>
-                    <button
-                      className={btnClass('ghost', 'min-h-[32px] px-2')}
-                      type="button"
-                      title="Descargar documento"
-                      aria-label={`Descargar ${document.name}`}
-                      onClick={() => onDownload(document.id, document.name)}
-                    >
-                      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                        <path d="M8 2.5V10.5M8 10.5L5 7.5M8 10.5L11 7.5M3 13.5H13" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-            {submission.comment && (
-              <p className="mt-5 text-[13px] leading-relaxed text-slate-500">Tu comentario: {submission.comment}</p>
-            )}
-          </section>
-
           <section className="min-w-0" aria-label="Resolución">
             <h3 className="mb-3 text-[13px] font-medium text-slate-500">
               {closed ? 'Anexo 13 · Resolución de anulación' : APPROVAL_ANNEX_LABEL[submission.approvalAnnexNumber]}
@@ -367,7 +331,54 @@ export function SubmissionCard({
             )}
           </section>
 
-          <div className="min-w-0 lg:col-span-3">
+          <section className="min-w-0 lg:col-span-2" aria-label="Documentación">
+            <div className="mb-4 flex items-baseline justify-between gap-3 border-t border-black/10 pt-6">
+              <h3 className="text-[13px] font-medium text-slate-500">Documentación enviada</h3>
+              <span className="text-[12px] text-slate-500 tabular-nums">{submission.documents.length}</span>
+            </div>
+            <ul className="m-0 grid list-none gap-x-10 gap-y-1 p-0 md:grid-cols-2">
+              {visibleDocuments.map((document) => {
+                const kind = documentKind(document);
+                return (
+                  <li key={document.id} className="-mx-2 flex min-w-0 items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-black/4">
+                    <span className={cn('grid h-9 w-9 shrink-0 place-items-center rounded-lg border bg-white text-[10px] font-medium', FILE_KIND_CLASSES[kind])}>
+                      {kind}
+                    </span>
+                    <button
+                      type="button"
+                      className="flex min-w-0 flex-1 flex-col border-0 bg-transparent p-0 text-left"
+                      title={document.name}
+                      onClick={() => onView(document.id, document.name)}
+                    >
+                      <span className="truncate text-[14px] font-medium text-slate-900">{document.name}</span>
+                      <span className="text-[12px] text-slate-500 tabular-nums">{(document.sizeBytes / 1024 / 1024).toFixed(2)} MB</span>
+                    </button>
+                    <button
+                      className={btnClass('ghost', 'min-h-[32px] border-transparent px-2')}
+                      type="button"
+                      title="Descargar documento"
+                      aria-label={`Descargar ${document.name}`}
+                      onClick={() => onDownload(document.id, document.name)}
+                    >
+                      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                        <path d="M8 2.5V10.5M8 10.5L5 7.5M8 10.5L11 7.5M3 13.5H13" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            {hiddenCount > 0 && (
+              <button className={btnClass('ghost', 'mt-3')} type="button" onClick={() => setShowAllDocs((value) => !value)} aria-expanded={showAllDocs}>
+                {showAllDocs ? 'Mostrar menos' : `Mostrar los ${submission.documents.length} documentos`}
+              </button>
+            )}
+            {submission.comment && (
+              <p className="mt-5 max-w-[62ch] text-[13px] leading-relaxed text-slate-500">Tu comentario: {submission.comment}</p>
+            )}
+          </section>
+
+          <div className="min-w-0 lg:col-span-2">
             <CollaboratorsSection
               submission={submission}
               canAdd={isLeader && !isCaseClosed}
