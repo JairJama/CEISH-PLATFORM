@@ -6,7 +6,6 @@ import {
   Param,
   Query,
   UseGuards,
-  Delete,
   ParseUUIDPipe,
   Patch,
   UsePipes,
@@ -16,7 +15,7 @@ import { UsersService } from "./users.service";
 import { AuthGuard, RolesGuard } from "../../common/guards";
 import { CurrentUser, Roles } from "../../common/decorators";
 import type { SessionUser } from "../../common/auth/session.util";
-import { UpdateUserDto } from "./update-user.dto";
+import { AccountStatusDto } from "./account-status.dto";
 
 @Controller("admin/users")
 @UseGuards(AuthGuard, RolesGuard)
@@ -29,22 +28,14 @@ export class AdminUsersController {
     return this.usersService.listAccounts();
   }
 
-  @Patch(":id")
+  @Patch(":id/status")
   @UsePipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }))
-  async updateAccount(
+  async setAccountStatus(
     @Param("id", ParseUUIDPipe) id: string,
-    @Body() body: UpdateUserDto,
+    @Body() body: AccountStatusDto,
     @CurrentUser() admin: SessionUser,
   ) {
-    return this.usersService.updateAccount(id, body, admin);
-  }
-
-  @Delete(":id")
-  async deactivateAccount(
-    @Param("id", ParseUUIDPipe) id: string,
-    @CurrentUser() admin: SessionUser,
-  ) {
-    return this.usersService.updateAccount(id, { isActive: false }, admin);
+    return this.usersService.setAccountActive(id, body.active, admin);
   }
 }
 

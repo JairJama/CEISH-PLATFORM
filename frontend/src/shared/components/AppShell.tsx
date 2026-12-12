@@ -58,7 +58,7 @@ const EVALUATOR_NAV: NavItem[] = [
 const ADMIN_NAV: NavItem[] = [
   {
     to: '/admin',
-    label: 'Panel general',
+    label: 'Panel de control',
     icon: (
       <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
         <rect x="2" y="2" width="6" height="6" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
@@ -70,7 +70,7 @@ const ADMIN_NAV: NavItem[] = [
   },
   {
     to: '/admin/solicitudes',
-    label: 'Solicitudes',
+    label: 'Solicitudes de registro',
     icon: (
       <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
         <path d="M4 2h7l3 3v11H4V2z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />

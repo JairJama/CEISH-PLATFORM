@@ -211,6 +211,20 @@ export interface CommitteeResearch {
   title: string;
   researcherId: string;
   researcherName: string;
+  assignedAt: string | null;
+  cycleNumber: number | null;
+  qualificationStatus: QualificationStatus | null;
+  correctionDueAt: string | null;
+}
+
+/** Etapa del trámite calculada en el servidor. */
+export type ResearchStage = 'unassigned' | 'stratification' | 'evaluation' | 'approved' | 'cancelled' | 'expired';
+
+export interface ResearchCycleSummary {
+  number: number;
+  status: string;
+  correction_due_at: string | null;
+  correction_submitted_at: string | null;
 }
 
 export interface CommitteeDistribution {
@@ -227,6 +241,9 @@ export interface CommitteeDistribution {
 
 export interface AdminResearchItem {
   submission_id: string;
+  stage: ResearchStage;
+  researcher_count: number;
+  current_cycle: ResearchCycleSummary | null;
   research_code: string;
   title: string;
   document_name: string;
@@ -259,6 +276,37 @@ export interface AdminResearchItem {
   }>;
 }
 
+export interface ResearchHistoryEvent {
+  kind: 'registered' | 'assigned' | 'annex' | 'correction' | 'closed';
+  title: string;
+  description: string;
+  occurredAt: string;
+  annexId?: string;
+  annexNumber?: number;
+  documentName?: string;
+  documentReady?: boolean;
+  correctionId?: string;
+}
+
+export interface AdminResearchDetail {
+  submission_id: string;
+  research_code: string;
+  title: string;
+  submitted_at: string;
+  questionnaire: Record<string, string | string[]> | null;
+  classification_status: string;
+  risk_level: RiskLevel | null;
+  stage: ResearchStage;
+  researcher: { id: string; name: string; email: string; cedula: string | null };
+  collaborators: Array<{ cedula: string; name: string | null; email: string | null }>;
+  stratifier: { id: string; name: string; email: string; assigned_at: string; decided_at: string | null } | null;
+  qualifier: { id: string; name: string; email: string; status: QualificationStatus } | null;
+  current_cycle: ResearchCycleSummary | null;
+  documents: Array<{ id: string; name: string; mime_type: string; size_bytes: number; uploaded_at: string }>;
+  corrections: Array<{ id: string; cycle_number: number; name: string; submitted_at: string | null }>;
+  history: ResearchHistoryEvent[];
+}
+
 async function apiPatch<T>(path: string, body: unknown): Promise<T> {
   return apiRequest<T>(path, {
     method: 'PATCH',
@@ -286,6 +334,10 @@ export const workflowService = {
 
   getAdminResearch(): Promise<AdminResearchItem[]> {
     return apiGet('/api/admin/research');
+  },
+
+  getAdminResearchDetail(submissionId: string): Promise<AdminResearchDetail> {
+    return apiGet(`/api/admin/research/${submissionId}`);
   },
 
   reassignStratifier(submissionId: string, stratifierId: string): Promise<{ message: string }> {

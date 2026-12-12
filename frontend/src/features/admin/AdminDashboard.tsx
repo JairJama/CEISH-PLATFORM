@@ -2,130 +2,98 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { workflowService, type CommitteeDistribution, type CommitteeResearch } from '../../services/workflowService';
 import { btnClass, pageLayout, spinnerClass } from '../../shared/components/common/ui';
+import { cn } from '../../utils/cn';
+import { avatarTone, formatDate, initials, segmentedClass } from './adminUi';
 
-function assignedResearchers(count: number) {
-  return count === 1 ? '1 investigador asignado' : `${count} investigadores asignados`;
+type StageFilter = 'all' | 'stratification' | 'evaluation';
+type Member = CommitteeDistribution['members'][number];
+
+const VISIBLE_PER_MEMBER = 4;
+
+function researchDetail(research: CommitteeResearch, stage: Exclude<StageFilter, 'all'>) {
+  if (stage === 'stratification') return research.assignedAt ? `Asignada el ${formatDate(research.assignedAt)}` : '';
+  if (research.qualificationStatus === 'corrections-required' && research.correctionDueAt)
+    return `Correcciones · vence ${formatDate(research.correctionDueAt)}`;
+  if (research.qualificationStatus === 'resubmitted') return `Correcciones recibidas · Rev. ${research.cycleNumber ?? 1}`;
+  return research.cycleNumber ? `Revisión ${research.cycleNumber}` : 'Por iniciar';
 }
 
-const STAGE_STYLES = {
-  stratification: {
-    dot: 'bg-indigo-500',
-    badge: 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200',
-    link: 'text-indigo-700 decoration-indigo-300 hover:text-indigo-900',
-  },
-  evaluation: {
-    dot: 'bg-amber-500',
-    badge: 'bg-amber-50 text-amber-700 ring-1 ring-amber-200',
-    link: 'text-amber-700 decoration-amber-300 hover:text-amber-900',
-  },
-} as const;
-
-function AssignmentList({
-  title,
-  researches,
-  stage,
-}: {
-  title: string;
-  researches: CommitteeResearch[];
-  stage: keyof typeof STAGE_STYLES;
-}) {
-  const byResearcher = new Map<string, CommitteeResearch[]>();
-  for (const research of researches) {
-    const existing = byResearcher.get(research.researcherId);
-    if (existing) existing.push(research);
-    else byResearcher.set(research.researcherId, [research]);
-  };
-  const styles = STAGE_STYLES[stage];
+function MemberCard({ member, filter }: { member: Member; filter: StageFilter }) {
+  const [expanded, setExpanded] = useState(false);
+  const items = [
+    ...(filter !== 'evaluation' ? member.stratification.map((research) => ({ research, stage: 'stratification' as const })) : []),
+    ...(filter !== 'stratification' ? member.evaluation.map((research) => ({ research, stage: 'evaluation' as const })) : []),
+  ];
+  const total = member.stratification.length + member.evaluation.length;
+  const visible = expanded ? items : items.slice(0, VISIBLE_PER_MEMBER);
+  const scale = Math.max(5, total);
 
   return (
-    <section className="py-4">
-      <div className="flex items-center justify-between gap-3">
-        <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-          <span aria-hidden="true" className={`size-1.5 rounded-full ${styles.dot}`} />
-          {title}
-        </h3>
-        <span className={`rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ${styles.badge}`}>
-          {researches.length} {researches.length === 1 ? 'expediente' : 'expedientes'}
-        </span>
-      </div>
-      {researches.length ? (
-        <ul className="mt-2 space-y-3">
-          {[...byResearcher.entries()].map(([researcherId, expedientes]) => (
-            <li key={researcherId}>
-              <p className="wrap-anywhere text-sm font-medium text-slate-800">{expedientes[0].researcherName}</p>
-              <ul className="mt-1 space-y-1">
-                {expedientes.map((research) => (
-                  <li key={research.id} className="text-sm leading-relaxed">
-                    <Link
-                      className={`wrap-anywhere rounded-sm underline underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-hover ${styles.link}`}
-                      to={`/admin/investigaciones/${research.id}`}
-                    >
-                      {research.researchCode} · {research.title}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ul>
-      ) : <p className="mt-1 text-sm text-slate-600">Sin asignaciones en esta etapa.</p>}
-    </section>
-  );
-}
-
-const AVATAR_PALETTE = [
-  'bg-indigo-100 text-indigo-700',
-  'bg-emerald-100 text-emerald-700',
-  'bg-amber-100 text-amber-700',
-  'bg-rose-100 text-rose-700',
-  'bg-sky-100 text-sky-700',
-  'bg-violet-100 text-violet-700',
-];
-
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join('');
-}
-
-function hashIndex(value: string, length: number) {
-  let hash = 0;
-  for (let i = 0; i < value.length; i += 1) hash = (hash * 31 + value.charCodeAt(i)) >>> 0;
-  return hash % length;
-}
-
-function CommitteeMemberCard({ member }: { member: CommitteeDistribution['members'][number] }) {
-  const assigned = new Set([...member.stratification, ...member.evaluation].map((research) => research.researcherId));
-  const avatarTone = AVATAR_PALETTE[hashIndex(member.email, AVATAR_PALETTE.length)];
-
-  return (
-    <details className="group min-w-0 rounded-xl border border-slate-200 bg-white">
-      <summary className="flex cursor-pointer list-none items-start gap-3 rounded-xl px-4 py-3.5 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-hover group-open:rounded-b-none group-open:bg-slate-50 [&::-webkit-details-marker]:hidden">
-        <span className={`flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${avatarTone}`} aria-hidden="true">
-          {initials(member.name)}
-        </span>
-        <span className="min-w-0 flex-1">
-          <strong className="block wrap-anywhere text-sm font-semibold text-slate-900">{member.name}</strong>
-          <small className="block wrap-anywhere text-xs text-slate-600">{member.email}</small>
-          <span
-            className={`mt-2 inline-block rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ${
-              assigned.size > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'
-            }`}
-          >
-            {assignedResearchers(assigned.size)}
+    <article className="mb-4 flex min-w-0 break-inside-avoid flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white">
+      <div className="flex flex-col gap-3.5 px-4.5 pt-4.5 pb-3.5">
+        <div className="flex items-center gap-3">
+          <span aria-hidden="true" className={cn('flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold', avatarTone(member.email))}>
+            {initials(member.name)}
           </span>
-        </span>
-        <span aria-hidden="true" className="mt-1 size-2 shrink-0 rotate-45 border-r-2 border-b-2 border-slate-500 group-open:translate-y-1 group-open:rotate-225" />
-      </summary>
-
-      <div className="divide-y divide-slate-200 border-t border-slate-200 px-4">
-        <AssignmentList title="Estratificación" researches={member.stratification} stage="stratification" />
-        <AssignmentList title="Evaluación" researches={member.evaluation} stage="evaluation" />
+          <div className="min-w-0 flex-1">
+            <h3 className="wrap-anywhere text-sm font-semibold text-slate-900">{member.name}</h3>
+            <p className="wrap-anywhere text-xs text-slate-600">{member.email}</p>
+          </div>
+          <div className="text-right">
+            <p className="text-xl leading-none font-semibold tabular-nums text-slate-900">{total}</p>
+            <p className="mt-1 text-[11px] text-slate-600">a cargo</p>
+          </div>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <div className="flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
+            <span className="grow-x rounded-full bg-indigo-500" style={{ width: `${(member.stratification.length / scale) * 100}%` }} />
+            <span className="grow-x rounded-full bg-amber-500" style={{ width: `${(member.evaluation.length / scale) * 100}%` }} />
+          </div>
+          <p className="flex gap-3.5 text-[11px] text-slate-600">
+            <span>{member.stratification.length} en estratificación</span>
+            <span>{member.evaluation.length} en evaluación</span>
+          </p>
+        </div>
       </div>
-    </details>
+
+      <div className="flex flex-1 flex-col border-t border-slate-100 p-1.5">
+        {visible.length ? (
+          <ul className="flex flex-col">
+            {visible.map(({ research, stage }) => (
+              <li key={`${stage}-${research.id}`}>
+                <Link
+                  to={`/admin/investigaciones/${research.id}`}
+                  className="flex flex-col gap-1.5 rounded-lg px-3 py-2.5 text-slate-900 no-underline hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-hover"
+                >
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-medium', stage === 'stratification' ? 'bg-indigo-50 text-indigo-800' : 'bg-amber-50 text-amber-800')}>
+                      {stage === 'stratification' ? 'Estratificación' : 'Evaluación'}
+                    </span>
+                    <span className="text-[11px] tabular-nums text-slate-600">{research.researchCode}</span>
+                    <span className="ml-auto text-[11px] text-slate-600">{researchDetail(research, stage)}</span>
+                  </span>
+                  <span className="line-clamp-2 text-[13px] leading-snug font-medium">{research.title}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="m-1.5 rounded-lg border border-dashed border-slate-300 px-3 py-4 text-center text-xs text-slate-600">
+            {total === 0 ? 'Sin investigaciones asignadas · disponible para nuevas asignaciones' : 'Sin investigaciones en esta etapa'}
+          </p>
+        )}
+        {items.length > VISIBLE_PER_MEMBER && (
+          <button
+            type="button"
+            className="mx-1.5 mt-auto mb-1 min-h-[36px] rounded-lg text-[12px] font-medium text-slate-700 hover:bg-slate-50"
+            aria-expanded={expanded}
+            onClick={() => setExpanded((value) => !value)}
+          >
+            {expanded ? 'Mostrar menos' : `Ver ${items.length - VISIBLE_PER_MEMBER} más`}
+          </button>
+        )}
+      </div>
+    </article>
   );
 }
 
@@ -133,6 +101,7 @@ export function AdminDashboard() {
   const [distribution, setDistribution] = useState<CommitteeDistribution | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [filter, setFilter] = useState<StageFilter>('all');
 
   useEffect(() => {
     let current = true;
@@ -143,32 +112,34 @@ export function AdminDashboard() {
   }, [attempt]);
 
   const { members, active, evaluating } = distribution ?? { members: [], active: 0, evaluating: 0 };
-  const memberColumns = [
-    members.filter((_, index) => index % 2 === 0),
-    members.filter((_, index) => index % 2 === 1),
+  const stratifying = Math.max(0, active - evaluating);
+  const assignedTotal = stratifying + evaluating;
+  const busyMembers = members.filter((member) => member.stratification.length + member.evaluation.length > 0).length;
+  const averageLoad = members.length ? (members.reduce((sum, member) =>
+    sum + member.stratification.length + member.evaluation.length, 0) / members.length) : 0;
+  const breakdown = [
+    { label: 'Estratificación', value: stratifying, color: 'bg-indigo-500' },
+    { label: 'Evaluación ética', value: evaluating, color: 'bg-amber-500' },
   ];
-  const researcherIds = new Set(members.flatMap((member) =>
-    [...member.stratification, ...member.evaluation].map((research) => research.researcherId),
-  ));
-  const metrics = [
-    { label: 'Investigaciones activas', value: active },
-    { label: 'En estratificación', value: active - evaluating },
-    { label: 'En evaluación', value: evaluating },
-    { label: 'Miembros CEISH', value: members.length },
+  const filters: Array<{ key: StageFilter; label: string }> = [
+    { key: 'all', label: `Todas · ${assignedTotal}` },
+    { key: 'stratification', label: `Estratificación · ${stratifying}` },
+    { key: 'evaluation', label: `Evaluación · ${evaluating}` },
   ];
 
   return (
     <div className={pageLayout.root}>
       <header className={pageLayout.header}>
         <div>
+          <span className={pageLayout.kicker}>Espacio CEISH</span>
           <h1 className={pageLayout.title}>Panel de control</h1>
-          <p className={pageLayout.subtitle}>Seguimiento de investigaciones y asignaciones del comité.</p>
+          <p className={pageLayout.subtitle}>Estado general de las investigaciones y carga de trabajo del comité.</p>
         </div>
       </header>
       <div className={pageLayout.body}>
         {failed ? (
           <div className={pageLayout.alertError} role="alert">
-            <p>No se pudo cargar la distribución del comité.</p>
+            <p>No se pudo cargar el panel de control.</p>
             <button type="button" className={btnClass('outline', 'mt-2')} onClick={() => {
               setFailed(false);
               setAttempt((previous) => previous + 1);
@@ -181,36 +152,76 @@ export function AdminDashboard() {
           </div>
         ) : (
           <>
-            <dl className="grid grid-cols-2 overflow-hidden rounded-xl border border-slate-200 bg-white md:grid-cols-4" aria-label="Resumen de investigaciones">
-              {metrics.map(({ label, value }) => (
-                <div key={label} className="border-slate-200 px-3 py-3.5 odd:border-r nth-[-n+2]:border-b sm:px-4 md:not-last:border-r md:nth-[-n+2]:border-b-0">
-                  <dt className="text-sm font-medium text-slate-600">{label}</dt>
-                  <dd className="mt-1 text-xl font-semibold tabular-nums text-slate-900 sm:text-2xl">{value}</dd>
+            <section aria-label="Estadísticas generales" className="grid gap-4 md:grid-cols-3">
+              <div className="rise flex flex-col gap-4.5 rounded-2xl border border-slate-200 bg-white p-6 md:col-span-2">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-[13px] font-medium text-slate-600">Investigaciones activas</p>
+                    <p className="mt-1.5 flex items-baseline gap-2.5">
+                      <span className="text-[44px] leading-none font-semibold tracking-[-0.03em] tabular-nums text-slate-900">{active}</span>
+                      <span className="text-[13px] text-slate-600">en trámite ahora</span>
+                    </p>
+                  </div>
+                  <Link to="/admin/investigaciones" className="py-1.5 text-[13px] font-medium text-[#c62828] no-underline hover:text-[#991b1b]">
+                    Ver todas →
+                  </Link>
                 </div>
-              ))}
-            </dl>
+                <div
+                  className="flex h-3 gap-[3px] overflow-hidden rounded-full bg-slate-100"
+                  role="img"
+                  aria-label={breakdown.map(({ label, value }) => `${value} ${label.toLowerCase()}`).join(', ')}
+                >
+                  {breakdown.filter(({ value }) => value > 0).map(({ label, value, color }) => (
+                    <span key={label} className={cn('grow-x', color)} style={{ flex: `${value} 1 0` }} />
+                  ))}
+                </div>
+                <dl className="grid grid-cols-2 gap-3">
+                  {breakdown.map(({ label, value, color }) => (
+                    <div key={label} className="flex flex-col gap-1">
+                      <dt className="flex items-center gap-2 text-xs text-slate-600">
+                        <span aria-hidden="true" className={cn('size-2 rounded-[2px]', color)} />
+                        {label}
+                      </dt>
+                      <dd className="text-[22px] font-semibold tabular-nums text-slate-900">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
 
-            <section className="mt-3" aria-labelledby="committee-distribution">
-              <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                <h2 id="committee-distribution" className="text-lg font-semibold text-slate-900">Distribución del comité</h2>
-                <p className="text-sm tabular-nums text-slate-600">{assignedResearchers(researcherIds.size)} en el comité</p>
+              <div className="rise flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-6 [--i:1]">
+                <p className="text-[13px] font-medium text-slate-600">Miembros CEISH</p>
+                <p className="text-4xl leading-none font-semibold tracking-[-0.02em] tabular-nums text-slate-900">{members.length}</p>
+                <p className="text-[13px] leading-relaxed text-slate-600">
+                  {busyMembers} con investigaciones a cargo · {members.length - busyMembers} {members.length - busyMembers === 1 ? 'disponible' : 'disponibles'}
+                </p>
+                <p className="mt-auto border-t border-slate-100 pt-3 text-xs text-slate-600">
+                  Carga promedio: <strong className="font-semibold text-slate-900">{averageLoad.toLocaleString('es-EC', { maximumFractionDigits: 1 })}</strong> por miembro
+                </p>
+              </div>
+
+            </section>
+
+            <section aria-labelledby="committee-distribution" className="flex flex-col gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 id="committee-distribution" className="text-lg font-semibold text-slate-900">Distribución del comité</h2>
+                  <p className="mt-1 text-[13px] text-slate-600">Investigaciones a cargo de cada miembro. Quien estratifica también evalúa.</p>
+                </div>
+                <div role="group" aria-label="Filtrar por etapa" className="flex gap-0.5 rounded-xl bg-black/7 p-[3px]">
+                  {filters.map(({ key, label }) => (
+                    <button key={key} type="button" aria-pressed={filter === key} className={segmentedClass(filter === key)} onClick={() => setFilter(key)}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               {members.length === 0 ? (
                 <p className="rounded-xl border border-slate-200 bg-white px-4 py-5 text-sm text-slate-600">Aún no hay miembros CEISH registrados.</p>
               ) : (
-                <>
-                  <div className="grid grid-cols-1 items-start gap-3 sm:hidden">
-                    {members.map((member) => <CommitteeMemberCard key={member.id} member={member} />)}
-                  </div>
-                  <div className="hidden grid-cols-2 items-start gap-3 sm:grid">
-                    {memberColumns.map((column, columnIndex) => (
-                      <div className="flex min-w-0 flex-col gap-3" key={columnIndex}>
-                        {column.map((member) => <CommitteeMemberCard key={member.id} member={member} />)}
-                      </div>
-                    ))}
-                  </div>
-                </>
+                <div className="gap-4 md:columns-2 xl:columns-3">
+                  {members.map((member) => <MemberCard key={member.id} member={member} filter={filter} />)}
+                </div>
               )}
             </section>
           </>
