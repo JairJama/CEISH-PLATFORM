@@ -146,18 +146,6 @@ export function QualificationChecklistForm({
           </div>
         </div>
 
-        {task.peer_name && (
-          <div className="flex flex-wrap items-center gap-2 px-3.5 py-2.5 rounded-lg bg-indigo-50/70 border border-indigo-200 text-[12px] text-indigo-950">
-            <span className="text-[10px] font-bold uppercase tracking-[0.05em] text-indigo-700">
-              Evaluación con dos miembros
-            </span>
-            <span>
-              Evalúas junto a <strong className="font-semibold">{task.peer_name}</strong>. Se emite un solo Anexo 12
-              por ciclo: lo firma quien registre la decisión y el otro lo verá en el historial.
-            </span>
-          </div>
-        )}
-
         {missingObservations.length > 0 && (
           <div className="px-3.5 py-2.5 rounded-lg bg-red-50 border border-red-200 text-[#b91c1c] text-[12px]">
             Falta la observación de <strong>{missingObservations.length}</strong> criterio(s) marcados como “No cumple”.
@@ -245,7 +233,7 @@ export function QualificationChecklistForm({
             >
               <header className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-slate-50 border-b border-slate-200">
                 <div className="flex items-center gap-2.5">
-                  <h4 className="text-[13px] font-bold text-slate-900 uppercase tracking-[0.04em]">
+                  <h4 className="text-[13px] font-bold text-slate-900 tracking-[0.04em]">
                     {section.component}
                   </h4>
                   <span className={badgeClass(allSectionOk ? 'success' : 'neutral')}>
@@ -480,7 +468,7 @@ export function QualificationChecklistForm({
         )}
 
         {decision && decision !== 'approved' && (
-          <label className="flex flex-col gap-1.5 w-full text-[11px] font-bold text-slate-600 uppercase tracking-[0.05em]">
+          <label className="flex flex-col gap-1.5 w-full text-[11px] font-bold text-slate-600 tracking-[0.05em]">
             <span>Observaciones generales para el investigador</span>
             <textarea
               className="w-full px-3.5 py-2.5 resize-y border border-slate-300 rounded-lg bg-white text-slate-900 text-[13px] font-normal leading-relaxed normal-case tracking-normal outline-none focus:border-[#ef3e3a] focus:ring-3 focus:ring-[#ef3e3a]/15"

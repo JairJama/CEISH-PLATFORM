@@ -1,29 +1,31 @@
 FROM node:22-bookworm-slim AS build
 
 WORKDIR /app
-COPY package.json package-lock.json ./
+COPY --from=oven/bun:1.4.5-debian /usr/local/bin/bun /usr/local/bin/bun
+COPY package.json bun.lock ./
 # Prisma 5.x necesita OpenSSL para seleccionar y cargar el query engine
 # compatible con Debian Bookworm (libssl.so.3).
 RUN apt-get update \
   && apt-get install -y --no-install-recommends openssl \
   && rm -rf /var/lib/apt/lists/* \
-  && npm ci
+  && bun install --frozen-lockfile
 
 COPY prisma ./prisma
-RUN npx prisma generate
+RUN bun run prisma:generate
 
 COPY . .
-RUN npm run build
+RUN bun run build
 
 FROM node:22-bookworm-slim AS runtime
 
 ENV NODE_ENV=production
 WORKDIR /app
-COPY package.json package-lock.json ./
+COPY --from=oven/bun:1.4.5-debian /usr/local/bin/bun /usr/local/bin/bun
+COPY package.json bun.lock ./
 RUN apt-get update \
   && apt-get install -y --no-install-recommends openssl \
   && rm -rf /var/lib/apt/lists/* \
-  && npm ci --omit=dev
+  && bun install --frozen-lockfile --production
 COPY --from=build /app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=build /app/node_modules/@prisma/client ./node_modules/@prisma/client
 COPY --from=build /app/dist ./dist

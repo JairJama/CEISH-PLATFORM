@@ -127,12 +127,12 @@ export function AppShell() {
   const onQuestionnaire = location.pathname.includes('/cuestionario');
 
   return (
-    <div className="flex flex-col md:flex-row h-[100dvh] overflow-hidden bg-slate-50 text-slate-900">
-      <aside className="w-full md:w-[258px] shrink-0 bg-white border-b md:border-b-0 md:border-r border-slate-200 flex flex-col overflow-hidden">
+    <div className="flex flex-col md:flex-row h-[100dvh] overflow-hidden bg-white text-slate-900">
+      <aside className="grain w-full md:w-[252px] shrink-0 border-b md:border-b-0 md:border-r border-black/10 flex flex-col overflow-hidden">
         <div className="flex items-center justify-between md:justify-start gap-2.5 px-4 py-3 md:min-h-[88px] md:px-6 md:py-6">
           <div className="flex items-center gap-3">
             <svg
-              className="text-[#ef3e3a] drop-shadow-[0_6px_12px_rgba(239,62,58,0.22)] shrink-0"
+              className="text-[#ef3e3a] shrink-0"
               width="34"
               height="34"
               viewBox="0 0 34 34"
@@ -144,8 +144,8 @@ export function AppShell() {
               <path d="M13.4 17l2.3 2.3 4.9-5" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
             <span className="flex flex-col">
-              <span className="text-slate-900 text-[15px] font-bold tracking-[0.12em] leading-none">CEISH</span>
-              <span className="mt-1.5 text-slate-400 text-[8px] font-bold tracking-[0.18em] leading-none">PLATFORM</span>
+              <span className="text-slate-900 text-[16px] font-semibold tracking-[-0.01em] leading-none">CEISH</span>
+              <span className="mt-1.5 text-slate-500 text-[11px] font-normal leading-none">Platform</span>
             </span>
           </div>
 
@@ -162,21 +162,16 @@ export function AppShell() {
           </button>
         </div>
 
-        <div className="hidden md:flex items-center gap-3 mx-5 mb-5 px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-[9px]">
-          <span className="grid w-7 h-7 place-items-center rounded-md bg-red-50 border border-red-100 text-[#ef3e3a] text-[18px] shrink-0">
-            ⌑
-          </span>
-          <span className="min-w-0">
-            <small className="block text-slate-500 text-[10px] leading-snug">Espacio de trabajo</small>
-            <strong className="block text-slate-900 text-[12px] font-semibold leading-snug truncate">
-              {ROLE_LABEL[currentUser.role]}
-            </strong>
-          </span>
+        <div className="hidden md:block mx-6 mb-6">
+          <small className="block text-slate-500 text-[11px] leading-snug">Espacio de trabajo</small>
+          <strong className="block mt-0.5 text-slate-900 text-[13px] font-medium leading-snug truncate">
+            {ROLE_LABEL[currentUser.role]}
+          </strong>
         </div>
 
         <nav className="flex-1 flex flex-row md:flex-col gap-1 px-3 pb-2.5 md:px-4 md:pb-4 overflow-x-auto md:overflow-x-visible md:overflow-y-auto">
-          <p className="hidden md:block mx-3 mb-2 text-slate-400 text-[9px] font-extrabold tracking-[0.11em]">
-            MENÚ PRINCIPAL
+          <p className="hidden md:block mx-3 mb-2 text-slate-500 text-[11px] font-normal">
+            Menú principal
           </p>
           {navItems.map((item) => (
             <NavLink
@@ -185,10 +180,10 @@ export function AppShell() {
               end={item.to === '/admin' || item.to === '/evaluador' || item.to === '/investigador'}
               className={({ isActive }) =>
                 cn(
-                  'shrink-0 flex items-center gap-2.5 md:gap-3 min-h-[38px] md:min-h-[40px] px-3 py-2 rounded-[7px] text-[12.5px] md:text-[13px] font-medium no-underline transition-colors border-b-2 md:border-b-0 md:border-l-2',
+                  'shrink-0 flex items-center gap-2.5 md:gap-3 min-h-[38px] md:min-h-[40px] px-3 py-2 rounded-lg text-[13px] font-medium no-underline transition-colors duration-150',
                   isActive
-                    ? 'bg-red-50/90 border-[#ef3e3a] text-[#d92f2c] font-semibold'
-                    : 'border-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+                    ? 'bg-black/7 text-slate-900 [&_svg]:text-[#ef3e3a]'
+                    : 'text-slate-600 hover:bg-black/5 hover:text-slate-900',
                 )
               }
             >
@@ -198,13 +193,13 @@ export function AppShell() {
           ))}
         </nav>
 
-        <div className="hidden md:flex items-center gap-2.5 mx-4 py-4 px-2 border-t border-slate-200">
-          <div className="w-[30px] h-[30px] rounded-full bg-red-100 text-[#d92f2c] flex items-center justify-center text-[12px] font-bold shrink-0">
+        <div className="hidden md:flex items-center gap-2.5 mx-4 py-4 px-2 border-t border-black/10">
+          <div className="w-[30px] h-[30px] rounded-full bg-black/7 text-slate-800 flex items-center justify-center text-[12px] font-medium shrink-0">
             {currentUser.name.charAt(0)}
           </div>
           <div className="flex-1 min-w-0">
             <p className="text-[12px] font-semibold text-slate-900 truncate">{currentUser.name}</p>
-            <p className="text-[10px] text-slate-500 mt-0.5">{ROLE_LABEL[currentUser.role]}</p>
+            <p className="text-[11px] text-slate-500 mt-0.5">{ROLE_LABEL[currentUser.role]}</p>
           </div>
           <button
             className="flex items-center justify-center w-7 h-7 rounded text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors shrink-0"
@@ -221,8 +216,8 @@ export function AppShell() {
       </aside>
 
       <section className="flex flex-1 min-w-0 flex-col overflow-hidden">
-        <header className="flex items-center justify-between h-[49px] px-4 sm:px-6 lg:px-[39px] bg-white border-b border-slate-200 shrink-0">
-          <div className="flex items-center gap-3 text-slate-500 text-[11px]">
+        <header className="flex items-center justify-between h-[49px] px-4 sm:px-6 lg:px-[39px] bg-white/90 backdrop-blur border-b border-black/10 shrink-0">
+          <div className="flex items-center gap-3 text-slate-500 text-[12px]">
             <span>Panel</span>
             <b className="text-slate-300 text-[17px] font-normal">›</b>
             {onQuestionnaire ? (
@@ -236,12 +231,12 @@ export function AppShell() {
             )}
           </div>
           <div className="flex items-center">
-            <span className="grid w-[29px] h-[29px] place-items-center rounded-full bg-red-100 text-[#d92f2c] text-[10px] font-extrabold">
+            <span className="grid w-[29px] h-[29px] place-items-center rounded-full bg-black/7 text-slate-800 text-[11px] font-medium">
               {currentUser.name.charAt(0)}
             </span>
           </div>
         </header>
-        <main className="relative flex-1 min-w-0 min-h-0 overflow-y-auto bg-[#f8fafc] bg-[linear-gradient(rgba(15,23,42,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(15,23,42,0.025)_1px,transparent_1px),radial-gradient(ellipse_at_40%_0%,rgba(239,62,58,0.05),transparent_54%)] bg-[size:26px_26px,26px_26px,auto]">
+        <main key={location.pathname} className="grain relative flex-1 min-w-0 min-h-0 overflow-y-auto animate-fade">
           <Outlet />
         </main>
       </section>

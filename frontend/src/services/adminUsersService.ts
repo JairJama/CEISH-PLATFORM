@@ -5,6 +5,8 @@ import { apiGet, apiRequest } from './http';
 export interface ManagedUser extends Omit<User, 'role'> {
   role: string;
   is_active: boolean;
+  /** 'active' o 'deleted': las cuentas eliminadas se conservan en el registro. */
+  status: 'active' | 'deleted';
   researcher_type?: ResearcherType;
   affiliation?: string;
 }

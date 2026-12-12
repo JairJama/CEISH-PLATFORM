@@ -39,6 +39,7 @@ interface SubmissionDTO {
   id: string; student_id: string; student_name: string; document_name: string; document_path: string | null;
   research_code: string; research_type: StudentSubmission['researchType']; title: string;
   comment: string; status: string; submitted_at: string;
+  collaborators?: Array<{ cedula: string; name: string | null }>;
   reviewed_at: string | null; grade: number | null; final_comment: string | null;
   classification_status: StudentSubmission['classificationStatus'];
   risk_level: StudentSubmission['riskLevel'] | null;
@@ -101,6 +102,7 @@ function mapSubmission(d: SubmissionDTO): StudentSubmission {
     researchType: d.research_type,
     title: d.title,
     documentName: d.document_name,
+    collaborators: d.collaborators ?? [],
     documents: d.documents.map((document) => ({
       id: document.id,
       name: document.document_name,
@@ -247,32 +249,9 @@ export const platformService = {
     return mapSubmission(data);
   },
 
-  async updateSubmission(
-    id: string,
-    patch: { title?: string; comment?: string },
-  ): Promise<StudentSubmission> {
-    const data = await apiSend<SubmissionDTO>('PATCH', `/api/submissions/${id}`, {
-      title: patch.title,
-      comment: patch.comment,
-    });
+  async addSubmissionCollaborator(submissionId: string, cedula: string): Promise<StudentSubmission> {
+    const data = await apiSend<SubmissionDTO>('POST', `/api/submissions/${submissionId}/collaborators`, { cedula });
     return mapSubmission(data);
-  },
-
-  async addSubmissionDocument(
-    submissionId: string,
-    doc: { documentName: string; documentPath: string; mimeType: string; sizeBytes: number },
-  ): Promise<StudentSubmission> {
-    const data = await apiSend<SubmissionDTO>('POST', `/api/submissions/${submissionId}/documents`, doc);
-    return mapSubmission(data);
-  },
-
-  async removeSubmissionDocument(submissionId: string, documentId: string): Promise<StudentSubmission> {
-    const data = await apiSend<SubmissionDTO>('DELETE', `/api/submissions/${submissionId}/documents/${documentId}`);
-    return mapSubmission(data);
-  },
-
-  async deleteSubmission(id: string): Promise<void> {
-    await apiSend('DELETE', `/api/submissions/${id}`);
   },
 
   // Assignments

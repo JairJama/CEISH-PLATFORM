@@ -42,8 +42,8 @@ export class AnnexesController {
     });
 
     if (!annex) throw new NotFoundException("Anexo no encontrado");
-    // Las emisiones anuladas (por ejemplo un Anexo 27 reemplazado tras un
-    // desacuerdo) siguen siendo descargables: son parte del historial.
+    // Las emisiones anuladas siguen siendo descargables: son parte del
+    // historial del expediente.
     if (!["completed", "voided"].includes(annex.status)) {
       throw new ConflictException("El anexo todavía no ha sido emitido");
     }
@@ -51,19 +51,17 @@ export class AnnexesController {
     const qualCase = await this.prisma.qualificationCase.findUnique({
       where: { submissionId: annex.submissionId },
     });
-    const stratifications = await this.prisma.stratificationAssignment.findMany(
-      {
+    const stratification =
+      await this.prisma.stratificationAssignment.findUnique({
         where: { submissionId: annex.submissionId },
         select: { stratifierId: true },
-      },
-    );
+      });
 
     const isAssignedMember =
       user.role === "evaluator" &&
       (user.id === annex.completedBy ||
-        stratifications.some((item) => item.stratifierId === user.id) ||
-        user.id === qualCase?.qualifierId ||
-        user.id === qualCase?.secondQualifierId);
+        user.id === stratification?.stratifierId ||
+        user.id === qualCase?.qualifierId);
 
     // Las resoluciones (carta de exención y aprobación/anulación definitiva)
     // están dirigidas al investigador principal.

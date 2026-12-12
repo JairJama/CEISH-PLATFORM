@@ -59,7 +59,7 @@ export function RegistrationRequestsPanel() {
     <div className={pageLayout.root}>
       <div className={pageLayout.header}>
         <div>
-          <span className={pageLayout.kicker}>ESPACIO CEISH</span>
+          <span className={pageLayout.kicker}>Espacio CEISH</span>
           <h1 className={pageLayout.title}>Solicitudes de investigadores</h1>
           <p className={pageLayout.subtitle}>{pendingCount} solicitudes pendientes de revisión</p>
         </div>

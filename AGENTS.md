@@ -8,7 +8,7 @@
 
 ## Arquitectura (verificada)
 
-- Monorepo sin scripts en raíz: cada `npm` se ejecuta dentro de `frontend/` o `backend/`.
+- Monorepo sin scripts en raíz: cada `bun` se ejecuta dentro de `frontend/` o `backend/`. Bun solo gestiona paquetes y scripts (Node es el runtime); usar `bun run test`, nunca `bun test` (ejecuta otro runner, no Jest).
 - `frontend/` = React 19 + TS + Vite + React Router + Zustand. `backend/` = NestJS (única API) + Prisma + MinIO SDK.
 - Contrato: navegador → `/api/*` (cookies) → NestJS → PostgreSQL (metadatos) + MinIO (bucket `documents`). El navegador nunca toca PostgreSQL/MinIO; los componentes solo usan `frontend/src/services/`.
 - `frontend/vite.config.ts`: proxy fijo de `/api` a `BACKEND_URL` (por defecto `http://localhost:3000`). No existe API dentro de Vite; no agregar código de servidor al frontend.
@@ -36,28 +36,28 @@ Toda la documentación de contexto está en `docs/`; no crear otras carpetas de 
 docker compose up -d postgres minio
 docker compose down        # conserva volúmenes; -v los borra y re-ejecuta seed
 # Backend (desde backend/): escucha en :3000
-npm ci && npx prisma generate
-npm run start:dev
-npm test                   # solo specs de auth (jest.auth.config.js); e2e: npm run test:e2e
+bun install --frozen-lockfile && bunx prisma generate
+bun run start:dev
+bun run test                   # solo specs de auth (jest.auth.config.js); e2e: bun run test:e2e
 # Frontend (desde frontend/): abre :5173 (Vite proxea /api a NestJS)
-npm ci
-npm run dev
+bun install --frozen-lockfile
+bun run dev
 ```
 
-Verificación antes de entregar: `npm run lint` + `npm run build` en cada paquete tocado (`frontend` = `tsc -b && vite build`; `backend` = `nest build`). En cambios de API sumar `npx prisma generate` (si tocó el schema) + `npm test` desde `backend/`. Ojo: `backend` `npm run lint` lleva `--fix` (reescribe archivos).
+Verificación antes de entregar: `bun run lint` + `bun run build` en cada paquete tocado (`frontend` = `tsc -b && vite build`; `backend` = `nest build`). En cambios de API sumar `bunx prisma generate` (si tocó el schema) + `bun run test` desde `backend/`. Ojo: `backend` `bun run lint` lleva `--fix` (reescribe archivos).
 
 ## Entorno y base de datos
 
 - Env: copiar `.env.example` a `.env` (raíz, lo lee Vite con `envDir: '..'`); `backend/.env.example` para NestJS fuera de Docker. Cambiar `SESSION_SECRET` (32+ chars aleatorios), `DATABASE_PASSWORD`, claves MinIO y `CORS_ORIGIN` en prod.
 - Puertos host: Postgres `5433` → contenedor `5432`; MinIO API `9000`, consola `9001`. En Compose el backend usa hosts `postgres`/`minio`.
-- Migraciones aplicadas son inmutables: nuevo cambio = archivo numerado en `database/migrations/` + reflejarlo en `database/schema.sql`. En BD existente aplicar con `node scripts/migrate.mjs` desde la raíz (usa `DATABASE_*` del entorno).
+- Migraciones aplicadas son inmutables: nuevo cambio = archivo numerado en `database/migrations/` + reflejarlo en `database/schema.sql` (incluido su nombre en el `INSERT INTO schema_migrations` del final). En BD existente aplicar con `node scripts/migrate.mjs` desde la raíz (usa `DATABASE_*` del entorno); el script lleva registro en `schema_migrations` y corre cada archivo una sola vez.
 
 ## Anexos CEISH
 
 - Fuente de verdad: modelos institucionales en `/home/marcodev/Documents/ceish/ANEXOS PARA MIEMBROS/ANEXOS PARA MIEMBROS/Anexos para miembros`; no reutilizar un número de anexo para otra finalidad.
 - Leer `docs/flujo-anexos-evaluacion.md` antes de tocar estratificación, calificación, correcciones o generación documental.
 - Cada emisión es un registro independiente: un Anexo 12 nuevo por decisión (nunca sobrescribir). Aprobación sin riesgo = Anexo 12 sin observaciones + Anexo 11 (carta de exención); aprobación con riesgo mínimo o mayor al mínimo = Anexo 12 + Anexo 13 (aprobación definitiva); anulación por el evaluador = Anexo 12 + Anexo 13 y estado `cancelled`; plazo de correcciones vencido = Anexo 13 y estado `expired`. Anexo 26 solo para suspender/revocar aprobadas (aún no implementado).
-- Riesgo mínimo y mayor al mínimo usan dos estratificadores (rondas de Anexo 23 y consenso sobre el Anexo 27) que luego son los dos evaluadores del caso.
+- Cada investigación tiene un solo estratificador y las tres categorías de riesgo siguen el mismo flujo: quien emite el Anexo 27 queda como evaluador único del caso.
 - Autorización por rol y pertenencia a la investigación, aplicada en servidor.
 
 ## Calidad y seguridad

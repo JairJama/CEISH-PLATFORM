@@ -2,23 +2,17 @@ import {
   BadRequestException,
   Body,
   Controller,
-  Delete,
   ForbiddenException,
   Get,
   HttpCode,
   HttpStatus,
   NotFoundException,
   Param,
-  Patch,
   Post,
   Query,
   UseGuards,
 } from "@nestjs/common";
-import {
-  SubmissionsService,
-  UpdateSubmissionDto,
-  SubmissionDocumentDto,
-} from "./submissions.service";
+import { SubmissionsService } from "./submissions.service";
 import { AuthGuard, RolesGuard } from "../../common/guards";
 import { CurrentUser, Roles } from "../../common/decorators";
 import type { SessionUser } from "../../common/auth/session.util";
@@ -127,51 +121,18 @@ export class SubmissionsController {
     return sub;
   }
 
-  @Patch(":id")
-  @Roles("student")
-  async updateSubmission(
-    @Param("id") id: string,
-    @CurrentUser() user: SessionUser,
-    @Body() body: UpdateSubmissionDto,
-  ) {
-    return this.submissionsService.updateSubmission(id, body, user.id);
-  }
-
-  @Post(":id/documents")
+  @Post(":id/collaborators")
   @Roles("student")
   @HttpCode(HttpStatus.CREATED)
-  async addDocument(
+  async addCollaborator(
     @Param("id") id: string,
     @CurrentUser() user: SessionUser,
-    @Body() body: SubmissionDocumentDto,
+    @Body() body: { cedula?: string },
   ) {
-    if (
-      !body.documentName ||
-      !body.documentPath ||
-      !body.mimeType ||
-      !body.sizeBytes
-    ) {
-      throw new BadRequestException("Los datos del documento son requeridos");
-    }
-    return this.submissionsService.addDocument(id, user.id, body);
-  }
-
-  @Delete(":id/documents/:documentId")
-  @Roles("student")
-  async removeDocument(
-    @Param("id") id: string,
-    @Param("documentId") documentId: string,
-    @CurrentUser() user: SessionUser,
-  ) {
-    return this.submissionsService.removeDocument(id, documentId, user.id);
-  }
-
-  @Delete(":id")
-  @Roles("student")
-  async deleteSubmission(
-    @Param("id") id: string,
-    @CurrentUser() user: SessionUser,
-  ) {
-    return this.submissionsService.deleteSubmission(id, user.id);
+    return this.submissionsService.addCollaborator(
+      id,
+      user.id,
+      body?.cedula ?? "",
+    );
   }
 }

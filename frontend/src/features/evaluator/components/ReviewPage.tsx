@@ -142,7 +142,7 @@ export function ReviewPage() {
                 {submission ? <>Revisando a: {review.studentId}</> : 'Cargando...'}
               </span>
               {isComplete && (
-                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full uppercase tracking-[0.04em] bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full  tracking-[0.04em] bg-emerald-50 text-emerald-700 border border-emerald-200">
                   Completado
                 </span>
               )}

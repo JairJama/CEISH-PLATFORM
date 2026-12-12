@@ -16,11 +16,11 @@ const SIZE_CLASSES: Record<NonNullable<ButtonProps['size']>, string> = {
 
 const VARIANT_CLASSES: Record<NonNullable<ButtonProps['variant']>, string> = {
   primary:
-    'bg-gradient-to-br from-[#ef4945] to-[#d92f2c] text-white shadow-[0_10px_22px_rgba(239,62,58,0.22)] hover:brightness-105',
+    'bg-[#ef3e3a] text-white hover:bg-[#d92f2c]',
   secondary:
-    'bg-emerald-600 text-white shadow-md hover:bg-emerald-700',
+    'bg-slate-900 text-white hover:bg-slate-700',
   outline:
-    'bg-white text-[#d92f2c] border-[1.5px] border-[#ef3e3a] hover:bg-red-50',
+    'bg-white text-slate-900 border border-black/18 hover:bg-black/5',
 };
 
 /**
@@ -45,7 +45,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       ref={ref}
       disabled={disabled || isLoading}
       className={cn(
-        'relative inline-flex items-center justify-center gap-2 min-w-0 rounded-lg font-semibold transition-all duration-200 cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed',
+        'relative inline-flex items-center justify-center gap-2 min-w-0 rounded-lg font-medium transition-[background-color,transform] duration-150 active:scale-[0.97] cursor-pointer disabled:opacity-65 disabled:cursor-not-allowed',
         fullWidth ? 'w-full' : 'w-auto',
         SIZE_CLASSES[size],
         VARIANT_CLASSES[variant],

@@ -37,11 +37,11 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
             ref={ref}
             type={type}
             className={cn(
-              'w-full py-2.5 text-[14px] rounded-[7px] bg-white text-slate-900 border-[1.5px] transition-all duration-150 outline-none placeholder:text-slate-400 disabled:bg-slate-50 disabled:text-slate-500',
+              'w-full py-2.5 text-[14px] rounded-lg bg-white text-slate-900 border transition-all duration-150 outline-none placeholder:text-slate-400 disabled:bg-slate-50 disabled:text-slate-500',
               icon ? 'pl-10 pr-4' : 'px-3.5',
               hasError
                 ? 'border-red-600 focus:ring-3 focus:ring-red-600/15'
-                : 'border-slate-300 focus:border-[#ef3e3a] focus:ring-3 focus:ring-[#ef3e3a]/15',
+                : 'border-black/18 focus:border-black focus:ring-2 focus:ring-black/10',
               className,
             )}
             aria-invalid={hasError}

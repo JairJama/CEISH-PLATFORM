@@ -2,14 +2,14 @@
 
 > Propósito: convenciones vigentes de UI y accesibilidad para cambios visuales en `frontend/`.
 
-La interfaz prioriza lectura de expedientes, decisiones trazables y acciones claras. Las vistas de investigador, evaluador y administrador comparten los mismos tokens y patrones; el rol cambia las acciones disponibles, no el lenguaje visual. El tema vigente es claro con acento institucional rojo y se construye con Tailwind CSS v4 desde `frontend/src/index.css`.
+La interfaz prioriza lectura de expedientes, decisiones trazables y acciones claras. Las vistas de investigador, evaluador y administrador comparten los mismos tokens y patrones; el rol cambia las acciones disponibles, no el lenguaje visual. El tema vigente es claro, de estilo escandinavo: base neutra sin matiz, el rojo institucional como único acento, tipografía en sentence case, textura de grano muy tenue (`grain`) y animación discreta (`rise`, `grow-x`, `lift`). Se construye con Tailwind CSS v4 desde `frontend/src/index.css`, donde la escala `slate` está redefinida como gris neutro.
 
 ## Fundamentos
 
 | Uso | Token o criterio |
 | --- | --- |
 | Acción principal / color secundario de marca | `--color-brand` (`#ef3e3a`), hover `--color-brand-hover` (`#d92f2c`) |
-| Fondo de trabajo | `#f8fafc` (`bg-slate-50`) |
+| Fondo de trabajo | utilidad `grain` (`#fbfbfb` con grano monocromo al 5 %) |
 | Tarjeta o formulario | `#ffffff` (`bg-white`); superficies suaves `#f1f5f9` / `#f8fafc` (`bg-slate-100` / `bg-slate-50`) |
 | Texto principal / secundario | `#0f172a` (`text-slate-900`) / `#334155` (`text-slate-700`) |
 | Texto auxiliar | `#64748b` (`text-slate-500`); no usar texto de bajo contraste para contenido legible |
@@ -50,3 +50,9 @@ Cada pantalla con datos debe resolver estos estados:
 ## Revisión por rol
 
 Antes de cerrar un cambio visual, recorrer `/investigador` (`/estudiante` solo redirige), `/evaluador/estratificacion`, `/evaluador/calificacion`, `/evaluador/revision/:submissionId`, `/admin`, `/admin/solicitudes` y `/admin/investigaciones`. Revisar en cada flujo la carga, vacío, error y éxito que aplique; revisar también navegación por teclado y ancho móvil. Las modificaciones de estilo no deben alterar contratos de API ni lógica de negocio.
+
+## Progreso del expediente y movimiento
+
+- `ProcessRail` (`shared/components/common/`) muestra Estratificación → Calificación → Resolución; `stagesFrom()` deriva los estados de la API. El estado siempre lleva texto (`sr-only`), no solo color.
+- Entradas escalonadas con `rise` y `style={{ '--i': n }}`; barras con `grow-x`; elevación con `lift` solo con puntero fino. Todo se anula con `prefers-reduced-motion`.
+- No uses mayúsculas forzadas; el color de estado (ámbar, rojo, verde) solo aparece cuando hay algo que atender.
