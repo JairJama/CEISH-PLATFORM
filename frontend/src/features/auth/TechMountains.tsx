@@ -129,10 +129,12 @@ const TechMountains = ({ className = '', clearanceRef }: TechMountainsProps) => 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const clearEl = clearanceRef?.current;
       // offsetTop ignora el transform de la animación de entrada; ambos comparten el panel como offsetParent.
-      const clear = clearEl ? clearEl.offsetTop + clearEl.offsetHeight - canvas.offsetTop + 28 : 0;
-      frontBase = height * 0.86;
-      peak = Math.max(0, Math.min(height * 0.3, (frontBase - clear) * 0.75));
-      back = Math.max(height * 0.58, clear + peak * 0.55 * 0.85);
+      // El padding inferior del texto es espacio libre: se descuenta para medir dónde acaba el contenido.
+      const pad = clearEl ? parseFloat(getComputedStyle(clearEl).paddingBottom) || 0 : 0;
+      const clear = clearEl ? clearEl.offsetTop + clearEl.offsetHeight - pad - canvas.offsetTop + 28 : 0;
+      frontBase = height * 0.97;
+      peak = Math.max(0, Math.min(height * 0.24, (frontBase - clear) * 0.75));
+      back = Math.max(height * 0.7, clear + peak * 0.55 * 0.85);
       if (still) draw(performance.now());
     };
 

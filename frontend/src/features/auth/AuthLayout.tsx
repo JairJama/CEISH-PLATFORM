@@ -31,10 +31,20 @@ const AuthLayout = () => {
       aria-label="Información institucional"
     >
       <TechMountains className="absolute inset-0" clearanceRef={introRef} />
-      <div className="relative">
+      <div className="relative flex items-center justify-between gap-6">
         <Brand />
+        <div className="flex items-center gap-2.5 text-slate-500 text-[12px]">
+          <b className="grid w-7 h-7 place-items-center border border-black/18 rounded-full text-slate-800 font-medium">
+            ✓
+          </b>
+          <span>
+            <strong className="block text-slate-800 text-[12px] font-medium">Acceso seguro</strong>
+            Datos institucionales protegidos
+          </span>
+        </div>
       </div>
-      <div ref={introRef} className="relative max-w-[530px] mt-[clamp(40px,9vh,96px)]">
+      {/* El padding inferior reserva el "suelo" donde viven las montañas: el texto se centra arriba de él. */}
+      <div ref={introRef} className="relative max-w-[530px] my-auto pb-[clamp(72px,20vh,200px)]">
         <p className="rise mb-5 text-slate-500 text-[13px]">
           Comité de Ética de Investigación en Seres Humanos
         </p>
@@ -43,15 +53,6 @@ const AuthLayout = () => {
         </h1>
         <span className="rise [--i:2] block max-w-[440px] mt-5 text-slate-600 text-[16px] leading-[1.6]">
           Gestiona tus investigaciones y acompaña cada proceso de revisión de forma segura, trazable y transparente.
-        </span>
-      </div>
-      <div className="relative mt-auto self-start flex items-center gap-2.5 py-2 pl-2 pr-3.5 rounded-full bg-white/85 border border-black/8 text-slate-500 text-[12px]">
-        <b className="grid w-7 h-7 place-items-center border border-black/18 rounded-full text-slate-800 font-medium">
-          ✓
-        </b>
-        <span>
-          <strong className="block text-slate-800 text-[12px] font-medium">Acceso seguro</strong>
-          Datos institucionales protegidos
         </span>
       </div>
     </section>
