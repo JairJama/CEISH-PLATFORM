@@ -8,7 +8,7 @@
 
 ## Arquitectura (verificada)
 
-- Monorepo sin scripts en raíz: cada `npm` se ejecuta dentro de `frontend/` o `backend/`.
+- Monorepo sin scripts en raíz: cada `bun` se ejecuta dentro de `frontend/` o `backend/`. Bun solo gestiona paquetes y scripts (Node es el runtime); usar `bun run test`, nunca `bun test` (ejecuta otro runner, no Jest).
 - `frontend/` = React 19 + TS + Vite + React Router + Zustand. `backend/` = NestJS (única API) + Prisma + MinIO SDK.
 - Contrato: navegador → `/api/*` (cookies) → NestJS → PostgreSQL (metadatos) + MinIO (bucket `documents`). El navegador nunca toca PostgreSQL/MinIO; los componentes solo usan `frontend/src/services/`.
 - `frontend/vite.config.ts`: proxy fijo de `/api` a `BACKEND_URL` (por defecto `http://localhost:3000`). No existe API dentro de Vite; no agregar código de servidor al frontend.
@@ -36,15 +36,15 @@ Toda la documentación de contexto está en `docs/`; no crear otras carpetas de 
 docker compose up -d postgres minio
 docker compose down        # conserva volúmenes; -v los borra y re-ejecuta seed
 # Backend (desde backend/): escucha en :3000
-npm ci && npx prisma generate
-npm run start:dev
-npm test                   # solo specs de auth (jest.auth.config.js); e2e: npm run test:e2e
+bun install --frozen-lockfile && bunx prisma generate
+bun run start:dev
+bun run test                   # solo specs de auth (jest.auth.config.js); e2e: bun run test:e2e
 # Frontend (desde frontend/): abre :5173 (Vite proxea /api a NestJS)
-npm ci
-npm run dev
+bun install --frozen-lockfile
+bun run dev
 ```
 
-Verificación antes de entregar: `npm run lint` + `npm run build` en cada paquete tocado (`frontend` = `tsc -b && vite build`; `backend` = `nest build`). En cambios de API sumar `npx prisma generate` (si tocó el schema) + `npm test` desde `backend/`. Ojo: `backend` `npm run lint` lleva `--fix` (reescribe archivos).
+Verificación antes de entregar: `bun run lint` + `bun run build` en cada paquete tocado (`frontend` = `tsc -b && vite build`; `backend` = `nest build`). En cambios de API sumar `bunx prisma generate` (si tocó el schema) + `bun run test` desde `backend/`. Ojo: `backend` `bun run lint` lleva `--fix` (reescribe archivos).
 
 ## Entorno y base de datos
 
