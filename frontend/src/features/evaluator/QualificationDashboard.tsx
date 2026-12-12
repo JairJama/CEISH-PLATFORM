@@ -170,14 +170,14 @@ function QualificationWorkspace({
   return (
     <div className="flex flex-col gap-4 min-w-0">
       {/* Cabecera y barra de documentos */}
-      <section className="p-5 bg-white border border-slate-200 rounded-xl shadow-xs flex flex-col gap-4">
+      <section className="p-5 bg-white border border-black/10 rounded-xl flex flex-col gap-4">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2 mb-1.5">
-              <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-extrabold tracking-[0.06em] uppercase">
+              <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-extrabold tracking-[0.06em] ">
                 {task.research_code}
               </span>
-              <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-extrabold tracking-[0.06em] uppercase">
+              <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-extrabold tracking-[0.06em] ">
                 Ciclo {task.current_cycle}
               </span>
               {task.risk_level && (
@@ -220,7 +220,7 @@ function QualificationWorkspace({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-3 border-t border-slate-200">
           <div className="flex items-center justify-between gap-3 p-3 rounded-lg border border-slate-200 bg-slate-50/70">
             <div className="min-w-0">
-              <span className="text-[10px] font-bold uppercase tracking-[0.05em] text-slate-500 block">
+              <span className="text-[10px] font-bold  tracking-[0.05em] text-slate-500 block">
                 Protocolo de investigación
               </span>
               <p className="text-[12.5px] font-semibold text-slate-900 truncate" title={task.document_name}>
@@ -264,7 +264,7 @@ function QualificationWorkspace({
           {task.correction_document_name && (
             <div className="flex items-center justify-between gap-3 p-3 rounded-lg border border-indigo-200 bg-indigo-50/50">
               <div className="min-w-0">
-                <span className="text-[10px] font-bold uppercase tracking-[0.05em] text-indigo-700 block">
+                <span className="text-[10px] font-bold  tracking-[0.05em] text-indigo-700 block">
                   Informe de correcciones recibido
                 </span>
                 <p
@@ -314,7 +314,7 @@ function QualificationWorkspace({
         {task.documents.length > 0 && (
           <div className="flex flex-col gap-2 pt-3 border-t border-slate-200">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-[12px] font-bold text-slate-800 uppercase tracking-[0.04em]">
+              <h3 className="text-[12px] font-bold text-slate-800  tracking-[0.04em]">
                 Archivos anexos del protocolo ({task.documents.length})
               </h3>
               <span className="text-[11px] text-slate-500">
@@ -466,7 +466,7 @@ function QualificationWorkspace({
 
               {(task.annexes ?? []).length > 0 && (
                 <div className="flex flex-col gap-2 pt-3 border-t border-slate-200">
-                  <span className="text-[11px] font-bold uppercase tracking-[0.05em] text-slate-500">
+                  <span className="text-[11px] font-bold  tracking-[0.05em] text-slate-500">
                     Documentos finales emitidos
                   </span>
                   <div className="flex flex-wrap gap-2">
@@ -508,7 +508,7 @@ function QualificationWorkspace({
       )}
 
       {tab === 'history' && (
-        <section className="p-5 bg-white border border-slate-200 rounded-xl shadow-xs flex flex-col gap-3.5">
+        <section className="p-5 bg-white border border-black/10 rounded-xl flex flex-col gap-3.5">
           <div className="flex items-center justify-between gap-2">
             <div>
               <h3 className="text-[15px] font-semibold text-slate-900">
@@ -631,7 +631,7 @@ export function QualificationDashboard() {
     <div className={pageLayout.root}>
       <div className={pageLayout.header}>
         <div>
-          <span className={pageLayout.kicker}>ESPACIO CEISH</span>
+          <span className={pageLayout.kicker}>Espacio CEISH</span>
           <h1 className={pageLayout.title}>Calificación de investigaciones</h1>
           <p className={pageLayout.subtitle}>
             {counts.reviewable} listas para evaluar · {counts.waiting} esperando correcciones · {counts.closed} finalizadas
@@ -661,7 +661,7 @@ export function QualificationDashboard() {
           </div>
         ) : (
           <>
-            <div className="flex flex-wrap items-center justify-between gap-3 p-3 bg-white border border-slate-200 rounded-xl shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-black/10">
               <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar calificaciones">
                 {(
                   [
@@ -676,10 +676,10 @@ export function QualificationDashboard() {
                     type="button"
                     onClick={() => setFilter(item.key)}
                     className={cn(
-                      'px-3 py-1.5 rounded-lg text-[12px] font-semibold transition-colors',
+                      'px-3 py-1.5 rounded-full text-[13px] font-medium transition-colors duration-150 active:scale-[0.97]',
                       filter === item.key
-                        ? 'bg-[#ef3e3a] text-white shadow-xs'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900',
+                        ? 'bg-slate-900 text-white'
+                        : 'text-slate-600 hover:bg-black/5 hover:text-slate-900',
                     )}
                   >
                     {item.label}
@@ -691,7 +691,7 @@ export function QualificationDashboard() {
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Buscar por documento o investigador..."
-                className="w-full sm:w-[290px] h-9 px-3 border border-slate-300 rounded-lg bg-slate-50 text-[12.5px] text-slate-900 outline-none focus:bg-white focus:border-[#ef3e3a] focus:ring-2 focus:ring-[#ef3e3a]/15 placeholder:text-slate-400"
+                className="w-full sm:w-[290px] h-9 px-3 border border-black/18 rounded-lg bg-white text-[13px] text-slate-900 outline-none focus:border-black focus:ring-2 focus:ring-black/10 placeholder:text-slate-400"
               />
             </div>
 
@@ -705,22 +705,24 @@ export function QualificationDashboard() {
             ) : (
               <div className="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] gap-5 items-start">
                 <aside className="flex flex-col gap-2.5 lg:sticky lg:top-4" aria-label="Listado de calificaciones">
-                  {filteredTasks.map((task) => {
+                  {filteredTasks.map((task, taskIndex) => {
                     const active = selectedTask?.id === task.id;
                     return (
                       <button
                         key={task.id}
                         type="button"
                         onClick={() => setSelectedId(task.id)}
+                        aria-current={active ? 'true' : undefined}
+                        style={{ '--i': taskIndex } as React.CSSProperties}
                         className={cn(
-                          'w-full text-left p-4 rounded-xl border transition-all flex flex-col gap-2',
+                          'rise w-full text-left p-4 rounded-xl border transition-[border-color,box-shadow,transform] duration-200 flex flex-col gap-2.5 active:scale-[0.99]',
                           active
-                            ? 'bg-white border-[#ef3e3a] ring-2 ring-[#ef3e3a]/15 shadow-sm'
-                            : 'bg-white border-slate-200 hover:border-slate-300 hover:shadow-xs',
+                            ? 'bg-white border-slate-900 shadow-[0_12px_28px_-18px_rgba(0,0,0,0.35)]'
+                            : 'bg-white border-black/10 hover:border-black/25',
                         )}
                       >
                         <div className="flex items-center justify-between gap-2 w-full">
-                          <span className="text-[10px] font-extrabold tracking-[0.06em] text-slate-500 uppercase">
+                          <span className="font-mono text-[12px] font-medium text-slate-600">
                             {task.research_code} · Ciclo {task.current_cycle}
                           </span>
                           <span className={badgeClass(statusVariant(task.status))}>

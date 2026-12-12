@@ -127,7 +127,7 @@ export function QualificationChecklistForm({
       <section className="p-5 bg-white border border-slate-200 rounded-xl shadow-xs flex flex-col gap-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-start gap-3">
-            <span className="shrink-0 px-2.5 py-1 rounded-md text-white bg-[#ef3e3a] text-[10px] font-extrabold tracking-[0.06em] uppercase">
+            <span className="shrink-0 px-2.5 py-1 rounded-md text-white bg-[#ef3e3a] text-[10px] font-extrabold tracking-[0.06em] ">
               Anexo 12
             </span>
             <div>
@@ -148,7 +148,7 @@ export function QualificationChecklistForm({
 
         {task.peer_name && (
           <div className="flex flex-wrap items-center gap-2 px-3.5 py-2.5 rounded-lg bg-indigo-50/70 border border-indigo-200 text-[12px] text-indigo-950">
-            <span className="text-[10px] font-bold uppercase tracking-[0.05em] text-indigo-700">
+            <span className="text-[10px] font-bold  tracking-[0.05em] text-indigo-700">
               Evaluación con dos miembros
             </span>
             <span>
@@ -245,7 +245,7 @@ export function QualificationChecklistForm({
             >
               <header className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-slate-50 border-b border-slate-200">
                 <div className="flex items-center gap-2.5">
-                  <h4 className="text-[13px] font-bold text-slate-900 uppercase tracking-[0.04em]">
+                  <h4 className="text-[13px] font-bold text-slate-900  tracking-[0.04em]">
                     {section.component}
                   </h4>
                   <span className={badgeClass(allSectionOk ? 'success' : 'neutral')}>
@@ -480,7 +480,7 @@ export function QualificationChecklistForm({
         )}
 
         {decision && decision !== 'approved' && (
-          <label className="flex flex-col gap-1.5 w-full text-[11px] font-bold text-slate-600 uppercase tracking-[0.05em]">
+          <label className="flex flex-col gap-1.5 w-full text-[11px] font-bold text-slate-600  tracking-[0.05em]">
             <span>Observaciones generales para el investigador</span>
             <textarea
               className="w-full px-3.5 py-2.5 resize-y border border-slate-300 rounded-lg bg-white text-slate-900 text-[13px] font-normal leading-relaxed normal-case tracking-normal outline-none focus:border-[#ef3e3a] focus:ring-3 focus:ring-[#ef3e3a]/15"

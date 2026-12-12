@@ -68,7 +68,6 @@ const LoginForm: React.FC<LoginFormProps> = ({ onSubmit }) => {
         </p>
       </div>
 
-      <div className="h-0.5 mb-5 bg-gradient-to-r from-[#ef3e3a] to-transparent" />
 
       {generalError && (
         <div
@@ -137,9 +136,9 @@ const LoginForm: React.FC<LoginFormProps> = ({ onSubmit }) => {
       </form>
 
       <div className="flex items-center gap-3 mb-5">
-        <div className="h-px flex-1 bg-slate-200" />
-        <span className="text-slate-400 text-xs font-medium">O</span>
-        <div className="h-px flex-1 bg-slate-200" />
+        <div className="h-px flex-1 bg-black/10" />
+        <span className="text-slate-500 text-xs font-medium">o</span>
+        <div className="h-px flex-1 bg-black/10" />
       </div>
 
       <div className="grid gap-2.5">
@@ -148,7 +147,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ onSubmit }) => {
         </p>
         <Link
           to="/registro"
-          className="flex items-center justify-center px-3.5 py-3 border border-[#ef3e3a] rounded-[7px] bg-red-50/70 text-[#d92f2c] text-xs font-semibold tracking-[0.02em] no-underline transition-colors hover:bg-red-100 hover:border-[#d92f2c] hover:text-[#b91c1c]"
+          className="flex items-center justify-center px-3.5 py-3 border border-black/18 rounded-lg bg-white text-slate-900 text-[13px] font-medium no-underline transition-colors hover:bg-black/5"
         >
           Solicitar registro
         </Link>

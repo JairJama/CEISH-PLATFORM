@@ -205,7 +205,7 @@ function StratificationWorkspace({
   return (
     <div className="flex flex-col gap-4 min-w-0">
       {/* Encabezado del expediente */}
-      <section className="p-5 bg-white border border-slate-200 rounded-xl shadow-xs flex flex-col gap-4">
+      <section className="p-5 bg-white border border-black/10 rounded-xl flex flex-col gap-4">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2 mb-1.5">
@@ -308,7 +308,7 @@ function StratificationWorkspace({
 
         {task.peer && (
           <div className="flex flex-wrap items-center gap-2 px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-[11.5px] text-slate-600">
-            <span className="font-bold uppercase tracking-[0.05em] text-[10px] text-slate-500">
+            <span className="font-bold  tracking-[0.05em] text-[10px] text-slate-500">
               Estratificadores
             </span>
             <span>
@@ -393,11 +393,11 @@ function StratificationWorkspace({
           {/* Acceso rápido a documentos del investigador mientras llena formularios */}
           {task.documents.length > 0 && (
             <section
-              className="p-4 bg-white border border-slate-200 rounded-xl shadow-xs flex flex-col gap-2.5"
+              className="p-4 bg-white border border-black/10 rounded-xl flex flex-col gap-2.5"
               aria-label="Material de referencia"
             >
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-[12px] font-bold text-slate-800 uppercase tracking-[0.04em]">
+                <h3 className="text-[12px] font-bold text-slate-800  tracking-[0.04em]">
                   Documentos del protocolo ({task.documents.length})
                 </h3>
                 <span className="text-[11px] text-slate-500">
@@ -515,19 +515,19 @@ function StratificationWorkspace({
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-slate-200 text-[12px]">
                   <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
-                    <span className="text-[10px] font-bold uppercase tracking-[0.05em] text-slate-500">Tipo de estudio</span>
+                    <span className="text-[10px] font-bold  tracking-[0.05em] text-slate-500">Tipo de estudio</span>
                     <p className="mt-1 font-semibold text-slate-900">
                       {task.annex_27_data?.researchType || 'No registrado'}
                     </p>
                   </div>
                   <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
-                    <span className="text-[10px] font-bold uppercase tracking-[0.05em] text-slate-500">Lugar</span>
+                    <span className="text-[10px] font-bold  tracking-[0.05em] text-slate-500">Lugar</span>
                     <p className="mt-1 font-semibold text-slate-900">
                       {task.annex_27_data?.location || 'No especificado'}
                     </p>
                   </div>
                   <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
-                    <span className="text-[10px] font-bold uppercase tracking-[0.05em] text-slate-500">Documentos Word</span>
+                    <span className="text-[10px] font-bold  tracking-[0.05em] text-slate-500">Documentos Word</span>
                     <p className="mt-1 font-semibold text-slate-900">
                       {generatedAnnexes.length} anexo(s) listos
                     </p>
@@ -565,7 +565,7 @@ function StratificationWorkspace({
 
       {tab === 'documents' && (
         <div className="grid grid-cols-1 gap-4">
-          <section className="p-5 bg-white border border-slate-200 rounded-xl shadow-xs flex flex-col gap-3">
+          <section className="p-5 bg-white border border-black/10 rounded-xl flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h3 className="text-[15px] font-semibold text-slate-900">
@@ -635,7 +635,7 @@ function StratificationWorkspace({
             )}
           </section>
 
-          <section className="p-5 bg-white border border-slate-200 rounded-xl shadow-xs flex flex-col gap-3">
+          <section className="p-5 bg-white border border-black/10 rounded-xl flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h3 className="text-[15px] font-semibold text-slate-900">
@@ -707,7 +707,7 @@ function StratificationWorkspace({
       )}
 
       {tab === 'history' && (
-        <section className="p-5 bg-white border border-slate-200 rounded-xl shadow-xs flex flex-col gap-3.5">
+        <section className="p-5 bg-white border border-black/10 rounded-xl flex flex-col gap-3.5">
           <div className="flex items-center justify-between gap-2">
             <div>
               <h3 className="text-[15px] font-semibold text-slate-900">
@@ -831,7 +831,7 @@ export function StratificationDashboard() {
     <div className={pageLayout.root}>
       <div className={pageLayout.header}>
         <div>
-          <span className={pageLayout.kicker}>ESPACIO CEISH</span>
+          <span className={pageLayout.kicker}>Espacio CEISH</span>
           <h1 className={pageLayout.title}>Anexos y estratificación</h1>
           <p className={pageLayout.subtitle}>
             {counts.pending} esperan tu acción · {counts.waiting} en espera del otro miembro · {counts.completed} clasificadas
@@ -880,7 +880,7 @@ export function StratificationDashboard() {
         ) : (
           <>
             {/* Barra de filtros y búsqueda */}
-            <div className="flex flex-wrap items-center justify-between gap-3 p-3 bg-white border border-slate-200 rounded-xl shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-black/10">
               <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar investigaciones">
                 {(
                   [
@@ -895,10 +895,10 @@ export function StratificationDashboard() {
                     type="button"
                     onClick={() => setFilter(item.key)}
                     className={cn(
-                      'px-3 py-1.5 rounded-lg text-[12px] font-semibold transition-colors',
+                      'px-3 py-1.5 rounded-full text-[13px] font-medium transition-colors duration-150 active:scale-[0.97]',
                       filter === item.key
-                        ? 'bg-[#ef3e3a] text-white shadow-xs'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900',
+                        ? 'bg-slate-900 text-white'
+                        : 'text-slate-600 hover:bg-black/5 hover:text-slate-900',
                     )}
                   >
                     {item.label}
@@ -910,7 +910,7 @@ export function StratificationDashboard() {
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Buscar por código, título o investigador..."
-                className="w-full sm:w-[290px] h-9 px-3 border border-slate-300 rounded-lg bg-slate-50 text-[12.5px] text-slate-900 outline-none focus:bg-white focus:border-[#ef3e3a] focus:ring-2 focus:ring-[#ef3e3a]/15 placeholder:text-slate-400"
+                className="w-full sm:w-[290px] h-9 px-3 border border-black/18 rounded-lg bg-white text-[13px] text-slate-900 outline-none focus:border-black focus:ring-2 focus:ring-black/10 placeholder:text-slate-400"
               />
             </div>
 
@@ -925,7 +925,7 @@ export function StratificationDashboard() {
               <div className="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] gap-5 items-start">
                 {/* Bandeja izquierda */}
                 <aside className="flex flex-col gap-2.5 lg:sticky lg:top-4" aria-label="Listado de investigaciones">
-                  {filteredTasks.map((task) => {
+                  {filteredTasks.map((task, taskIndex) => {
                     const meta = taskStageMeta(task);
                     const active = selectedTask?.id === task.id;
                     return (
@@ -933,15 +933,17 @@ export function StratificationDashboard() {
                         key={task.id}
                         type="button"
                         onClick={() => setSelectedId(task.id)}
+                        aria-current={active ? 'true' : undefined}
+                        style={{ '--i': taskIndex } as React.CSSProperties}
                         className={cn(
-                          'w-full text-left p-4 rounded-xl border transition-all flex flex-col gap-2',
+                          'rise w-full text-left p-4 rounded-xl border transition-[border-color,box-shadow,transform] duration-200 flex flex-col gap-2.5 active:scale-[0.99]',
                           active
-                            ? 'bg-white border-[#ef3e3a] ring-2 ring-[#ef3e3a]/15 shadow-sm'
-                            : 'bg-white border-slate-200 hover:border-slate-300 hover:shadow-xs',
+                            ? 'bg-white border-slate-900 shadow-[0_12px_28px_-18px_rgba(0,0,0,0.35)]'
+                            : 'bg-white border-black/10 hover:border-black/25',
                         )}
                       >
                         <div className="flex w-full min-w-0 flex-wrap items-start justify-between gap-x-2 gap-y-1">
-                          <span className="shrink-0 text-[10px] font-extrabold tracking-[0.06em] text-slate-500 uppercase">
+                          <span className="shrink-0 font-mono text-[12px] font-medium text-slate-600">
                             {task.research_code}
                           </span>
                           <span className={badgeClass(meta.variant, 'max-w-full whitespace-normal break-words text-left leading-tight')}>
@@ -961,15 +963,16 @@ export function StratificationDashboard() {
                                 <span
                                   key={step}
                                   className={cn(
-                                    'h-1.5 flex-1 rounded-full',
+                                    'grow-x h-[3px] flex-1 rounded-full',
                                     state === 'done'
-                                      ? 'bg-emerald-500'
+                                      ? 'bg-slate-900'
                                       : state === 'active'
-                                        ? 'bg-amber-400'
+                                        ? 'bg-[#ef3e3a]'
                                         : state === 'failed'
-                                          ? 'bg-[#ef3e3a]'
-                                          : 'bg-slate-200',
+                                          ? 'bg-[#b91c1c]/45'
+                                          : 'bg-black/10',
                                   )}
+                                  style={{ '--i': step } as React.CSSProperties}
                                   title={`Paso ${step}`}
                                 />
                               );

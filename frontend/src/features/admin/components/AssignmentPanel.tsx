@@ -63,7 +63,7 @@ export function AssignmentPanel() {
     <div className={pageLayout.root}>
       <div className={pageLayout.header}>
         <div>
-          <span className={pageLayout.kicker}>ESPACIO CEISH</span>
+          <span className={pageLayout.kicker}>Espacio CEISH</span>
           <h1 className={pageLayout.title}>Asignaciones</h1>
           <p className={pageLayout.subtitle}>Asigna estudiantes a profesores evaluadores</p>
         </div>
@@ -72,7 +72,7 @@ export function AssignmentPanel() {
       <div className={pageLayout.body}>
         <div className="grid grid-cols-1 md:grid-cols-[1fr_auto_1fr] gap-4 items-start bg-white border border-slate-200 rounded-xl p-5 shadow-xs">
           <div>
-            <h3 className="text-[11px] font-bold uppercase tracking-[0.08em] text-slate-400 mb-2">
+            <h3 className="text-[11px] font-bold  tracking-[0.08em] text-slate-400 mb-2">
               Profesor evaluador
             </h3>
             <div className="relative mb-2">
@@ -129,7 +129,7 @@ export function AssignmentPanel() {
           </div>
 
           <div>
-            <h3 className="text-[11px] font-bold uppercase tracking-[0.08em] text-slate-400 mb-2">
+            <h3 className="text-[11px] font-bold  tracking-[0.08em] text-slate-400 mb-2">
               Estudiante
             </h3>
             <div className="relative mb-2">
@@ -196,7 +196,7 @@ export function AssignmentPanel() {
         </div>
 
         <div className="bg-white border border-slate-200 rounded-xl px-5 py-4 flex flex-col gap-2 shadow-xs">
-          <h3 className="text-[12px] font-bold uppercase tracking-[0.07em] text-slate-400 mb-1">
+          <h3 className="text-[12px] font-bold  tracking-[0.07em] text-slate-400 mb-1">
             Asignaciones actuales
           </h3>
           {assignments.length === 0 ? (

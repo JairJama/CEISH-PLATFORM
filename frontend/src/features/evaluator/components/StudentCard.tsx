@@ -58,11 +58,11 @@ function SubmissionPickerModal({
               const statusLabel = SUB_STATUS_LABEL[sub.status] ?? sub.status;
               const statusVariant = STATUS_CONFIG[sub.status as keyof typeof STATUS_CONFIG]?.variant ?? 'neutral';
               return (
-                <li key={sub.id} className="border-b border-slate-200 last:border-b-0">
+                <li key={sub.id} className="border-b border-black/10 last:border-b-0">
                   <button
                     type="button"
                     onClick={() => onSelect(sub)}
-                    className="w-full flex flex-col gap-1 px-5 py-3.5 bg-transparent border-0 cursor-pointer text-left text-slate-900 transition-colors hover:bg-slate-50"
+                    className="w-full flex flex-col gap-1 px-5 py-3.5 bg-transparent border-0 cursor-pointer text-left text-slate-900 transition-colors hover:bg-black/4"
                   >
                     <div className="flex justify-between items-center gap-2.5 w-full">
                       <span className="font-semibold text-[13px] flex-1 truncate">{sub.title}</span>
@@ -113,21 +113,21 @@ export function StudentCard({ student, submission, allSubmissions }: Props) {
   return (
     <>
       <div
-        className="relative min-h-[170px] flex flex-col gap-3.5 p-5 cursor-pointer bg-white border border-slate-200 rounded-[9px] shadow-xs overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:border-red-200 hover:shadow-lg before:content-[''] before:absolute before:-top-px before:left-4 before:w-[58px] before:h-1 before:rounded-b before:bg-[#ef3e3a]"
+        className="rise lift relative min-h-[170px] flex flex-col gap-4 p-5 cursor-pointer bg-white border border-black/10 rounded-xl overflow-hidden"
         role={hasSubmissions ? 'button' : undefined}
         tabIndex={hasSubmissions ? 0 : undefined}
         onClick={hasSubmissions ? handleCardClick : undefined}
         onKeyDown={(event) => { if (hasSubmissions && (event.key === 'Enter' || event.key === ' ')) handleCardClick(); }}
       >
         <div className="flex items-start gap-3.5 w-full min-w-0">
-          <div className="w-[38px] h-[38px] rounded-full bg-red-100 text-[#d92f2c] flex items-center justify-center text-[15px] font-bold shrink-0">
+          <div className="w-[38px] h-[38px] rounded-full bg-black/7 text-slate-800 flex items-center justify-center text-[15px] font-medium shrink-0">
             {student.name.charAt(0)}
           </div>
           <div className="flex-1 min-w-0 overflow-hidden">
-            <p className="text-[14px] font-semibold text-slate-900 truncate">{student.name}</p>
+            <p className="text-[15px] font-medium text-slate-900 truncate">{student.name}</p>
             <p className="text-[12px] text-slate-500 mt-0.5 truncate">{student.email}</p>
             {submission && (
-              <p className="flex items-center gap-1 text-[11px] text-slate-400 mt-0.5" title={submission.documentName}>
+              <p className="flex items-center gap-1 text-[12px] text-slate-500 mt-0.5" title={submission.documentName}>
                 <svg width="12" height="12" viewBox="0 0 12 12" fill="none" className="shrink-0">
                   <path d="M3 1h6a2 2 0 012 2v6a2 2 0 01-2 2H3a2 2 0 01-2-2V3a2 2 0 012-2z" stroke="currentColor" strokeWidth="1" />
                   <path d="M3.5 5h5M3.5 7h3" stroke="currentColor" strokeWidth="1" strokeLinecap="round" />
@@ -139,7 +139,7 @@ export function StudentCard({ student, submission, allSubmissions }: Props) {
             )}
           </div>
         </div>
-        <div className="flex items-center justify-between gap-2.5 w-full mt-auto pt-3.5 border-t border-slate-200 min-w-0">
+        <div className="flex items-center justify-between gap-2.5 w-full mt-auto min-w-0">
           <span className={badgeClass(status.variant)}>{status.label}</span>
           {hasSubmissions ? (
             <button className={btnClass('outline', 'min-h-[28px] px-2.5 py-1')} onClick={handleReviewClick} type="button">
@@ -149,7 +149,7 @@ export function StudentCard({ student, submission, allSubmissions }: Props) {
               </svg>
             </button>
           ) : (
-            <span className="text-[12px] text-slate-400">Sin documento</span>
+            <span className="text-[12px] text-slate-500">Sin documento</span>
           )}
         </div>
       </div>

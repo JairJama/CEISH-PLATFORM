@@ -49,7 +49,7 @@ export function StageNav({ stages, currentIndex }: Props) {
           >
             <span className={ICON_COLOR[stage.status]}>{STAGE_ICON[stage.status]}</span>
             <span className="flex flex-col leading-tight">
-              <span className="text-[9px] font-semibold uppercase tracking-[0.06em] text-slate-400">
+              <span className="text-[9px] font-semibold  tracking-[0.06em] text-slate-400">
                 Etapa {i + 1}
               </span>
               <span className="text-[12px] font-medium text-slate-800 whitespace-nowrap">{stage.name}</span>

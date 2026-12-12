@@ -7,6 +7,8 @@ import { storageService } from '../../../services/storage';
 import { DocumentModal } from '../../../shared/components/DocumentModal';
 import { badgeClass, btnClass, pageLayout, spinnerClass } from '../../../shared/components/common/ui';
 import { cn } from '../../../utils/cn';
+import { ProcessRail } from '../../../shared/components/common/ProcessRail';
+import { stagesFrom } from '../../../shared/components/common/stages';
 
 const STATUS_LABEL: Record<string, string> = {
   'awaiting-assignment': 'Sin estratificador',
@@ -168,7 +170,7 @@ export function ResearchRow({
 
         {canReassign ? (
           <form className="flex items-end flex-wrap gap-2.5" onSubmit={reassign}>
-            <label className="flex flex-1 flex-col gap-1.5 min-w-[230px] text-[11px] font-bold text-slate-500 uppercase tracking-[0.06em]">
+            <label className="flex flex-1 flex-col gap-1.5 min-w-[230px] text-[12px] font-medium text-slate-600">
               Cambiar a miembro CEISH
               <select
                 className="h-[38px] px-2.5 border border-slate-300 rounded-md bg-white text-slate-900 text-[13px] font-normal normal-case tracking-normal outline-none focus:border-[#ef3e3a]"
@@ -208,7 +210,7 @@ export function ResearchRow({
         )}
         {canReassignQualifier && (
           <form className="flex items-end flex-wrap gap-2.5" onSubmit={reassignQualifier}>
-            <label className="flex flex-1 flex-col gap-1.5 min-w-[230px] text-[11px] font-bold text-slate-500 uppercase tracking-[0.06em]">
+            <label className="flex flex-1 flex-col gap-1.5 min-w-[230px] text-[12px] font-medium text-slate-600">
               Cambiar evaluador CEISH
               <select
                 className="h-[38px] px-2.5 border border-slate-300 rounded-md bg-white text-slate-900 text-[13px] font-normal normal-case tracking-normal outline-none focus:border-[#ef3e3a]"
@@ -289,34 +291,38 @@ export function ResearchRow({
   );
 }
 
-export function ResearchFolderCard({ research }: { research: AdminResearchItem }) {
+export function ResearchFolderCard({ research, index = 0 }: { research: AdminResearchItem; index?: number }) {
   const status = STATUS_LABEL[research.classification_status] ?? research.classification_status;
-  const phase = research.classification_status === 'classified' ? 'Evaluación ética' : 'Estratificación';
+  const stages = stagesFrom(research.classification_status, research.qualification_status);
+  const assigned = [research.stratifier_name, research.second_stratifier_name, research.qualifier_name, research.second_qualifier_name]
+    .filter(Boolean)
+    .join(' · ');
   return (
     <Link
-      className="relative flex min-h-[265px] flex-col pt-[21px] px-[19px] pb-[17px] border border-slate-200 rounded-[10px] bg-white shadow-xs text-inherit no-underline transition-all duration-200 hover:-translate-y-1 hover:border-red-300 hover:shadow-lg before:content-[''] before:absolute before:-top-px before:left-[18px] before:w-[68px] before:h-1 before:rounded-b before:bg-[#ef3e3a]"
+      className="rise lift group relative flex min-h-[236px] flex-col gap-5 rounded-xl border border-black/10 bg-white p-5 text-inherit no-underline"
+      style={{ '--i': index } as React.CSSProperties}
       to={`/admin/investigaciones/${research.submission_id}`}
     >
-      <div className="text-slate-400 text-[9px] font-extrabold tracking-[0.1em]">
-        EXPEDIENTE · {research.submission_id.slice(0, 8).toUpperCase()}
+      <div className="flex items-center justify-between gap-3 text-[12px] text-slate-500">
+        <span className="font-mono">{research.submission_id.slice(0, 8)}</span>
+        <span className={badgeClass(research.classification_status === 'cancelled' ? 'danger' : 'info')}>{status}</span>
       </div>
-      <div className="grid w-12 h-[42px] mt-5 mb-3 place-items-center border border-red-200 rounded-lg bg-red-50 text-[#ef3e3a] text-[22px]" aria-hidden="true">
-        ▤
+      <div className="min-w-0">
+        <h2 className="line-clamp-2 m-0 text-[17px] font-semibold leading-snug tracking-[-0.015em] text-slate-900">
+          {research.document_name}
+        </h2>
+        <p className="mt-1.5 text-[13px] text-slate-500">{research.researcher_name}</p>
       </div>
-      <span className="absolute top-[18px] right-[15px] px-2 py-1 rounded bg-indigo-50 border border-indigo-200 text-indigo-700 text-[9px] font-semibold">
-        {status}
-      </span>
-      <h2 className="line-clamp-2 m-0 text-slate-900 text-[15px] font-semibold leading-snug">
-        {research.document_name}
-      </h2>
-      <p className="mt-1.5 mb-4 text-slate-500 text-[11px]">{research.researcher_name}</p>
-      <div className="flex justify-between mt-auto py-2.5 border-t border-slate-200 text-slate-500 text-[10px]">
-        <span>{phase}</span>
-        <span>{research.annexes.length} documentos</span>
+      <ProcessRail stages={stages} className="mt-auto" />
+      <div className="flex items-end justify-between gap-3 text-[12px] text-slate-500">
+        <span className="min-w-0 truncate">{assigned || 'Sin miembro asignado'}</span>
+        <span className="flex shrink-0 items-center gap-1 font-medium text-slate-900">
+          Abrir
+          <svg className="transition-transform duration-200 group-hover:translate-x-0.5" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </span>
       </div>
-      <span className="flex justify-between items-center pt-2.5 text-[#d92f2c] text-[11px] font-bold">
-        Abrir expediente <b className="text-[16px]">→</b>
-      </span>
     </Link>
   );
 }
@@ -359,7 +365,7 @@ export function ResearchManagementPanel() {
     <div className={pageLayout.root}>
       <div className={pageLayout.header}>
         <div>
-          <span className={pageLayout.kicker}>ESPACIO CEISH</span>
+          <span className={pageLayout.kicker}>Espacio CEISH</span>
           <h1 className={pageLayout.title}>Investigaciones y estratificación</h1>
           <p className={pageLayout.subtitle}>Supervisa asignaciones, reasigna antes del dictamen o cancela investigaciones</p>
         </div>
@@ -367,11 +373,11 @@ export function ResearchManagementPanel() {
       <div className={pageLayout.body}>
         {error && <div className={pageLayout.alertError} role="alert">{error}</div>}
         {!loading && research.length > 0 && (
-          <div className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3.5">
-            <label className="flex flex-col gap-1.5 text-[11px] font-bold uppercase tracking-[0.06em] text-slate-500">
+          <div className="flex flex-wrap items-end gap-3 rounded-xl border border-black/10 bg-white px-4 py-3.5">
+            <label className="flex flex-col gap-1.5 text-[12px] font-medium text-slate-600">
               Miembro CEISH
               <select
-                className="h-[38px] min-w-[220px] rounded-md border border-slate-300 bg-white px-2.5 text-[13px] font-normal normal-case tracking-normal text-slate-900 outline-none focus:border-[#ef3e3a]"
+                className="h-[38px] min-w-[220px] rounded-md border border-black/18 bg-white px-2.5 text-[13px] font-normal text-slate-900 outline-none focus:border-black focus:ring-2 focus:ring-black/10"
                 value={memberFilter}
                 onChange={(event) => setMemberFilter(event.target.value)}
               >
@@ -379,10 +385,10 @@ export function ResearchManagementPanel() {
                 {members.map((member) => <option key={member.id} value={member.id}>{member.name} · {member.email}</option>)}
               </select>
             </label>
-            <label className="flex flex-1 flex-col gap-1.5 min-w-[220px] text-[11px] font-bold uppercase tracking-[0.06em] text-slate-500">
+            <label className="flex flex-1 flex-col gap-1.5 min-w-[220px] text-[12px] font-medium text-slate-600">
               Investigador (nombre o cédula)
               <input
-                className="h-[38px] rounded-md border border-slate-300 bg-white px-2.5 text-[13px] font-normal normal-case tracking-normal text-slate-900 outline-none placeholder:text-slate-400 focus:border-[#ef3e3a]"
+                className="h-[38px] rounded-md border border-black/18 bg-white px-2.5 text-[13px] font-normal text-slate-900 outline-none placeholder:text-slate-400 focus:border-black focus:ring-2 focus:ring-black/10"
                 type="text"
                 value={researcherQuery}
                 onChange={(event) => setResearcherQuery(event.target.value)}
@@ -414,8 +420,8 @@ export function ResearchManagementPanel() {
             <p className={pageLayout.emptyTitle}>No hay investigaciones con esos filtros</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-[repeat(auto-fill,minmax(270px,1fr))] gap-[18px] items-stretch">
-            {visibleResearch.map((item) => <ResearchFolderCard key={item.submission_id} research={item} />)}
+          <div className="grid grid-cols-1 sm:grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-5 items-stretch">
+            {visibleResearch.map((item, index) => <ResearchFolderCard key={item.submission_id} research={item} index={index} />)}
           </div>
         )}
       </div>

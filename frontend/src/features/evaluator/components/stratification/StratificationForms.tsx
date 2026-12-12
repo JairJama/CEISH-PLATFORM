@@ -102,7 +102,7 @@ export function ConflictForm({ task, onSaved, onStale }: StratificationFormProps
     >
       <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-200">
         <div className="flex items-start gap-3">
-          <span className="shrink-0 px-2.5 py-1 rounded-md text-white bg-[#ef3e3a] text-[10px] font-extrabold tracking-[0.06em] uppercase">
+          <span className="shrink-0 px-2.5 py-1 rounded-md text-white bg-[#ef3e3a] text-[10px] font-extrabold tracking-[0.06em] ">
             Anexo 23
           </span>
           <div>
@@ -335,7 +335,7 @@ export function AgreementForm({ task, onSaved, onStale }: StratificationFormProp
     >
       <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-200">
         <div className="flex items-start gap-3">
-          <span className="shrink-0 px-2.5 py-1 rounded-md text-white bg-[#ef3e3a] text-[10px] font-extrabold tracking-[0.06em] uppercase">
+          <span className="shrink-0 px-2.5 py-1 rounded-md text-white bg-[#ef3e3a] text-[10px] font-extrabold tracking-[0.06em] ">
             Anexo 27
           </span>
           <div>
@@ -352,7 +352,7 @@ export function AgreementForm({ task, onSaved, onStale }: StratificationFormProp
 
       <div className="flex flex-col gap-3 px-4 py-3.5 rounded-xl border border-slate-200 bg-slate-50">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <span className="text-[11px] font-bold uppercase tracking-[0.05em] text-slate-500">
+          <span className="text-[11px] font-bold  tracking-[0.05em] text-slate-500">
             Categoría emitida
           </span>
           <strong className="text-[15px] text-slate-900">
@@ -361,7 +361,7 @@ export function AgreementForm({ task, onSaved, onStale }: StratificationFormProp
         </div>
         {selected.length > 0 && (
           <div className="flex flex-col gap-1.5 pt-2.5 border-t border-slate-200">
-            <span className="text-[11px] font-bold uppercase tracking-[0.05em] text-slate-500">
+            <span className="text-[11px] font-bold  tracking-[0.05em] text-slate-500">
               Indicadores marcados en «Sí» ({selected.length})
             </span>
             <ul className="flex flex-col gap-1.5 m-0 p-0 list-none">
@@ -527,7 +527,7 @@ export function Annex27Form({ task, onSaved, onStale }: StratificationFormProps)
     >
       <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-200">
         <div className="flex items-start gap-3">
-          <span className="shrink-0 px-2.5 py-1 rounded-md text-white bg-[#ef3e3a] text-[10px] font-extrabold tracking-[0.06em] uppercase">
+          <span className="shrink-0 px-2.5 py-1 rounded-md text-white bg-[#ef3e3a] text-[10px] font-extrabold tracking-[0.06em] ">
             Anexo 27
           </span>
           <div>
@@ -549,7 +549,7 @@ export function Annex27Form({ task, onSaved, onStale }: StratificationFormProps)
       </div>
 
       <div className="flex flex-col gap-3">
-        <h4 className="text-[12px] font-bold text-slate-800 uppercase tracking-[0.05em]">
+        <h4 className="text-[12px] font-bold text-slate-800  tracking-[0.05em]">
           1. Datos del proyecto e investigador principal
         </h4>
         <p className="text-[11px] text-slate-500">
@@ -557,19 +557,19 @@ export function Annex27Form({ task, onSaved, onStale }: StratificationFormProps)
         </p>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[13px]">
           <div className="flex flex-col gap-0.5">
-            <span className="text-slate-500 text-[11px] font-bold uppercase tracking-[0.04em]">Tipo de investigación</span>
+            <span className="text-slate-500 text-[11px] font-bold  tracking-[0.04em]">Tipo de investigación</span>
             <span className="text-slate-900">{task.research_type}</span>
           </div>
           <div className="flex flex-col gap-0.5">
-            <span className="text-slate-500 text-[11px] font-bold uppercase tracking-[0.04em]">Lugar donde se efectuará</span>
+            <span className="text-slate-500 text-[11px] font-bold  tracking-[0.04em]">Lugar donde se efectuará</span>
             <span className="text-slate-900">{location || 'No especificado'}</span>
           </div>
           <div className="flex flex-col gap-0.5">
-            <span className="text-slate-500 text-[11px] font-bold uppercase tracking-[0.04em]">Institución/es responsables</span>
+            <span className="text-slate-500 text-[11px] font-bold  tracking-[0.04em]">Institución/es responsables</span>
             <span className="text-slate-900">{responsibleInstitutions || 'No especificado'}</span>
           </div>
           <div className="flex flex-col gap-0.5">
-            <span className="text-slate-500 text-[11px] font-bold uppercase tracking-[0.04em]">Investigador principal</span>
+            <span className="text-slate-500 text-[11px] font-bold  tracking-[0.04em]">Investigador principal</span>
             <span className="text-slate-900">
               {task.researcher_name} · Cédula: {task.researcher_cedula ?? 'No registrada'}
             </span>
@@ -578,7 +578,7 @@ export function Annex27Form({ task, onSaved, onStale }: StratificationFormProps)
       </div>
 
       <div className="flex flex-col gap-3">
-        <h4 className="text-[12px] font-bold text-slate-800 uppercase tracking-[0.05em]">
+        <h4 className="text-[12px] font-bold text-slate-800  tracking-[0.05em]">
           2. Categoría de riesgo
         </h4>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -608,7 +608,7 @@ export function Annex27Form({ task, onSaved, onStale }: StratificationFormProps)
       {riskCategory && (
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h4 className="text-[12px] font-bold text-slate-800 uppercase tracking-[0.05em]">
+          <h4 className="text-[12px] font-bold text-slate-800  tracking-[0.05em]">
             3. Indicadores de {RISK_CATEGORY_LABELS[riskCategory].toLowerCase()}
           </h4>
           <span className="text-[11px] text-slate-500">

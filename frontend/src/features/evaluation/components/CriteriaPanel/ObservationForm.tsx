@@ -29,7 +29,7 @@ export function ObservationForm({
   return (
     <div className="flex flex-col gap-2.5">
       <div className="flex flex-col gap-1">
-        <label className="text-[10px] font-bold text-slate-500 uppercase tracking-[0.07em]">Observación</label>
+        <label className="text-[10px] font-bold text-slate-500  tracking-[0.07em]">Observación</label>
         <textarea
           className="w-full px-2.5 py-2 border border-slate-300 rounded-md text-[12px] text-slate-900 bg-white resize-y leading-relaxed outline-none transition focus:border-[#ef3e3a] focus:ring-3 focus:ring-[#ef3e3a]/15 placeholder:text-slate-400"
           placeholder="Describe el problema o hallazgo encontrado..."
@@ -39,7 +39,7 @@ export function ObservationForm({
         />
       </div>
       <div className="flex flex-col gap-1">
-        <label className="text-[10px] font-bold text-slate-500 uppercase tracking-[0.07em]">Referencia de página</label>
+        <label className="text-[10px] font-bold text-slate-500  tracking-[0.07em]">Referencia de página</label>
         <div className="flex gap-1.5 items-center">
           <input
             type="number"

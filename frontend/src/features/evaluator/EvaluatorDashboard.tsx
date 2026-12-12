@@ -172,7 +172,7 @@ export function EvaluatorDashboard() {
     <div className={pageLayout.root}>
       <header className={pageLayout.header}>
         <div>
-          <span className={pageLayout.kicker}>ESPACIO CEISH</span>
+          <span className={pageLayout.kicker}>Espacio CEISH</span>
           <h1 className={pageLayout.title}>Mis investigaciones asignadas</h1>
           <p className={pageLayout.subtitle}>Consulta quién investiga cada expediente y en qué proceso se encuentra.</p>
         </div>
@@ -195,17 +195,17 @@ export function EvaluatorDashboard() {
           </div>
         ) : !error && (
           <>
-            <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Resumen de investigaciones asignadas">
-              {(Object.keys(FILTER_LABELS) as Filter[]).map((key) => (
-                <div key={key} className="rounded-xl border border-slate-200 bg-white px-4 py-3">
-                  <dt className="text-xs font-medium text-slate-500">{FILTER_LABELS[key]}</dt>
-                  <dd className="mt-1 text-xl font-semibold tabular-nums text-slate-900">{counts[key]}</dd>
+            <dl className="grid grid-cols-2 gap-x-8 gap-y-6 lg:grid-cols-4" aria-label="Resumen de investigaciones asignadas">
+              {(Object.keys(FILTER_LABELS) as Filter[]).map((key, i) => (
+                <div key={key} className="rise border-t border-black/10 pt-3" style={{ '--i': i } as React.CSSProperties}>
+                  <dt className="text-[13px] text-slate-500">{FILTER_LABELS[key]}</dt>
+                  <dd className="mt-1 text-[32px] font-semibold leading-none tracking-[-0.03em] tabular-nums text-slate-900">{counts[key]}</dd>
                 </div>
               ))}
             </dl>
 
             <section aria-label="Listado de investigaciones asignadas">
-              <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-3">
+              <div className="mb-4 flex flex-wrap items-center gap-2 pb-4 border-b border-black/10">
                 <label className="sr-only" htmlFor="assigned-research-search">Buscar por investigador o expediente</label>
                 <input
                   id="assigned-research-search"
@@ -213,7 +213,7 @@ export function EvaluatorDashboard() {
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                   placeholder="Buscar investigador, código o título…"
-                  className="h-9 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 text-[13px] text-slate-900 outline-none focus:border-[#ef3e3a] focus:bg-white focus:ring-2 focus:ring-[#ef3e3a]/15 sm:mr-auto sm:w-[300px]"
+                  className="h-9 w-full rounded-lg border border-black/18 bg-white px-3 text-[13px] text-slate-900 outline-none focus:border-black focus:ring-2 focus:ring-black/10 sm:mr-auto sm:w-[300px]"
                 />
                 <div className="flex flex-wrap gap-1" role="group" aria-label="Filtrar por proceso">
                   {(Object.keys(FILTER_LABELS) as Filter[]).map((key) => (
@@ -223,10 +223,10 @@ export function EvaluatorDashboard() {
                       aria-pressed={filter === key}
                       onClick={() => setFilter(key)}
                       className={cn(
-                        'rounded-lg px-3 py-1.5 text-[12px] font-semibold transition-colors',
+                        'rounded-full px-3 py-1.5 text-[13px] font-medium transition-colors duration-150 active:scale-[0.97]',
                         filter === key
-                          ? 'bg-[#ef3e3a] text-white'
-                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900',
+                          ? 'bg-slate-900 text-white'
+                          : 'text-slate-600 hover:bg-black/5 hover:text-slate-900',
                       )}
                     >
                       {FILTER_LABELS[key]} <span className="tabular-nums">{counts[key]}</span>
@@ -246,23 +246,23 @@ export function EvaluatorDashboard() {
                   <p className={pageLayout.emptyDesc}>Prueba otro nombre, código o proceso.</p>
                 </div>
               ) : (
-                <div className="flex flex-col gap-2.5">
-                  {filtered.map((row) => (
-                    <article key={row.id} className="grid min-w-0 grid-cols-1 items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 lg:grid-cols-[minmax(180px,0.9fr)_minmax(240px,1.4fr)_minmax(210px,1fr)_auto]">
+                <div className="flex flex-col gap-3">
+                  {filtered.map((row, rowIndex) => (
+                    <article key={row.id} style={{ '--i': rowIndex } as React.CSSProperties} className="rise lift grid min-w-0 grid-cols-1 items-center gap-4 rounded-xl border border-black/10 bg-white p-4 sm:p-5 lg:grid-cols-[minmax(180px,0.9fr)_minmax(240px,1.4fr)_minmax(210px,1fr)_auto]">
                       <div className="min-w-0">
-                        <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-slate-500">Investigador</p>
-                        <p className="mt-1 break-words text-sm font-semibold text-slate-900">{row.researcherName}</p>
+                        <p className="text-[12px] text-slate-500">Investigador</p>
+                        <p className="mt-1 break-words text-[14px] font-medium text-slate-900">{row.researcherName}</p>
                         <p className="mt-0.5 break-all text-xs text-slate-500">{row.researcherEmail}</p>
                       </div>
 
-                      <div className="min-w-0 border-t border-slate-100 pt-3 lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0">
-                        <p className="font-mono text-[11px] font-bold tracking-wide text-slate-600">{row.researchCode}</p>
-                        <h2 className="mt-1 break-words text-sm font-semibold leading-snug text-slate-900">{row.title}</h2>
+                      <div className="min-w-0 lg:pl-4">
+                        <p className="font-mono text-[12px] font-medium text-slate-600">{row.researchCode}</p>
+                        <h2 className="mt-1 break-words text-[15px] font-semibold leading-snug tracking-[-0.01em] text-slate-900">{row.title}</h2>
                       </div>
 
-                      <div className="flex min-w-0 flex-wrap items-center gap-2 border-t border-slate-100 pt-3 lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0">
+                      <div className="flex min-w-0 flex-wrap items-center gap-2 lg:pl-4">
                         <div className="min-w-0 flex-1">
-                          <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-slate-500">Proceso actual</p>
+                          <p className="text-[12px] text-slate-500">Proceso actual</p>
                           <p className="mt-1 text-xs font-medium text-slate-700">{row.processLabel}</p>
                           <p className="mt-0.5 text-[11px] text-slate-500">Actualizado {formatDate(row.updatedAt)}</p>
                         </div>

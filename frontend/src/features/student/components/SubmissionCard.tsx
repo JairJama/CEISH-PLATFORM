@@ -1,8 +1,12 @@
+import { useState } from 'react';
 import type { ResearchType, StudentSubmission } from '../../../shared/types/platform.types';
-import { badgeClass, btnClass } from '../../../shared/components/common/ui';
+import { btnClass } from '../../../shared/components/common/ui';
 import { cn } from '../../../utils/cn';
+import { stagesFrom, type StageState } from '../../../shared/components/common/stages';
 
 interface Props {
+  index?: number;
+  defaultOpen?: boolean;
   submission: StudentSubmission;
   isLeader: boolean;
   onView: (documentId: string, documentName: string) => void;
@@ -60,8 +64,8 @@ const QUALIFICATION_LABEL = {
   'corrections-required': 'Correcciones solicitadas',
   resubmitted: 'Informe enviado; esperando nueva revisión',
   approved: 'Investigación aprobada',
-  cancelled: 'Investigación ANULADA por el evaluador',
-  expired: 'Investigación ANULADA por vencimiento del plazo',
+  cancelled: 'Investigación anulada por el evaluador',
+  expired: 'Investigación anulada por vencimiento del plazo',
 } as const;
 
 const APPROVAL_ANNEX_LABEL = {
@@ -70,12 +74,56 @@ const APPROVAL_ANNEX_LABEL = {
 } as const;
 
 const FILE_KIND_CLASSES = {
-  PDF: 'border-red-200 bg-red-50 text-[#d92f2c]',
-  XLS: 'border-emerald-200 bg-emerald-50 text-emerald-700',
-  DOC: 'border-slate-300 bg-slate-100 text-slate-700',
+  PDF: 'border-black/12 bg-black/4 text-slate-800',
+  XLS: 'border-black/12 bg-black/4 text-slate-800',
+  DOC: 'border-black/12 bg-black/4 text-slate-800',
 } as const;
 
+function shortDate(iso: string): string {
+  return new Date(iso).toLocaleDateString('es-EC', { day: 'numeric', month: 'short' });
+}
+
+function Dot({ state }: { state: StageState }) {
+  const base = 'relative z-[1] grid h-6 w-6 place-items-center rounded-full box-border';
+  if (state === 'done') {
+    return (
+      <span className={cn(base, 'bg-slate-900')}>
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+          <path d="M2.5 6.3l2.3 2.3 4.7-5" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </span>
+    );
+  }
+  if (state === 'current') {
+    return (
+      <span className={cn(base, 'bg-[#ef3e3a]')}>
+        <span className="absolute inset-0 animate-ring rounded-full bg-[#ef3e3a]" aria-hidden="true" />
+        <span className="relative h-2 w-2 rounded-full bg-white" />
+      </span>
+    );
+  }
+  if (state === 'blocked') {
+    return (
+      <span className={cn(base, 'border-2 border-[#b91c1c] bg-white')}>
+        <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
+          <path d="M2 2l6 6M8 2l-6 6" stroke="#b91c1c" strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+      </span>
+    );
+  }
+  return <span className={cn(base, 'border-2 border-black/20 bg-white')} />;
+}
+
+const STATE_TEXT: Record<StageState, string> = {
+  done: 'completada',
+  current: 'en curso',
+  todo: 'pendiente',
+  blocked: 'cerrada',
+};
+
 export function SubmissionCard({
+  index = 0,
+  defaultOpen = false,
   submission,
   isLeader,
   onView,
@@ -85,227 +133,248 @@ export function SubmissionCard({
   onSubmitCorrections,
   onViewResolution,
 }: Props) {
+  const [open, setOpen] = useState(defaultOpen);
   const status = STATUS_CONFIG[submission.status];
   const isReviewed = submission.status === 'reviewed';
   const canModify = submission.classificationStatus === 'awaiting-assignment'
     || submission.classificationStatus === 'awaiting-first';
+  const closed = Boolean(submission.closureAnnexId);
+  const cancelled = submission.classificationStatus === 'cancelled';
+  const [strat, grading, resolution] = stagesFrom(submission.classificationStatus, submission.qualificationStatus);
 
-  const qualificationStyle = (() => {
-    switch (submission.qualificationStatus) {
-      case 'corrections-required':
-        return 'bg-amber-50 border-amber-200 text-amber-900';
-      case 'approved':
-        return 'bg-emerald-50 border-emerald-200 text-emerald-800';
-      case 'cancelled':
-      case 'expired':
-        return 'bg-red-50 border-red-200 text-[#b91c1c]';
-      default:
-        return 'bg-slate-50 border-slate-200 text-slate-700';
-    }
+  const outcome = (() => {
+    if (cancelled) return { label: 'Cancelada por administración', tone: 'text-[#b91c1c]' };
+    if (closed) return { label: 'Anulada', tone: 'text-[#b91c1c]' };
+    if (submission.qualificationStatus === 'approved') return { label: 'Aprobada', tone: 'text-emerald-800' };
+    if (submission.qualificationStatus === 'corrections-required') return { label: 'Correcciones solicitadas', tone: 'text-amber-900' };
+    return { label: status.label, tone: 'text-slate-900' };
   })();
 
+  const annexLabel = submission.approvalAnnexNumber === 11 ? 'Anexo 11 emitido' : 'Anexo 13 emitido';
+  const stations: { name: string; sub: string; state: StageState }[] = [
+    { name: 'Envío', sub: shortDate(submission.submittedAt), state: 'done' },
+    {
+      name: 'Estratificación',
+      sub: cancelled
+        ? 'Cancelada por administración'
+        : submission.riskLevel
+          ? RISK_LABEL[submission.riskLevel]
+          : CLASSIFICATION_LABEL[submission.classificationStatus],
+      state: strat.state,
+    },
+    {
+      name: 'Calificación',
+      sub: submission.qualificationStatus
+        ? QUALIFICATION_LABEL[submission.qualificationStatus]
+        : grading.state === 'blocked' ? 'No aplica' : 'Pendiente',
+      state: grading.state,
+    },
+    {
+      name: 'Resolución',
+      sub: closed
+        ? 'Anexo 13 de anulación'
+        : submission.approvalAnnexStatus === 'completed'
+          ? annexLabel
+          : resolution.state === 'blocked' ? 'No aplica' : 'Pendiente',
+      state: resolution.state,
+    },
+  ];
+  const currentIndex = stations.findIndex((station) => station.state === 'current' || station.state === 'blocked');
+  const reachedUntil = currentIndex === -1 ? stations.length - 1 : currentIndex;
+  const panelId = `route-${submission.id}`;
+
   return (
-    <article className="mb-4 inline-flex w-full break-inside-avoid flex-col gap-3.5 rounded-xl border border-slate-200 bg-white p-4 align-top shadow-xs transition-shadow hover:shadow-md sm:p-5">
-      <header className="flex min-w-0 items-start gap-3">
-        <div className="mt-0.5 shrink-0">
-          <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
-            <rect width="28" height="28" rx="6" fill="#fef2f2" />
-            <path d="M7 5h14a2 2 0 012 2v14a2 2 0 01-2 2H7a2 2 0 01-2-2V7a2 2 0 012-2z" stroke="#ef3e3a" strokeWidth="1.3" fill="none" />
-            <path d="M9 11h10M9 14.5h10M9 18h6" stroke="#ef3e3a" strokeWidth="1.3" strokeLinecap="round" />
-          </svg>
+    <article
+      className="rise border-t border-black/10 py-9 first:border-t-0 sm:py-10"
+      style={{ '--i': index } as React.CSSProperties}
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-x-8 gap-y-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-slate-500">
+          <span className="font-mono font-medium text-slate-900">{submission.researchCode}</span>
+          <span aria-hidden="true">·</span>
+          <span>{RESEARCH_TYPE_LABEL[submission.researchType]}</span>
+          <span aria-hidden="true">·</span>
+          <span>Enviada el {formatDateTime(submission.submittedAt)}</span>
         </div>
-        <div className="min-w-0 flex-1">
-          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-            <span className="rounded-md bg-slate-100 px-2 py-1 font-mono text-[11px] font-bold tracking-wide text-slate-700">
-              {submission.researchCode}
-            </span>
-            <span className={badgeClass(status.variant)}>{status.label}</span>
-          </div>
-          <span className="block text-[11px] font-semibold text-slate-500">
-            {RESEARCH_TYPE_LABEL[submission.researchType]}
-          </span>
-          <h2 className="mt-1 break-words text-[16px] font-semibold leading-snug text-slate-900 sm:text-[17px]">
+        <span className={cn('text-[14px] font-medium', outcome.tone)}>{outcome.label}</span>
+      </div>
+
+      <h2 className="mt-3.5 max-w-[34ch] text-[22px] font-semibold leading-[1.2] tracking-[-0.02em] text-slate-900 sm:text-[26px]">
+        <button
+          type="button"
+          className="group border-0 bg-transparent p-0 text-left font-[inherit] text-inherit"
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => setOpen((value) => !value)}
+        >
+          <span className="break-words underline decoration-transparent decoration-1 underline-offset-[6px] transition-colors group-hover:decoration-slate-900">
             {submission.title}
-          </h2>
-          <p className="mt-1 text-[12px] text-slate-500">Enviado el {formatDateTime(submission.submittedAt)}</p>
-          {!isLeader && <p className="mt-1 text-[12px] text-slate-600">Liderada por {submission.leaderName}</p>}
-        </div>
-      </header>
-
-      {submission.comment && (
-        <div className="p-3 bg-slate-50 border border-slate-200 border-l-[3px] border-l-[#ef3e3a] rounded-md flex flex-col gap-1">
-          <span className="text-[10px] font-bold uppercase tracking-[0.07em] text-slate-500">Tu comentario</span>
-          <p className="text-[13px] text-slate-700 leading-relaxed">{submission.comment}</p>
-        </div>
-      )}
-
-      <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-md">
-        <div className="flex items-center justify-between gap-3 mb-2 text-slate-700 text-[12px]">
-          <span>Documentación enviada</span>
-          <strong className="text-[#ef3e3a]">{submission.documents.length}</strong>
-        </div>
-        <ul className="flex flex-col gap-2 list-none m-0 p-0">
-          {submission.documents.map((document) => {
-            const kind = documentKind(document);
-            return (
-              <li key={document.id} className="grid grid-cols-[2rem_minmax(0,1fr)] items-center gap-x-2 gap-y-2 border-t border-slate-200 pt-2">
-                <span className={cn('row-span-2 grid h-[34px] w-8 shrink-0 place-items-center rounded-[5px] border text-[9px] font-extrabold', FILE_KIND_CLASSES[kind])}>
-                  {kind}
-                </span>
-                <div className="flex min-w-0 flex-col gap-0.5">
-                  <strong className="truncate text-slate-900 text-[12px]">{document.name}</strong>
-                  <span className="text-slate-500 text-[10px]">{(document.sizeBytes / 1024 / 1024).toFixed(2)} MB</span>
-                </div>
-                <div className="col-start-2 row-start-2 flex min-w-0 items-center justify-end gap-1.5">
-                  <button
-                    className={btnClass('outline', 'min-h-[28px] px-2.5 py-1')}
-                    type="button"
-                    onClick={() => onView(document.id, document.name)}
-                  >
-                    Visualizar
-                  </button>
-                  <button
-                    className={btnClass('ghost', 'min-h-[28px] px-2 py-1')}
-                    type="button"
-                    title="Descargar documento"
-                    aria-label={`Descargar ${document.name}`}
-                    onClick={() => onDownload(document.id, document.name)}
-                  >
-                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                      <path d="M8 2.5V10.5M8 10.5L5 7.5M8 10.5L11 7.5M3 13.5H13" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  </button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-
-      <div
-        className={cn(
-          'flex flex-col items-start gap-1.5 px-3.5 py-3 border rounded-md',
-          submission.closureAnnexId
-            ? 'border-red-200 bg-red-50 text-[#b91c1c]'
-            : submission.approvalAnnexStatus === 'completed'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-              : 'border-slate-200 bg-slate-50 text-slate-700',
-        )}
-      >
-        <span className="text-[10px] font-bold uppercase tracking-[0.07em] opacity-75">
-          {submission.closureAnnexId
-            ? 'Anexo 13 · Resolución de anulación'
-            : APPROVAL_ANNEX_LABEL[submission.approvalAnnexNumber]}
-        </span>
-        <strong className="text-[12px]">
-          {submission.closureAnnexId
-            ? submission.closureAnnexDecision === 'expired'
-              ? 'Emitido: anulada por vencimiento del plazo de 30 días'
-              : 'Emitido: investigación anulada'
-            : submission.approvalAnnexStatus === 'completed'
-              ? 'Emitido: investigación aprobada'
-              : 'Pendiente de aprobación'}
-        </strong>
-        {(submission.approvalAnnexId || submission.closureAnnexId) && (
-          <button
-            className={btnClass('outline', 'min-h-[28px] px-2.5 py-1 text-[11.5px]')}
-            type="button"
-            onClick={() => onViewResolution(submission.closureAnnexId ?? submission.approvalAnnexId!)}
-          >
-            Ver resolución
-          </button>
-        )}
-        {submission.closureAnnexId && (
-          <span className="text-[11px] leading-relaxed">
-            Para una nueva revisión debes presentar la investigación desde el inicio.
           </span>
-        )}
-      </div>
+        </button>
+      </h2>
+      {!isLeader && <p className="mt-2 text-[13px] text-slate-500">Liderada por {submission.leaderName}</p>}
 
-      <div
-        className={cn(
-          'flex flex-col gap-1 px-3.5 py-3 rounded-md border text-[13px]',
-          submission.classificationStatus === 'cancelled'
-            ? 'border-red-200 bg-red-50 text-[#b91c1c]'
-            : submission.riskLevel
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-              : 'border-slate-200 bg-slate-50 text-slate-700',
-        )}
-      >
-        <span className="text-[10px] font-bold uppercase tracking-[0.07em] opacity-75">Estado de estratificación</span>
-        <p>{CLASSIFICATION_LABEL[submission.classificationStatus]}</p>
-        {submission.riskLevel && (
-          <strong>Tu investigación ha sido clasificada como: {RISK_LABEL[submission.riskLevel]}</strong>
-        )}
-      </div>
+      <ol className="m-0 mt-9 grid list-none grid-cols-2 gap-y-8 p-0 lg:grid-cols-4" aria-label="Recorrido de la investigación">
+        {stations.map((station, i) => (
+          <li key={station.name} className="relative min-w-0 pr-3">
+            {i < stations.length - 1 && (
+              <div
+                className={cn(
+                  'grow-x absolute left-8 right-2 top-[11px] hidden h-0.5 rounded-full lg:block',
+                  i < reachedUntil || (currentIndex === -1 && i < stations.length - 1) ? 'bg-slate-900' : 'bg-black/12',
+                )}
+                style={{ '--i': index * 2 + i } as React.CSSProperties}
+              />
+            )}
+            <Dot state={station.state} />
+            <p className={cn('mt-3.5 text-[15px] font-medium', station.state === 'todo' ? 'text-slate-500' : 'text-slate-900')}>
+              {station.name}
+              <span className="sr-only"> — {STATE_TEXT[station.state]}</span>
+            </p>
+            <p className={cn('mt-1 text-[13px] leading-snug', station.state === 'blocked' ? 'text-[#b91c1c]' : 'text-slate-500')}>
+              {station.sub}
+            </p>
+          </li>
+        ))}
+      </ol>
 
-      {submission.qualificationStatus && (
-        <div className={cn('flex flex-col items-start gap-2 p-3.5 border rounded-md text-[13px]', qualificationStyle)}>
-          <span className="text-[10px] font-bold uppercase tracking-[0.07em] opacity-75">Calificación</span>
-          <strong>{QUALIFICATION_LABEL[submission.qualificationStatus]}</strong>
-          {submission.qualificationObservations && (
-            <div className="w-full pt-2 border-t border-current/15">
-              <span className="text-[11px] font-bold opacity-80">Observaciones del calificador</span>
-              <p className="mt-1 leading-relaxed whitespace-pre-wrap">{submission.qualificationObservations}</p>
+      {open && (
+        <div
+          id={panelId}
+          className="animate-panel mt-9 grid gap-x-12 gap-y-8 rounded-2xl bg-black/[0.035] p-6 sm:p-8 lg:grid-cols-3"
+        >
+          <section className="min-w-0" aria-label="Estado">
+            <h3 className="mb-3 text-[13px] font-medium text-slate-500">Dónde está hoy</h3>
+            <p className="text-[15px] leading-relaxed text-slate-900">
+              {cancelled
+                ? CLASSIFICATION_LABEL.cancelled
+                : closed
+                  ? submission.closureAnnexDecision === 'expired'
+                    ? 'Anulada por vencimiento del plazo de 30 días.'
+                    : 'Investigación anulada por el evaluador.'
+                  : submission.qualificationStatus
+                    ? QUALIFICATION_LABEL[submission.qualificationStatus]
+                    : CLASSIFICATION_LABEL[submission.classificationStatus]}
+            </p>
+            {submission.riskLevel && (
+              <p className="mt-2 text-[14px] font-medium text-slate-900">Clasificada como: {RISK_LABEL[submission.riskLevel]}</p>
+            )}
+            {submission.qualificationObservations && (
+              <>
+                <h3 className="mb-2 mt-5 text-[13px] font-medium text-slate-500">Observaciones del calificador</h3>
+                <p className="whitespace-pre-wrap text-[14px] leading-relaxed text-slate-700">{submission.qualificationObservations}</p>
+              </>
+            )}
+            {submission.qualificationStatus === 'corrections-required' && submission.correctionDueAt && (
+              <div className="mt-5 flex flex-col gap-1">
+                <p className="text-[14px] font-medium text-amber-900">
+                  Fecha máxima: {new Date(submission.correctionDueAt).toLocaleString('es-EC')}
+                </p>
+                <p className="text-[13px] leading-relaxed text-slate-600">
+                  Si el plazo de 30 días vence sin tus correcciones, la investigación queda anulada mediante el Anexo 13 y
+                  deberás presentarla desde el inicio.
+                </p>
+              </div>
+            )}
+            {isLeader && submission.qualificationStatus === 'corrections-required' && (
+              <button className={btnClass('primary', 'mt-5')} onClick={onSubmitCorrections} type="button">
+                Subir informe de correcciones
+              </button>
+            )}
+            {isReviewed && (
+              <div className="mt-6">
+                <p className="text-[13px] text-slate-500">Calificación final</p>
+                <p className="text-[36px] font-semibold leading-none tracking-[-0.03em] text-slate-900 tabular-nums">
+                  {submission.grade?.toFixed(1)}
+                  <span className="ml-1 text-[15px] font-normal text-slate-500">/ 10</span>
+                </p>
+                {submission.reviewedAt && (
+                  <p className="mt-2 text-[12px] text-slate-500">Revisado el {formatDateTime(submission.reviewedAt)}</p>
+                )}
+                {submission.finalComment && (
+                  <p className="mt-3 text-[13px] leading-relaxed text-slate-700">
+                    <span className="text-slate-500">Comentario del evaluador: </span>
+                    {submission.finalComment}
+                  </p>
+                )}
+              </div>
+            )}
+          </section>
+
+          <section className="min-w-0" aria-label="Documentación">
+            <div className="mb-3 flex items-baseline justify-between gap-3">
+              <h3 className="text-[13px] font-medium text-slate-500">Documentación enviada</h3>
+              <span className="text-[12px] text-slate-500 tabular-nums">{submission.documents.length}</span>
             </div>
-          )}
-          {submission.qualificationStatus === 'corrections-required' && submission.correctionDueAt && (
-            <div className="flex flex-col gap-0.5">
-              <p className="text-[12px] font-semibold text-amber-900">
-                Fecha máxima: {new Date(submission.correctionDueAt).toLocaleString('es-EC')}
+            <ul className="m-0 flex list-none flex-col gap-3.5 p-0">
+              {submission.documents.map((document) => {
+                const kind = documentKind(document);
+                return (
+                  <li key={document.id} className="flex min-w-0 items-center gap-3">
+                    <span className={cn('grid h-[38px] w-[38px] shrink-0 place-items-center rounded-lg border bg-white text-[11px] font-medium', FILE_KIND_CLASSES[kind])}>
+                      {kind}
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate text-[14px] font-medium text-slate-900">{document.name}</span>
+                      <span className="text-[12px] text-slate-500 tabular-nums">{(document.sizeBytes / 1024 / 1024).toFixed(2)} MB</span>
+                    </span>
+                    <button className={btnClass('outline', 'min-h-[32px] px-2.5')} type="button" onClick={() => onView(document.id, document.name)}>
+                      Visualizar
+                    </button>
+                    <button
+                      className={btnClass('ghost', 'min-h-[32px] px-2')}
+                      type="button"
+                      title="Descargar documento"
+                      aria-label={`Descargar ${document.name}`}
+                      onClick={() => onDownload(document.id, document.name)}
+                    >
+                      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                        <path d="M8 2.5V10.5M8 10.5L5 7.5M8 10.5L11 7.5M3 13.5H13" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            {submission.comment && (
+              <p className="mt-5 text-[13px] leading-relaxed text-slate-500">Tu comentario: {submission.comment}</p>
+            )}
+          </section>
+
+          <section className="min-w-0" aria-label="Resolución">
+            <h3 className="mb-3 text-[13px] font-medium text-slate-500">
+              {closed ? 'Anexo 13 · Resolución de anulación' : APPROVAL_ANNEX_LABEL[submission.approvalAnnexNumber]}
+            </h3>
+            <p className="text-[15px] font-medium leading-snug text-slate-900">
+              {closed
+                ? submission.closureAnnexDecision === 'expired'
+                  ? 'Emitido: anulada por vencimiento del plazo de 30 días'
+                  : 'Emitido: investigación anulada'
+                : submission.approvalAnnexStatus === 'completed'
+                  ? 'Emitido: investigación aprobada'
+                  : 'Pendiente de aprobación'}
+            </p>
+            {(closed || cancelled) && (
+              <p className="mt-2.5 text-[13px] leading-relaxed text-slate-500">
+                Para una nueva revisión debes presentar la investigación desde el inicio.
               </p>
-              <p className="text-[11px] text-amber-800">
-                Si el plazo de 30 días vence sin tus correcciones, la investigación queda ANULADA mediante el Anexo 13 y
-                deberás presentarla desde el inicio.
-              </p>
-            </div>
-          )}
-          {isLeader && submission.qualificationStatus === 'corrections-required' && (
-            <button className={btnClass('primary')} onClick={onSubmitCorrections} type="button">
-              Subir informe de correcciones
-            </button>
-          )}
-        </div>
-      )}
-
-      {isReviewed && (
-        <div className="border-t border-slate-200 pt-3.5 flex flex-col gap-2.5">
-          <div className="flex items-baseline gap-2">
-            <span className="text-[12px] font-semibold text-slate-500">Calificación</span>
-            <span className="text-[28px] font-bold text-emerald-700 tabular-nums">
-              {submission.grade?.toFixed(1)}{' '}
-              <span className="text-[14px] text-slate-500 font-normal">/ 10</span>
-            </span>
-          </div>
-          {submission.reviewedAt && (
-            <p className="text-[12px] text-slate-500">Revisado el {formatDateTime(submission.reviewedAt)}</p>
-          )}
-          {submission.finalComment && (
-            <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-md flex flex-col gap-1">
-              <span className="text-[10px] font-bold uppercase tracking-[0.07em] text-emerald-700">
-                Comentario del evaluador
-              </span>
-              <p className="text-[13px] text-emerald-900 leading-relaxed">{submission.finalComment}</p>
-            </div>
-          )}
-        </div>
-      )}
-
-      {isLeader && !isReviewed && canModify && (
-        <div className="flex flex-wrap gap-2.5 pt-1">
-          <button className={btnClass('outline')} onClick={onEdit} type="button">
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-              <path d="M9.5 2.5l2 2-7 7H2.5v-2l7-7z" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            Gestionar documentos
-          </button>
-          <button className={btnClass('dangerOutline')} onClick={onDelete} type="button">
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-              <path d="M2.5 4h9M5.5 4V2.5h3V4M6 6.5v4M8 6.5v4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-              <rect x="3" y="4" width="8" height="8" rx="1" stroke="currentColor" strokeWidth="1.3" />
-            </svg>
-            Retirar investigación
-          </button>
+            )}
+            {(submission.approvalAnnexId || submission.closureAnnexId) && (
+              <button
+                className={btnClass('outline', 'mt-4')}
+                type="button"
+                onClick={() => onViewResolution(submission.closureAnnexId ?? submission.approvalAnnexId!)}
+              >
+                Ver resolución
+              </button>
+            )}
+            {isLeader && !isReviewed && canModify && (
+              <div className="mt-6 flex flex-wrap gap-2.5">
+                <button className={btnClass('outline')} onClick={onEdit} type="button">Gestionar documentos</button>
+                <button className={btnClass('dangerOutline')} onClick={onDelete} type="button">Retirar investigación</button>
+              </div>
+            )}
+          </section>
         </div>
       )}
     </article>
