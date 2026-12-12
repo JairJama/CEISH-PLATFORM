@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { FileTypeIcon } from '../../shared/components/common/FileTypeIcon';
-import { Link } from 'react-router-dom';
+import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   RISK_CATEGORY_LABELS,
   workflowService,
@@ -10,10 +9,10 @@ import { storageService } from '../../services/storage';
 import { DocumentModal } from '../../shared/components/DocumentModal';
 import { badgeClass, btnClass, pageLayout, spinnerClass } from '../../shared/components/common/ui';
 import { cn } from '../../utils/cn';
+import { CaseNav, DocRow, ListChevron, SideCard, listGrid } from '../../shared/components/common/CaseView';
 import { Annex27Form, ConflictForm } from './components/stratification/StratificationForms';
 
 type FilterMode = 'all' | 'pending' | 'completed';
-type WorkspaceTab = 'workflow' | 'documents' | 'history';
 
 interface ViewingDocument {
   url: string;
@@ -49,6 +48,20 @@ function taskStageMeta(task: StratificationTask): {
   }
 }
 
+/** Columnas «Avance» y «Estado» de la lista. */
+function listMeta(task: StratificationTask): {
+  step: string;
+  status: string;
+  variant: 'success' | 'warning' | 'danger' | 'info' | 'neutral';
+} {
+  const meta = taskStageMeta(task);
+  if (task.stage === 'done') {
+    return { step: 'Completada', status: meta.label.replace(' · Completada', ''), variant: 'success' };
+  }
+  if (ACTIONABLE_STAGES.has(task.stage)) return { step: meta.label, status: 'Tu turno', variant: 'warning' };
+  return { step: meta.label, status: meta.label, variant: meta.variant };
+}
+
 function stepState(
   task: StratificationTask,
   step: 1 | 2,
@@ -65,13 +78,6 @@ function stepState(
   if (task.stage === 'stratify') return 'active';
   return 'blocked';
 }
-
-const STEP_SHELL = {
-  done: 'border-emerald-200 bg-emerald-50/70 text-emerald-900',
-  active: 'border-[#ef3e3a]/50 bg-red-50/50 text-slate-900',
-  failed: 'border-red-200 bg-red-50 text-[#b91c1c]',
-  blocked: 'border-slate-200 bg-slate-50 text-slate-500',
-} as const;
 
 const STEP_BADGE = {
   done: 'bg-emerald-600 text-white',
@@ -91,7 +97,6 @@ function StratificationWorkspace({
   onStale: (message: string) => void;
   onOpenDocument: (doc: ViewingDocument) => void;
 }) {
-  const [tab, setTab] = useState<WorkspaceTab>('workflow');
   const [editingAnnex27, setEditingAnnex27] = useState(false);
   const [docError, setDocError] = useState<string | null>(null);
 
@@ -140,525 +145,255 @@ function StratificationWorkspace({
     }
   };
 
+  const steps = [
+    {
+      step: 1 as const,
+      title: 'Anexo 23 · Conflicto',
+      detail: { done: 'Sin conflicto firmado', active: 'Pendiente de firma', failed: 'Conflicto declarado', blocked: 'Pendiente de firma' },
+    },
+    {
+      step: 2 as const,
+      title: 'Anexo 27 · Riesgo',
+      detail: {
+        done:
+          (task.final_risk_level && RISK_CATEGORY_LABELS[task.final_risk_level]) ||
+          (task.proposed_risk_level && RISK_CATEGORY_LABELS[task.proposed_risk_level]) ||
+          'Riesgo definido',
+        active: 'Listo para completar',
+        failed: 'Estratificación anulada',
+        blocked: 'Bloqueado hasta el Paso 1',
+      },
+    },
+  ];
+
+  const viewProtocolDoc = (doc: StratificationTask['documents'][number]) =>
+    onOpenDocument({
+      url: storageService.getResearchDocumentRawUrl(doc.id),
+      downloadUrl: storageService.getResearchDocumentRawUrl(doc.id, true),
+      name: doc.document_name,
+      subtitle: `Documento del protocolo · ${task.research_code}`,
+    });
+  const viewAnnex = (annex: { id: string; title: string; name: string }) =>
+    onOpenDocument({
+      url: workflowService.getAnnexDocumentRawUrl(annex.id),
+      downloadUrl: workflowService.getAnnexDocumentRawUrl(annex.id, true),
+      name: annex.name,
+      subtitle: annex.title,
+    });
+
   return (
-    <div className="flex flex-col gap-4 min-w-0">
-      {/* Encabezado del expediente */}
-      <section className="p-5 bg-white border border-slate-200 rounded-xl shadow-xs flex flex-col gap-4">
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2 mb-1.5">
-              <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-extrabold tracking-[0.06em]">
-                {task.research_code}
-              </span>
-              <span className={badgeClass(meta.variant)}>{meta.label}</span>
-            </div>
-            <h2 className="text-[18px] sm:text-[20px] font-semibold text-slate-900 leading-snug">
-              {task.title}
-            </h2>
-            <p className="mt-1 text-[12px] text-slate-500">
-              Investigador: <strong className="text-slate-700 font-medium">{task.researcher_name}</strong> · {task.researcher_email}
-            </p>
+    <div className="flex flex-col gap-6 min-w-0">
+      <header className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2 mb-2">
+            <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[12px] text-slate-700">
+              {task.research_code}
+            </span>
+            <span className={badgeClass(meta.variant)}>{meta.label}</span>
           </div>
-
-          <Link
-            className={btnClass('outline', 'shrink-0 no-underline')}
-            to={`/evaluador/estratificacion/${task.submission_id}/cuestionario`}
-          >
-            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <path d="M3 3.5h10M3 8h10M3 12.5h6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-            </svg>
-            Observar cuestionario
-          </Link>
+          <h2 className="text-[22px] sm:text-[26px] font-semibold tracking-[-0.02em] text-slate-900 leading-tight">
+            {task.title}
+          </h2>
+          <p className="mt-1.5 text-[13px] text-slate-500">
+            Investigador: <strong className="text-slate-800 font-medium">{task.researcher_name}</strong> · {task.researcher_email}
+          </p>
         </div>
-
-        {/* Stepper visual del proceso */}
-        <div
-          className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-3 border-t border-slate-200"
-          aria-label="Progreso de estratificación"
+        <Link
+          className={btnClass('outline', 'shrink-0 no-underline')}
+          to={`/evaluador/estratificacion/${task.submission_id}/cuestionario`}
         >
-          {(
-            [
-              {
-                step: 1 as const,
-                title: 'Anexo 23 · Conflicto',
-                detail: {
-                  done: 'Sin conflicto firmado',
-                  active: 'Pendiente de firma',
-                  failed: 'Conflicto declarado',
-                  blocked: 'Pendiente de firma',
-                },
-              },
-              {
-                step: 2 as const,
-                title: 'Anexo 27 · Riesgo',
-                detail: {
-                  done:
-                    (task.final_risk_level && RISK_CATEGORY_LABELS[task.final_risk_level]) ||
-                    (task.proposed_risk_level && RISK_CATEGORY_LABELS[task.proposed_risk_level]) ||
-                    'Riesgo definido',
-                  active: 'Listo para completar',
-                  failed: 'Estratificación anulada',
-                  blocked: 'Bloqueado hasta el Paso 1',
-                },
-              },
-            ] as const
-          )
-            .map((item) => {
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="M3 3.5h10M3 8h10M3 12.5h6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+          </svg>
+          Observar cuestionario
+        </Link>
+      </header>
+
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_320px] gap-6 items-start">
+        <div className="flex flex-col gap-4 min-w-0">
+          <ol className="flex items-center gap-3 m-0 p-0 list-none text-[13px]" aria-label="Progreso de estratificación">
+            {steps.map((item, index) => {
               const state = stepState(task, item.step);
               return (
-                <div
-                  key={item.step}
-                  className={cn(
-                    'flex items-center gap-2.5 px-3 py-2.5 rounded-lg border text-[12px]',
-                    STEP_SHELL[state],
-                  )}
-                >
-                  <span
-                    className={cn(
-                      'inline-flex items-center justify-center w-6 h-6 rounded-full text-[11px] font-bold shrink-0',
-                      STEP_BADGE[state],
-                    )}
-                  >
-                    {state === 'done' ? '✓' : state === 'failed' ? '!' : item.step}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="font-semibold truncate">{item.title}</p>
-                    <p className="text-[11px] opacity-80 truncate">{item.detail[state]}</p>
-                  </div>
-                </div>
-              );
-            })}
-        </div>
-
-        {/* Pestañas del workspace */}
-        <div className="flex flex-wrap gap-1.5 pt-1 border-t border-slate-200" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'workflow'}
-            onClick={() => setTab('workflow')}
-            className={cn(
-              'px-3.5 py-2 rounded-lg text-[12px] font-semibold transition-colors',
-              tab === 'workflow'
-                ? 'bg-slate-900 text-white'
-                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
-            )}
-          >
-            Flujo de estratificación
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'documents'}
-            onClick={() => setTab('documents')}
-            className={cn(
-              'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-[12px] font-semibold transition-colors',
-              tab === 'documents'
-                ? 'bg-slate-900 text-white'
-                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
-            )}
-          >
-            Documentos y Word
-            <span
-              className={cn(
-                'px-1.5 py-0.5 rounded-full text-[10px] font-bold',
-                tab === 'documents' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700',
-              )}
-            >
-              {task.documents.length + generatedAnnexes.length}
-            </span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={tab === 'history'}
-            onClick={() => setTab('history')}
-            className={cn(
-              'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-[12px] font-semibold transition-colors',
-              tab === 'history'
-                ? 'bg-slate-900 text-white'
-                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
-            )}
-          >
-            Historial
-            <span
-              className={cn(
-                'px-1.5 py-0.5 rounded-full text-[10px] font-bold',
-                tab === 'history' ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700',
-              )}
-            >
-              {timeline.length}
-            </span>
-          </button>
-        </div>
-      </section>
-
-      {docError && (
-        <div className={pageLayout.alertError} role="alert">
-          {docError}
-        </div>
-      )}
-
-      {tab === 'workflow' && (
-        <>
-          {/* Acceso rápido a documentos del investigador mientras llena formularios */}
-          {task.documents.length > 0 && (
-            <section
-              className="p-4 bg-white border border-slate-200 rounded-xl shadow-xs flex flex-col gap-2.5"
-              aria-label="Material de referencia"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-[12px] font-bold text-slate-800 tracking-[0.04em]">
-                  Documentos del protocolo ({task.documents.length})
-                </h3>
-                <span className="text-[11px] text-slate-500">
-                  Abre cualquier archivo en el visor sin salir de esta pantalla
-                </span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {task.documents.map((doc) => {
-                  return (
-                    <div
-                      key={doc.id}
-                      className="flex items-center justify-between gap-2.5 px-3 py-2 rounded-lg border border-slate-200 bg-slate-50/70"
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <FileTypeIcon name={doc.document_name} className="h-7" />
-                        <span className="truncate text-[12px] font-medium text-slate-800" title={doc.document_name}>
-                          {doc.document_name}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-1 shrink-0">
-                        <button
-                          className={btnClass('outline', 'min-h-[26px] px-2 py-1 text-[11px]')}
-                          type="button"
-                          onClick={() =>
-                            onOpenDocument({
-                              url: storageService.getResearchDocumentRawUrl(doc.id),
-                              downloadUrl: storageService.getResearchDocumentRawUrl(doc.id, true),
-                              name: doc.document_name,
-                              subtitle: `Documento del protocolo · ${task.research_code}`,
-                            })
-                          }
-                        >
-                          Ver
-                        </button>
-                        <button
-                          className={btnClass('ghost', 'min-h-[26px] px-2 py-1')}
-                          type="button"
-                          aria-label={`Descargar ${doc.document_name}`}
-                          title="Descargar"
-                          onClick={() =>
-                            void handleDownload(
-                              storageService.getResearchDocumentRawUrl(doc.id, true),
-                              doc.document_name,
-                            )
-                          }
-                        >
-                          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                            <path d="M8 2.5V10.5M8 10.5L5 7.5M8 10.5L11 7.5M3 13.5H13" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                          </svg>
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-          )}
-
-          {task.stage === 'cancelled' ? (
-            <div className="p-5 rounded-xl bg-red-50 border border-red-200 text-[#b91c1c] text-[13px]">
-              <strong>Investigación cancelada</strong>
-              <p className="mt-1">Esta investigación fue cancelada por administración y no admite más acciones.</p>
-            </div>
-          ) : task.stage === 'conflicted' ? (
-            <div className="p-5 rounded-xl bg-red-50 border border-red-200 text-[#b91c1c] text-[13px]">
-              <strong>Conflicto de interés registrado</strong>
-              <p className="mt-1">Declaraste un conflicto de interés en el Anexo 23. La investigación está esperando reasignación por administración.</p>
-            </div>
-          ) : task.stage === 'conflict' ? (
-            <ConflictForm task={task} onSaved={onSaved} onStale={onStale} />
-          ) : task.stage === 'stratify' ? (
-            <Annex27Form task={task} onSaved={onSaved} onStale={onStale} />
-          ) : (
-            <div className="flex flex-col gap-4">
-              <section className="p-5 sm:p-6 rounded-xl bg-white border border-emerald-200 shadow-xs flex flex-col gap-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <span className={badgeClass('success')}>Estratificación completada</span>
-                    <h3 className="mt-2 text-[17px] font-semibold text-slate-900">
-                      Resultado: {task.final_risk_level ? RISK_CATEGORY_LABELS[task.final_risk_level] : 'Riesgo definido'}
-                    </h3>
-                    <p className="mt-1 text-[12px] text-slate-600">
-                      El Anexo 27 fue registrado y el expediente pasó a la etapa de Calificación ética, contigo
-                      como evaluador.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    className={btnClass('outline')}
-                    onClick={() => setEditingAnnex27((value) => !value)}
-                  >
-                    {editingAnnex27 ? 'Ocultar edición del Anexo 27' : 'Editar Anexo 27'}
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-slate-200 text-[12px]">
-                  <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
-                    <span className="text-[10px] font-bold tracking-[0.05em] text-slate-500">Tipo de estudio</span>
-                    <p className="mt-1 font-semibold text-slate-900">
-                      {task.annex_27_data?.researchType || 'No registrado'}
-                    </p>
-                  </div>
-                  <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
-                    <span className="text-[10px] font-bold tracking-[0.05em] text-slate-500">Lugar</span>
-                    <p className="mt-1 font-semibold text-slate-900">
-                      {task.annex_27_data?.location || 'No especificado'}
-                    </p>
-                  </div>
-                  <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
-                    <span className="text-[10px] font-bold tracking-[0.05em] text-slate-500">Documentos Word</span>
-                    <p className="mt-1 font-semibold text-slate-900">
-                      {generatedAnnexes.length} anexo(s) listos
-                    </p>
-                  </div>
-                </div>
-
-                {generatedAnnexes.length > 0 && (
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    {generatedAnnexes.map((annex) => (
-                      <button
-                        key={annex.id}
-                        type="button"
-                        className={btnClass('outline', 'min-h-[32px]')}
-                        onClick={() =>
-                          onOpenDocument({
-                            url: workflowService.getAnnexDocumentRawUrl(annex.id),
-                            downloadUrl: workflowService.getAnnexDocumentRawUrl(annex.id, true),
-                            name: annex.name,
-                            subtitle: annex.title,
-                          })
-                        }
-                      >
-                        Visualizar {annex.name.split('-').slice(0, 2).join(' ')}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </section>
-
-              {editingAnnex27 && <Annex27Form task={task} onSaved={onSaved} onStale={onStale} />}
-            </div>
-          )}
-        </>
-      )}
-
-      {tab === 'documents' && (
-        <div className="grid grid-cols-1 gap-4">
-          <section className="p-5 bg-white border border-slate-200 rounded-xl shadow-xs flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h3 className="text-[15px] font-semibold text-slate-900">
-                  Documentos enviados por el investigador
-                </h3>
-                <p className="text-[12px] text-slate-500">
-                  Visualiza en línea o descarga los archivos del protocolo original.
-                </p>
-              </div>
-              <span className={badgeClass('neutral')}>{task.documents.length} archivo(s)</span>
-            </div>
-
-            {task.documents.length === 0 ? (
-              <p className="text-[13px] text-slate-500 py-2">No hay archivos adjuntos.</p>
-            ) : (
-              <ul className="flex flex-col gap-2 list-none m-0 p-0">
-                {task.documents.map((doc) => {
-                  return (
+                <Fragment key={item.step}>
+                  {index > 0 && (
                     <li
-                      key={doc.id}
-                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-lg border border-slate-200 bg-slate-50/70"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <FileTypeIcon name={doc.document_name} />
-                        <div className="min-w-0">
-                          <p className="text-[13px] font-semibold text-slate-900 truncate">{doc.document_name}</p>
-                          <p className="text-[11px] text-slate-500">
-                            {(Number(doc.size_bytes) / 1024 / 1024).toFixed(2)} MB
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <button
-                          className={btnClass('outline', 'min-h-[30px]')}
-                          type="button"
-                          onClick={() =>
-                            onOpenDocument({
-                              url: storageService.getResearchDocumentRawUrl(doc.id),
-                              downloadUrl: storageService.getResearchDocumentRawUrl(doc.id, true),
-                              name: doc.document_name,
-                              subtitle: `Documento del protocolo · ${task.research_code}`,
-                            })
-                          }
-                        >
-                          Visualizar
-                        </button>
-                        <button
-                          className={btnClass('primary', 'min-h-[30px]')}
-                          type="button"
-                          onClick={() =>
-                            void handleDownload(
-                              storageService.getResearchDocumentRawUrl(doc.id, true),
-                              doc.document_name,
-                            )
-                          }
-                        >
-                          Descargar
-                        </button>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
-
-          <section className="p-5 bg-white border border-slate-200 rounded-xl shadow-xs flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h3 className="text-[15px] font-semibold text-slate-900">
-                  Documentos Word generados (Anexos)
-                </h3>
-                <p className="text-[12px] text-slate-500">
-                  Se generan automáticamente al firmar el Anexo 23 o completar el Anexo 27.
-                </p>
-              </div>
-              <span className={badgeClass(generatedAnnexes.length > 0 ? 'success' : 'neutral')}>
-                {generatedAnnexes.length} emitido(s)
-              </span>
-            </div>
-
-            {generatedAnnexes.length === 0 ? (
-              <p className="text-[13px] text-slate-500 py-2">
-                Todavía no hay anexos generados. Completa el Paso 1 (Anexo 23) para emitir el primer documento.
-              </p>
-            ) : (
-              <ul className="flex flex-col gap-2 list-none m-0 p-0">
-                {generatedAnnexes.map((annex) => (
-                  <li
-                    key={annex.id}
-                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-lg border border-red-200 bg-red-50/40"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="px-2 py-1 rounded border border-indigo-200 bg-indigo-50 text-[10px] font-extrabold text-indigo-700 shrink-0">
-                        DOCX
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-[13px] font-semibold text-slate-900 truncate">{annex.title}</p>
-                        <p className="text-[11px] text-slate-500 truncate">{annex.name}</p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        className={btnClass('outline', 'min-h-[30px]')}
-                        type="button"
-                        onClick={() =>
-                          onOpenDocument({
-                            url: workflowService.getAnnexDocumentRawUrl(annex.id),
-                            downloadUrl: workflowService.getAnnexDocumentRawUrl(annex.id, true),
-                            name: annex.name,
-                            subtitle: annex.title,
-                          })
-                        }
-                      >
-                        Visualizar
-                      </button>
-                      <button
-                        className={btnClass('primary', 'min-h-[30px]')}
-                        type="button"
-                        onClick={() =>
-                          void handleDownload(
-                            workflowService.getAnnexDocumentRawUrl(annex.id, true),
-                            annex.name,
-                          )
-                        }
-                      >
-                        Descargar
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        </div>
-      )}
-
-      {tab === 'history' && (
-        <section className="p-5 bg-white border border-slate-200 rounded-xl shadow-xs flex flex-col gap-3.5">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h3 className="text-[15px] font-semibold text-slate-900">
-                Historial de estratificación
-              </h3>
-              <p className="text-[12px] text-slate-500">
-                Cada declaración de conflicto y cada estratificación queda con su fecha y hora.
-              </p>
-            </div>
-            <span className={badgeClass('neutral')}>{timeline.length} registro(s)</span>
-          </div>
-
-          {timeline.length === 0 ? (
-            <p className="text-[13px] text-slate-500 py-3">
-              Todavía no hay movimientos registrados en este expediente.
-            </p>
-          ) : (
-            <ol className="flex flex-col gap-0 list-none m-0 p-0">
-              {timeline.map((item, index) => (
-                <li key={item.id} className="flex gap-3">
-                  <div className="flex flex-col items-center shrink-0">
+                      aria-hidden="true"
+                      className={cn('h-0.5 flex-1 min-w-6 rounded', state === 'blocked' ? 'bg-slate-200' : 'bg-emerald-500')}
+                    />
+                  )}
+                  <li className={cn('flex items-center gap-2.5 min-w-0', state === 'blocked' && 'text-slate-500')}>
                     <span
                       className={cn(
-                        'mt-1.5 w-2.5 h-2.5 rounded-full',
-                        item.tone === 'success'
-                          ? 'bg-emerald-500'
-                          : item.tone === 'danger'
-                            ? 'bg-[#ef3e3a]'
-                            : 'bg-slate-300',
+                        'inline-flex items-center justify-center w-[26px] h-[26px] rounded-full text-[12px] font-bold shrink-0',
+                        STEP_BADGE[state],
                       )}
-                    />
-                    {index < timeline.length - 1 && <span className="flex-1 w-px bg-slate-200" />}
+                    >
+                      {state === 'done' ? '✓' : state === 'failed' ? '!' : item.step}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block font-semibold truncate">{item.title}</span>
+                      <span className="block text-[11.5px] text-slate-500 truncate">{item.detail[state]}</span>
+                    </span>
+                  </li>
+                </Fragment>
+              );
+            })}
+          </ol>
+
+          {docError && (
+            <div className={pageLayout.alertError} role="alert">
+              {docError}
+            </div>
+          )}
+
+            {task.stage === 'cancelled' ? (
+              <div className="p-5 rounded-xl bg-red-50 border border-red-200 text-[#b91c1c] text-[13px]">
+                <strong>Investigación cancelada</strong>
+                <p className="mt-1">Esta investigación fue cancelada por administración y no admite más acciones.</p>
+              </div>
+            ) : task.stage === 'conflicted' ? (
+              <div className="p-5 rounded-xl bg-red-50 border border-red-200 text-[#b91c1c] text-[13px]">
+                <strong>Conflicto de interés registrado</strong>
+                <p className="mt-1">Declaraste un conflicto de interés en el Anexo 23. La investigación está esperando reasignación por administración.</p>
+              </div>
+            ) : task.stage === 'conflict' ? (
+              <ConflictForm task={task} onSaved={onSaved} onStale={onStale} />
+            ) : task.stage === 'stratify' ? (
+              <Annex27Form task={task} onSaved={onSaved} onStale={onStale} />
+            ) : (
+              <div className="flex flex-col gap-4">
+                <section className="p-5 sm:p-6 rounded-xl bg-white border border-emerald-200 shadow-xs flex flex-col gap-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <span className={badgeClass('success')}>Estratificación completada</span>
+                      <h3 className="mt-2 text-[17px] font-semibold text-slate-900">
+                        Resultado: {task.final_risk_level ? RISK_CATEGORY_LABELS[task.final_risk_level] : 'Riesgo definido'}
+                      </h3>
+                      <p className="mt-1 text-[12px] text-slate-600">
+                        El Anexo 27 fue registrado y el expediente pasó a la etapa de Calificación ética, contigo
+                        como evaluador.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      className={btnClass('outline')}
+                      onClick={() => setEditingAnnex27((value) => !value)}
+                    >
+                      {editingAnnex27 ? 'Ocultar edición del Anexo 27' : 'Editar Anexo 27'}
+                    </button>
                   </div>
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 flex-1 pb-4">
-                    <div className="min-w-0">
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-slate-200 text-[12px]">
+                    <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
+                      <span className="text-[10px] font-bold tracking-[0.05em] text-slate-500">Tipo de estudio</span>
+                      <p className="mt-1 font-semibold text-slate-900">
+                        {task.annex_27_data?.researchType || 'No registrado'}
+                      </p>
+                    </div>
+                    <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
+                      <span className="text-[10px] font-bold tracking-[0.05em] text-slate-500">Lugar</span>
+                      <p className="mt-1 font-semibold text-slate-900">
+                        {task.annex_27_data?.location || 'No especificado'}
+                      </p>
+                    </div>
+                    <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
+                      <span className="text-[10px] font-bold tracking-[0.05em] text-slate-500">Documentos Word</span>
+                      <p className="mt-1 font-semibold text-slate-900">
+                        {generatedAnnexes.length} anexo(s) listos
+                      </p>
+                    </div>
+                  </div>
+
+                  {generatedAnnexes.length > 0 && (
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {generatedAnnexes.map((annex) => (
+                        <button
+                          key={annex.id}
+                          type="button"
+                          className={btnClass('outline', 'min-h-[32px]')}
+                          onClick={() =>
+                            onOpenDocument({
+                              url: workflowService.getAnnexDocumentRawUrl(annex.id),
+                              downloadUrl: workflowService.getAnnexDocumentRawUrl(annex.id, true),
+                              name: annex.name,
+                              subtitle: annex.title,
+                            })
+                          }
+                        >
+                          Visualizar {annex.name.split('-').slice(0, 2).join(' ')}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </section>
+
+                {editingAnnex27 && <Annex27Form task={task} onSaved={onSaved} onStale={onStale} />}
+              </div>
+            )}
+        </div>
+
+        <aside className="flex flex-col gap-4 min-w-0" aria-label="Expediente">
+          <SideCard title="Expediente">
+            {task.documents.length === 0 && generatedAnnexes.length === 0 ? (
+              <p className="text-[13px] text-slate-500">No hay archivos adjuntos.</p>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {task.documents.map((doc) => (
+                  <DocRow
+                    key={doc.id}
+                    name={doc.document_name}
+                    caption="Protocolo"
+                    onView={() => viewProtocolDoc(doc)}
+                    onDownload={() =>
+                      void handleDownload(storageService.getResearchDocumentRawUrl(doc.id, true), doc.document_name)
+                    }
+                  />
+                ))}
+                {generatedAnnexes.map((annex) => (
+                  <DocRow
+                    key={annex.id}
+                    name={annex.name}
+                    caption={annex.title}
+                    onView={() => viewAnnex(annex)}
+                    onDownload={() =>
+                      void handleDownload(workflowService.getAnnexDocumentRawUrl(annex.id, true), annex.name)
+                    }
+                  />
+                ))}
+              </div>
+            )}
+          </SideCard>
+
+          <SideCard title="Historial">
+            {timeline.length === 0 ? (
+              <p className="text-[13px] text-slate-500">Aún no hay movimientos en este caso.</p>
+            ) : (
+              <ol className="flex flex-col list-none m-0 p-0">
+                {timeline.map((item, index) => (
+                  <li key={item.id} className="flex gap-3">
+                    <div className="flex flex-col items-center shrink-0">
+                      <span
+                        className={cn(
+                          'mt-1.5 w-2.5 h-2.5 rounded-full',
+                          item.tone === 'success' ? 'bg-emerald-500' : item.tone === 'danger' ? 'bg-[#ef3e3a]' : 'bg-slate-300',
+                        )}
+                      />
+                      {index < timeline.length - 1 && <span className="flex-1 w-px bg-slate-200" />}
+                    </div>
+                    <div className="min-w-0 pb-4">
                       <strong className="block text-[13px] text-slate-900">{item.label}</strong>
                       <span className="block text-[11.5px] text-slate-500">
                         {item.detail} · {new Date(item.at).toLocaleString('es-EC')}
                       </span>
                     </div>
-                    {item.annexId && (
-                      <button
-                        type="button"
-                        className={btnClass('outline', 'min-h-[28px] px-2.5 py-1 text-[11.5px] shrink-0')}
-                        onClick={() =>
-                          onOpenDocument({
-                            url: workflowService.getAnnexDocumentRawUrl(item.annexId!),
-                            downloadUrl: workflowService.getAnnexDocumentRawUrl(item.annexId!, true),
-                            name: `${item.label}.docx`,
-                            subtitle: `${item.detail} · ${task.research_code}`,
-                          })
-                        }
-                      >
-                        Visualizar
-                      </button>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ol>
-          )}
-        </section>
-      )}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </SideCard>
+        </aside>
+      </div>
     </div>
   );
 }
@@ -669,7 +404,7 @@ export function StratificationDashboard() {
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<FilterMode>('all');
   const [search, setSearch] = useState('');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
   const [viewingDoc, setViewingDoc] = useState<ViewingDocument | null>(null);
   // Aviso que sobrevive a la recarga cuando el otro miembro ya movió el caso.
   const [staleNotice, setStaleNotice] = useState<string | null>(null);
@@ -708,24 +443,33 @@ export function StratificationDashboard() {
     });
   }, [filter, search, tasks]);
 
-  const selectedTask = useMemo(() => {
-    if (!filteredTasks.length) return null;
-    return filteredTasks.find((t) => t.id === selectedId) ?? filteredTasks[0];
-  }, [filteredTasks, selectedId]);
+  // El caso abierto vive en la URL (?caso=id): el botón Atrás vuelve a la lista.
+  const selectedId = searchParams.get('caso');
+  const selectedTask = loading ? null : (tasks.find((t) => t.id === selectedId) ?? null);
+  const openCase = (id: string) => setSearchParams({ caso: id });
+  const closeCase = () => setSearchParams({});
+  const navList = selectedTask && filteredTasks.some((t) => t.id === selectedTask.id) ? filteredTasks : tasks;
+  const navIndex = selectedTask ? navList.findIndex((t) => t.id === selectedTask.id) : -1;
+  const goTo = (offset: number) => {
+    const target = navList[navIndex + offset];
+    if (target) openCase(target.id);
+  };
 
   return (
     <div className={pageLayout.root}>
-      <div className={pageLayout.header}>
-        <div>
-          <span className={pageLayout.kicker}>ESPACIO CEISH</span>
-          <h1 className={pageLayout.title}>Anexos y estratificación</h1>
-          <p className={pageLayout.subtitle}>
-            {counts.pending} esperan tu acción · {counts.completed} clasificadas
-          </p>
+      {!selectedTask && (
+        <div className={pageLayout.header}>
+          <div>
+            <span className={pageLayout.kicker}>ESPACIO CEISH</span>
+            <h1 className={pageLayout.title}>Anexos y estratificación</h1>
+            <p className={pageLayout.subtitle}>
+              {counts.pending} esperan tu acción · {counts.completed} clasificadas
+            </p>
+          </div>
         </div>
-      </div>
+      )}
 
-      <div className={pageLayout.body}>
+      <div className={cn(pageLayout.body, selectedTask && 'pt-5 lg:pt-8')}>
         {error && (
           <div className={pageLayout.alertError} role="alert">
             {error}
@@ -763,16 +507,32 @@ export function StratificationDashboard() {
               Las nuevas investigaciones asignadas por el sistema aparecerán aquí automáticamente.
             </p>
           </div>
+        ) : selectedTask ? (
+          <>
+            <CaseNav
+              position={navIndex + 1}
+              total={navList.length}
+              onBack={closeCase}
+              onPrev={navIndex > 0 ? () => goTo(-1) : undefined}
+              onNext={navIndex < navList.length - 1 ? () => goTo(1) : undefined}
+            />
+            <StratificationWorkspace
+              key={selectedTask.id}
+              task={selectedTask}
+              onSaved={reload}
+              onStale={setStaleNotice}
+              onOpenDocument={setViewingDoc}
+            />
+          </>
         ) : (
           <>
-            {/* Barra de filtros y búsqueda */}
-            <div className="flex flex-wrap items-center justify-between gap-3 p-3 bg-white border border-slate-200 rounded-xl shadow-xs">
-              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filtrar investigaciones">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-1 p-1 rounded-[10px] bg-slate-100" role="group" aria-label="Filtrar investigaciones">
                 {(
                   [
-                    { key: 'all', label: `Todas (${counts.all})` },
-                    { key: 'pending', label: `Mi turno (${counts.pending})` },
-                    { key: 'completed', label: `Completadas (${counts.completed})` },
+                    { key: 'all', label: 'Todas', count: counts.all },
+                    { key: 'pending', label: 'Mi turno', count: counts.pending },
+                    { key: 'completed', label: 'Completadas', count: counts.completed },
                   ] as const
                 ).map((item) => (
                   <button
@@ -780,13 +540,13 @@ export function StratificationDashboard() {
                     type="button"
                     onClick={() => setFilter(item.key)}
                     className={cn(
-                      'px-3 py-1.5 rounded-lg text-[12px] font-semibold transition-colors',
+                      'px-3.5 py-1.5 rounded-lg text-[13px] font-semibold transition-colors',
                       filter === item.key
-                        ? 'bg-[#ef3e3a] text-white shadow-xs'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900',
+                        ? 'bg-white text-slate-900 shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900',
                     )}
                   >
-                    {item.label}
+                    {item.label} <span className="font-medium opacity-60">{item.count}</span>
                   </button>
                 ))}
               </div>
@@ -795,7 +555,8 @@ export function StratificationDashboard() {
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Buscar por código, título o investigador..."
-                className="w-full sm:w-[290px] h-9 px-3 border border-slate-300 rounded-lg bg-slate-50 text-[12.5px] text-slate-900 outline-none focus:bg-white focus:border-[#ef3e3a] focus:ring-2 focus:ring-[#ef3e3a]/15 placeholder:text-slate-400"
+                aria-label="Buscar investigaciones"
+                className="w-full sm:w-[320px] h-10 px-3 border border-slate-300 rounded-[10px] bg-white text-[13px] text-slate-900 outline-none focus:border-[#ef3e3a] focus:ring-2 focus:ring-[#ef3e3a]/15 placeholder:text-slate-400"
               />
             </div>
 
@@ -807,74 +568,63 @@ export function StratificationDashboard() {
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] gap-5 items-start">
-                {/* Bandeja izquierda */}
-                <aside className="flex flex-col gap-2.5 lg:sticky lg:top-4" aria-label="Listado de investigaciones">
-                  {filteredTasks.map((task) => {
-                    const meta = taskStageMeta(task);
-                    const active = selectedTask?.id === task.id;
-                    return (
-                      <button
-                        key={task.id}
-                        type="button"
-                        onClick={() => setSelectedId(task.id)}
-                        className={cn(
-                          'w-full text-left p-4 rounded-xl border transition-all flex flex-col gap-2',
-                          active
-                            ? 'bg-white border-[#ef3e3a] ring-2 ring-[#ef3e3a]/15 shadow-sm'
-                            : 'bg-white border-slate-200 hover:border-slate-300 hover:shadow-xs',
-                        )}
-                      >
-                        <div className="flex w-full min-w-0 flex-wrap items-start justify-between gap-x-2 gap-y-1">
-                          <span className="shrink-0 text-[10px] font-extrabold tracking-[0.06em] text-slate-500 uppercase">
-                            {task.research_code}
-                          </span>
-                          <span className={badgeClass(meta.variant, 'max-w-full whitespace-normal break-words text-left leading-tight')}>
-                            {meta.label}
-                          </span>
-                        </div>
-                        <p className="text-[13.5px] font-semibold text-slate-900 line-clamp-2 leading-snug">
-                          {task.title}
-                        </p>
-                        <p className="text-[11.5px] text-slate-500 truncate">{task.researcher_name}</p>
-                        <div className="flex items-center gap-1.5 pt-1">
-                          {([1, 2] as const)
-                            .map((step) => {
-                              const state = stepState(task, step);
-                              return (
-                                <span
-                                  key={step}
-                                  className={cn(
-                                    'h-1.5 flex-1 rounded-full',
-                                    state === 'done'
-                                      ? 'bg-emerald-500'
-                                      : state === 'active'
-                                        ? 'bg-amber-400'
-                                        : state === 'failed'
-                                          ? 'bg-[#ef3e3a]'
-                                          : 'bg-slate-200',
-                                  )}
-                                  title={`Paso ${step}`}
-                                />
-                              );
-                            })}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </aside>
-
-                {/* Espacio de trabajo derecho */}
-                {selectedTask && (
-                  <StratificationWorkspace
-                    key={selectedTask.id}
-                    task={selectedTask}
-                    onSaved={reload}
-                    onStale={setStaleNotice}
-                    onOpenDocument={setViewingDoc}
-                  />
-                )}
-              </div>
+              <section className="bg-white border border-slate-200 rounded-xl overflow-hidden" aria-label="Listado de investigaciones">
+                <div className={cn('hidden lg:grid gap-5 px-6 py-3 border-b border-slate-200 text-[11px] font-semibold uppercase tracking-[0.05em] text-slate-500', listGrid)}>
+                  <span>Código</span>
+                  <span>Investigación</span>
+                  <span>Avance</span>
+                  <span>Estado</span>
+                  <span />
+                </div>
+                {filteredTasks.map((task) => {
+                  const meta = listMeta(task);
+                  return (
+                    <button
+                      key={task.id}
+                      type="button"
+                      onClick={() => openCase(task.id)}
+                      className={cn(
+                        'group grid w-full text-left items-center gap-x-5 gap-y-1 px-4 sm:px-6 py-4 border-t border-slate-100 first:border-t-0 hover:bg-slate-50 transition-colors grid-cols-[minmax(0,1fr)_auto]',
+                        listGrid,
+                      )}
+                    >
+                      <span className="hidden lg:block font-mono text-[12.5px] text-slate-500">{task.research_code}</span>
+                      <span className="min-w-0">
+                        <span className="block lg:hidden font-mono text-[11.5px] text-slate-500">{task.research_code}</span>
+                        <span className="block text-[14.5px] font-semibold text-slate-900 leading-snug">{task.title}</span>
+                        <span className="block text-[12.5px] text-slate-500 mt-0.5">{task.researcher_name}</span>
+                      </span>
+                      <span className="hidden lg:flex flex-col gap-1.5">
+                        <span className="flex gap-1">
+                          {([1, 2] as const).map((step) => {
+                            const state = stepState(task, step);
+                            return (
+                              <span
+                                key={step}
+                                className={cn(
+                                  'h-1 flex-1 rounded-full',
+                                  state === 'done'
+                                    ? 'bg-emerald-500'
+                                    : state === 'active'
+                                      ? 'bg-amber-400'
+                                      : state === 'failed'
+                                        ? 'bg-[#ef3e3a]'
+                                        : 'bg-slate-200',
+                                )}
+                              />
+                            );
+                          })}
+                        </span>
+                        <span className="text-[11.5px] text-slate-500">{meta.step}</span>
+                      </span>
+                      <span>
+                        <span className={badgeClass(meta.variant)}>{meta.status}</span>
+                      </span>
+                      <ListChevron />
+                    </button>
+                  );
+                })}
+              </section>
             )}
           </>
         )}
