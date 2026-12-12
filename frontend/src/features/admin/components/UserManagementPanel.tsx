@@ -126,7 +126,7 @@ export function UserManagementPanel() {
 
   const matches = (user: ManagedUser) =>
     (!roleFilter || user.role === roleFilter) &&
-    (!statusFilter || user.is_active === (statusFilter === 'active')) &&
+    (!statusFilter || user.status === (statusFilter === 'active' ? 'active' : 'deleted')) &&
     `${user.name} ${user.email}`.toLocaleLowerCase('es').includes(search.trim().toLocaleLowerCase('es'));
   const visibleUsers = users?.filter(matches);
 
@@ -199,8 +199,8 @@ export function UserManagementPanel() {
             <select className={modalLayout.input} aria-labelledby="status-filter-label" value={statusFilter}
               onChange={(event) => { resetAction(); setStatusFilter(event.target.value); }} disabled={saving}>
               <option value="">Todos los estados</option>
-              <option value="active">Activas</option>
-              <option value="inactive">De baja</option>
+              <option value="active">Activos</option>
+              <option value="inactive">Eliminados</option>
             </select>
           </label>
         </div>
@@ -235,7 +235,7 @@ export function UserManagementPanel() {
                     </div>
                     <div className="flex flex-wrap items-center gap-2 text-[13px] text-slate-700">
                       <span className="inline-block w-[104px] shrink-0">{isRole(user.role) ? ROLE_LABELS[user.role] : user.role}</span>
-                      <span className={badgeClass(user.is_active ? 'success' : 'neutral')}>{user.is_active ? 'Activa' : 'De baja'}</span>
+                      <span className={badgeClass(user.status === 'active' ? 'success' : 'neutral')}>{user.status === 'active' ? 'Activo' : 'Eliminado'}</span>
                     </div>
                     <div className="flex flex-wrap gap-2 sm:justify-end">
                       <button className={btnClass()} type="button" aria-expanded={expanded === 'edit'}

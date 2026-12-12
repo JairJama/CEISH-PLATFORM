@@ -94,22 +94,15 @@ export interface RegistrationRequestItem {
 /** Etapa que decide el servidor; el cliente solo dibuja la pantalla. */
 export type StratificationStage =
   | 'cancelled'
-  | 'withdrawn'
   | 'conflict'
   | 'conflicted'
-  | 'waiting-peer-conflict'
   | 'stratify'
-  | 'waiting-stratification'
-  | 'agreement'
-  | 'waiting-agreement'
   | 'done';
 
 export interface Annex23HistoryItem {
   id: string;
   member_name: string;
   has_conflict: boolean;
-  declaration_round: number;
-  round_number: number | null;
   created_at: string;
 }
 
@@ -117,30 +110,15 @@ export interface Annex27HistoryItem {
   id: string;
   status: string;
   risk_category: RiskLevel | null;
-  superseded_reason: string | null;
   created_at: string;
   completed_at: string | null;
-}
-
-export interface StratificationPeer {
-  id: string;
-  name: string;
-  email: string;
-  round_number: number;
-  has_conflict: boolean | null;
-  agreement: 'agree' | 'disagree' | null;
 }
 
 export interface StratificationTask {
   id: string;
   submission_id: string;
   stratifier_id: string;
-  round_number: number;
-  assignment_status: 'active' | 'withdrawn';
-  conflict_round: number;
   risk_level: RiskLevel | null;
-  agreement: 'agree' | 'disagree' | null;
-  agreement_at: string | null;
   assigned_at: string;
   decided_at: string | null;
   stage: StratificationStage;
@@ -167,7 +145,6 @@ export interface StratificationTask {
   annex_27_status: string | null;
   annex_27_data: Partial<Annex27StoredData> | null;
   annex_27_history: Annex27HistoryItem[];
-  peer: StratificationPeer | null;
 }
 
 export type QualificationStatus =
@@ -195,10 +172,6 @@ export interface QualificationTask {
   submission_id: string;
   qualifier_id: string;
   qualifier_name: string;
-  second_qualifier_id: string | null;
-  second_qualifier_name: string | null;
-  is_second_evaluator: boolean;
-  peer_name: string | null;
   status: QualificationStatus;
   current_cycle: number;
   research_code: string;
@@ -268,17 +241,10 @@ export interface AdminResearchItem {
   stratifier_name: string | null;
   stratifier_email: string | null;
   stratification_decided_at: string | null;
-  second_stratifier_id: string | null;
-  second_stratifier_name: string | null;
-  second_stratifier_email: string | null;
-  second_stratifier_agreement: 'agree' | 'disagree' | null;
   qualification_status: QualificationStatus | null;
   qualifier_id: string | null;
   qualifier_name: string | null;
   qualifier_email: string | null;
-  second_qualifier_id: string | null;
-  second_qualifier_name: string | null;
-  second_qualifier_email: string | null;
   annexes: Array<{
     id: string;
     annexNumber: 11 | 12 | 13 | 23 | 27;
@@ -355,11 +321,6 @@ export const workflowService = {
 
   getAnnexDocumentRawUrl(id: string, download = false): string {
     return `/api/annexes/${id}/document/raw${download ? '?download=1' : ''}`;
-  },
-
-  /** Acuerdo o desacuerdo del segundo estratificador con el Anexo 27 vigente. */
-  declareAgreement(id: string, agrees: boolean): Promise<{ result: string; message: string }> {
-    return apiPost(`/api/stratifications/${id}/agreement`, { agrees });
   },
 
   saveStratificationDecision(

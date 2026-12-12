@@ -1,14 +1,14 @@
 import type { ResearchType, StudentSubmission } from '../../../shared/types/platform.types';
 import { badgeClass, btnClass } from '../../../shared/components/common/ui';
 import { cn } from '../../../utils/cn';
+import { CollaboratorsSection } from './CollaboratorsSection';
 
 interface Props {
   submission: StudentSubmission;
   isLeader: boolean;
   onView: (documentId: string, documentName: string) => void;
   onDownload: (documentId: string, documentName: string) => void;
-  onEdit: () => void;
-  onDelete: () => void;
+  onCollaboratorAdded: (updated: StudentSubmission) => void;
   onSubmitCorrections: () => void;
   onViewResolution: (annexId: string) => void;
 }
@@ -42,9 +42,7 @@ const STATUS_CONFIG = {
 
 const CLASSIFICATION_LABEL = {
   'awaiting-assignment': 'Esperando asignación de un miembro CEISH',
-  'awaiting-first': 'Pendiente de primera estratificación',
-  'awaiting-second': 'Pendiente de segunda estratificación',
-  'awaiting-consensus': 'Los estratificadores están resolviendo el consenso',
+  'awaiting-first': 'Pendiente de estratificación',
   classified: 'Clasificación de riesgo completada',
   cancelled: 'Investigación cancelada por administración',
 } as const;
@@ -80,15 +78,14 @@ export function SubmissionCard({
   isLeader,
   onView,
   onDownload,
-  onEdit,
-  onDelete,
+  onCollaboratorAdded,
   onSubmitCorrections,
   onViewResolution,
 }: Props) {
   const status = STATUS_CONFIG[submission.status];
   const isReviewed = submission.status === 'reviewed';
-  const canModify = submission.classificationStatus === 'awaiting-assignment'
-    || submission.classificationStatus === 'awaiting-first';
+  const isCaseClosed = submission.classificationStatus === 'cancelled'
+    || ['approved', 'cancelled', 'expired'].includes(submission.qualificationStatus ?? '');
 
   const qualificationStyle = (() => {
     switch (submission.qualificationStatus) {
@@ -291,23 +288,12 @@ export function SubmissionCard({
         </div>
       )}
 
-      {isLeader && !isReviewed && canModify && (
-        <div className="flex flex-wrap gap-2.5 pt-1">
-          <button className={btnClass('outline')} onClick={onEdit} type="button">
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-              <path d="M9.5 2.5l2 2-7 7H2.5v-2l7-7z" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            Gestionar documentos
-          </button>
-          <button className={btnClass('dangerOutline')} onClick={onDelete} type="button">
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-              <path d="M2.5 4h9M5.5 4V2.5h3V4M6 6.5v4M8 6.5v4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-              <rect x="3" y="4" width="8" height="8" rx="1" stroke="currentColor" strokeWidth="1.3" />
-            </svg>
-            Retirar investigación
-          </button>
-        </div>
-      )}
+      <CollaboratorsSection
+        submission={submission}
+        canAdd={isLeader && !isCaseClosed}
+        onAdded={onCollaboratorAdded}
+      />
+
     </article>
   );
 }

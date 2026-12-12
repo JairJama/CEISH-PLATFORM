@@ -23,6 +23,7 @@ const accountSelect = {
   name: true,
   email: true,
   isActive: true,
+  status: true,
   createdAt: true,
   role: { select: { name: true } },
   researcherProfile: { select: { researcherType: true, affiliation: true } },
@@ -43,7 +44,11 @@ function publicUser(account: Account) {
 }
 
 function managedAccount(account: Account) {
-  return { ...publicUser(account), is_active: account.isActive };
+  return {
+    ...publicUser(account),
+    is_active: account.isActive,
+    status: account.status,
+  };
 }
 
 const closedQualificationStatuses = ["approved", "cancelled", "expired"];
@@ -167,6 +172,12 @@ export class UsersService {
           name: changes.name,
           email: changes.email === undefined ? undefined : email,
           isActive: changes.isActive,
+          status:
+            changes.isActive === undefined
+              ? undefined
+              : changes.isActive
+                ? "active"
+                : "deleted",
           authSessionVersion:
             roleChanged ||
             isActive !== account.isActive ||
@@ -239,17 +250,11 @@ export class UsersService {
         OR: [
           {
             decidedAt: null,
-            submission: {
-              classificationStatus: {
-                in: ["awaiting-first", "awaiting-second", "awaiting-consensus"],
-              },
-            },
+            submission: { classificationStatus: "awaiting-first" },
           },
           {
-            roundNumber: 1,
             submission: {
               classificationStatus: "classified",
-              riskLevel: "no-risk",
               qualificationCase: null,
             },
           },

@@ -76,7 +76,6 @@ function buildDemoAnswers(): QuestionnaireAnswers {
     q64: 'ALMACENADOS TEMPORALMENTE POR EL INVESTIGADOR PRINCIPAL POR 3 MESES PARA DESPUÉS SER ELIMINADOS DE FORMA SEGURA, LO CUAL ADEMÁS CATEGORIZA SU CONSENTIMIENTO INFORMADO COMO ESPECÍFICO',
     q66: ['CONSENTIMIENTO INFORMADO SUSCRITO POR EL PARTICIPANTE'],
     q67: 'NO',
-    q70: 'Investigaciones con recopilación de información de forma anónima, como cuestionarios, entrevistas anónimas, donde no se registren datos que permitan la identificación de los participantes (datos personales), datos sensibles, población vulnerable, ni se traten aspectos sensibles de su conducta',
   };
 
   const answers: QuestionnaireAnswers = {};
@@ -157,10 +156,9 @@ function buildAnswers(
 export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
   const [answers, setAnswers] = useState<QuestionnaireAnswers>({});
   const [files, setFiles] = useState<File[]>([]);
-  const [title, setTitle] = useState('');
   const [comment, setComment] = useState('');
   const [invalidIds, setInvalidIds] = useState<string[]>([]);
-  const [uploadInvalid, setUploadInvalid] = useState({ title: false, files: false });
+  const [filesInvalid, setFilesInvalid] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [checkingCedulas, setCheckingCedulas] = useState(false);
@@ -281,26 +279,24 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
 
   const fillDemoData = () => {
     setAnswers(buildDemoAnswers());
-    setTitle(DEMO_TITLE);
     setComment(DEMO_COMMENT);
     setFiles((current) => (current.length > 0 ? current : [createDemoPdf()]));
     setInvalidIds([]);
-    setUploadInvalid({ title: false, files: false });
+    setFilesInvalid(false);
     setError(null);
   };
 
-  const handleSubmit = async (skipCedulaCheck = false) => {
+  const handleSubmit = async () => {
     const invalid = visibleQuestions
       .filter((question) => questionHasError(question, answers))
       .map((question) => question.id);
-    const missingTitle = title.trim().length === 0;
     const missingFiles = files.length === 0;
 
-    setUploadInvalid({ title: missingTitle, files: missingFiles });
+    setFilesInvalid(missingFiles);
 
-    if (invalid.length > 0 || missingTitle || missingFiles) {
+    if (invalid.length > 0 || missingFiles) {
       setInvalidIds(invalid);
-      const missingData = invalid.length + (missingTitle ? 1 : 0) + (missingFiles ? 1 : 0);
+      const missingData = invalid.length + (missingFiles ? 1 : 0);
       setError(`Faltan ${missingData} dato(s) obligatorio(s). Revisa lo marcado en el cuestionario y en la sección de documentos.`);
       if (invalid.length > 0) {
         document.getElementById(questionnaireAnswerId(questionnaireQuestions.find((q) => q.id === invalid[0])!))
@@ -311,7 +307,7 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
       return;
     }
 
-    if (!skipCedulaCheck) {
+    {
       const q10Value = answers.q10;
       const cedulas = (Array.isArray(q10Value) ? q10Value : [])
         .map((item) => item.trim())
@@ -328,8 +324,8 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
             return;
           }
         } catch {
-          // Si la verificación falla (p. ej. sin conexión), no bloqueamos el
-          // envío: el backend igual valida el formato al crear la investigación.
+          // Si la verificación falla (p. ej. sin conexión), el backend igual
+          // rechaza cédulas sin cuenta al crear la investigación.
         } finally {
           setCheckingCedulas(false);
         }
@@ -342,7 +338,8 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
       await onSubmit({
         answers: buildAnswers(visibleQuestions, answers),
         files,
-        title: title.trim(),
+        // El título de la investigación es la respuesta "título de su protocolo".
+        title: String(answers.q22 ?? '').trim(),
         comment: comment.trim(),
       });
     } catch (cause) {
@@ -355,11 +352,6 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
 
   const handleReviewCedulas = () => {
     setMissingCedulas(null);
-  };
-
-  const handleConfirmCedulasAnyway = () => {
-    setMissingCedulas(null);
-    void handleSubmit(true);
   };
 
   return (
@@ -424,16 +416,13 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
             role="alert"
           >
             <p className="m-0">
-              Los siguientes números de cédula no se encuentran en el sistema:{' '}
-              <strong>{missingCedulas.join(', ')}</strong>. Revísalos o, si están correctos, se vincularán
-              automáticamente cuando esa persona se registre.
+              Estas cédulas no pertenecen a investigadores registrados:{' '}
+              <strong>{missingCedulas.join(', ')}</strong>. Solo puedes agregar personas que ya tengan cuenta.
+              Quítalas del cuestionario; cuando se registren, podrás agregarlas desde tu investigación enviada.
             </p>
             <div className="flex gap-2 self-start">
               <button className={btnClass('outline')} type="button" onClick={handleReviewCedulas}>
                 Revisar
-              </button>
-              <button className={btnClass('primary')} type="button" onClick={handleConfirmCedulasAnyway}>
-                Enviar igualmente
               </button>
             </div>
           </div>
@@ -467,7 +456,7 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
             <section
               className={cn(
                 'mt-4 p-3.5 sm:p-[18px] border rounded-[10px] bg-white shadow-2xs',
-                uploadInvalid.title || uploadInvalid.files
+                filesInvalid
                   ? 'border-red-400 ring-3 ring-[#ef3e3a]/15'
                   : 'border-slate-200',
               )}
@@ -489,22 +478,15 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
               </div>
               <div className="mt-4 sm:pl-10">
                 <ResearchUploadFields
-                  title={title}
                   comment={comment}
                   files={files}
-                  onTitleChange={(value) => {
-                    setTitle(value);
-                    setUploadInvalid((current) => ({ ...current, title: false }));
-                    setError(null);
-                  }}
                   onCommentChange={setComment}
                   onFilesChange={(nextFiles) => {
                     setFiles(nextFiles);
-                    setUploadInvalid((current) => ({ ...current, files: false }));
+                    setFilesInvalid(false);
                     setError(null);
                   }}
-                  titleError={uploadInvalid.title}
-                  filesError={uploadInvalid.files}
+                  filesError={filesInvalid}
                   disabled={submitting}
                   idPrefix="questionnaire-research"
                 />

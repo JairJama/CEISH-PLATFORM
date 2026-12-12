@@ -38,14 +38,9 @@ const FILTER_LABELS: Record<Filter, string> = {
 const STRATIFICATION_STATUS: Record<StratificationTask['stage'], { label: string; variant: BadgeVariant }> = {
   conflict: { label: 'Declaración de conflicto pendiente', variant: 'warning' },
   conflicted: { label: 'Conflicto declarado · reasignación', variant: 'danger' },
-  'waiting-peer-conflict': { label: 'Esperando declaración del otro miembro', variant: 'info' },
   stratify: { label: 'Clasificación de riesgo pendiente', variant: 'warning' },
-  'waiting-stratification': { label: 'Esperando la clasificación del otro miembro', variant: 'info' },
-  agreement: { label: 'Consenso de estratificación pendiente', variant: 'warning' },
-  'waiting-agreement': { label: 'Esperando consenso del segundo miembro', variant: 'info' },
   done: { label: 'Estratificación completada', variant: 'success' },
   cancelled: { label: 'Investigación cancelada', variant: 'danger' },
-  withdrawn: { label: 'Asignación retirada', variant: 'neutral' },
 };
 
 const QUALIFICATION_STATUS: Record<QualificationTask['status'], { label: string; variant: BadgeVariant }> = {
@@ -58,7 +53,7 @@ const QUALIFICATION_STATUS: Record<QualificationTask['status'], { label: string;
 };
 
 const CLOSED_STRATIFICATION_STAGES = new Set<StratificationTask['stage']>([
-  'done', 'cancelled', 'conflicted', 'withdrawn',
+  'done', 'cancelled', 'conflicted',
 ]);
 
 const CLOSED_QUALIFICATION_STATUSES = new Set<QualificationTask['status']>([

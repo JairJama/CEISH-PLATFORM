@@ -44,34 +44,9 @@ export const submissionsService = {
     return platformService.createSubmission(studentId, researchType, title, comment, documents, questionnaire);
   },
 
-  /** Actualiza el título y el comentario de una investigación aún no revisada. */
-  updateDetails(id: string, title: string, comment: string): Promise<StudentSubmission> {
-    return platformService.updateSubmission(id, { title, comment });
-  },
-
-  /** Sube y agrega un nuevo documento a una investigación aún no revisada. */
-  async addDocument(submissionId: string, file: File): Promise<StudentSubmission> {
-    const uploaded = await storageService.uploadDocument(file);
-    return platformService.addSubmissionDocument(submissionId, {
-      documentName: uploaded.documentName,
-      documentPath: uploaded.documentPath,
-      mimeType: uploaded.mimeType,
-      sizeBytes: uploaded.size,
-    });
-  },
-
-  /** Elimina un documento de una investigación aún no revisada (debe quedar al menos uno). */
-  removeDocument(submissionId: string, documentId: string): Promise<StudentSubmission> {
-    return platformService.removeSubmissionDocument(submissionId, documentId);
-  },
-
-  /** Solo actualiza el comentario, sin tocar el documento. */
-  updateComment(id: string, comment: string): Promise<StudentSubmission> {
-    return platformService.updateSubmission(id, { comment });
-  },
-
-  remove(id: string): Promise<void> {
-    return platformService.deleteSubmission(id);
+  /** El líder agrega a un investigador con cuenta registrada. */
+  addCollaborator(submissionId: string, cedula: string): Promise<StudentSubmission> {
+    return platformService.addSubmissionCollaborator(submissionId, cedula);
   },
 
   /** URL temporal para visualizar el documento. */

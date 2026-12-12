@@ -57,7 +57,6 @@ export async function pickCeishMember(
       id: true,
       name: true,
       stratificationTasks: {
-        where: { status: "active" },
         select: { submission: { select: { classificationStatus: true } } },
       },
     },

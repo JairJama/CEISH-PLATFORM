@@ -197,11 +197,6 @@ function QualificationWorkspace({
             </p>
             <p className="mt-0.5 text-[11.5px] text-slate-500">
               Evaluador: <strong className="text-slate-700 font-medium">{task.qualifier_name}</strong>
-              {task.second_qualifier_name && (
-                <>
-                  {' '}· Evaluador: <strong className="text-slate-700 font-medium">{task.second_qualifier_name}</strong>
-                </>
-              )}
             </p>
           </div>
 
@@ -655,8 +650,8 @@ export function QualificationDashboard() {
           <div className={pageLayout.emptyState}>
             <p className={pageLayout.emptyTitle}>No tienes investigaciones para calificar</p>
             <p className={pageLayout.emptyDesc}>
-              Las investigaciones ya clasificadas aparecerán aquí: sin riesgo con un evaluador, y con riesgo mínimo o
-              mayor al mínimo con los dos estratificadores como evaluadores.
+              Las investigaciones que estratificaste aparecerán aquí para que las evalúes, sea cual sea su
+              categoría de riesgo.
             </p>
           </div>
         ) : (
@@ -731,10 +726,7 @@ export function QualificationDashboard() {
                           {task.title || task.document_name}
                         </p>
                         <div className="flex items-center justify-between gap-2 text-[11.5px] text-slate-500">
-                          <span className="truncate">
-                            {task.researcher_name}
-                            {task.second_qualifier_name ? ' · 2 evaluadores' : ''}
-                          </span>
+                          <span className="truncate">{task.researcher_name}</span>
                           <span className="shrink-0 font-medium">
                             {task.annexes?.length ?? 0} anexo(s)
                           </span>

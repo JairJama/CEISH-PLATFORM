@@ -3,7 +3,6 @@ import { useAuthStore } from '../../store/authStore';
 import { submissionsService } from '../../services/submissions';
 import type { StudentSubmission } from '../../shared/types/platform.types';
 import { SubmissionCard } from './components/SubmissionCard';
-import { UploadModal } from './components/UploadModal';
 import { CorrectionUploadModal } from './components/CorrectionUploadModal';
 import { QuestionnaireModal } from './components/QuestionnaireModal';
 import { workflowService } from '../../services/workflowService';
@@ -13,15 +12,12 @@ import { DocumentModal } from '../../shared/components/DocumentModal';
 import { btnClass, pageLayout, spinnerClass } from '../../shared/components/common/ui';
 import { cn } from '../../utils/cn';
 
-type ModalMode = 'edit' | null;
 type ResearchTab = 'create' | 'active';
 
 export function SubmissionPage() {
   const currentUser = useAuthStore((s) => s.currentUser)!;
   const [submissions, setSubmissions] = useState<StudentSubmission[]>([]);
   const [loading, setLoading] = useState(true);
-  const [modalMode, setModalMode] = useState<ModalMode>(null);
-  const [editingSubmission, setEditingSubmission] = useState<StudentSubmission | null>(null);
   const [correctionSubmission, setCorrectionSubmission] = useState<StudentSubmission | null>(null);
   const [activeTab, setActiveTab] = useState<ResearchTab>('create');
   const [questionnaireOpen, setQuestionnaireOpen] = useState(false);
@@ -41,7 +37,6 @@ export function SubmissionPage() {
 
   const handleSubmissionChanged = (updated: StudentSubmission) => {
     setSubmissions((current) => current.map((item) => item.id === updated.id ? updated : item));
-    setEditingSubmission(updated);
   };
 
   const handleQuestionnaireSubmit = async (payload: {
@@ -92,11 +87,6 @@ export function SubmissionPage() {
     }
   };
 
-  const handleDelete = async (submission: StudentSubmission) => {
-    if (!window.confirm('¿Estás seguro de que deseas eliminar tu entrega?')) return;
-    await submissionsService.remove(submission.id);
-    setSubmissions((current) => current.filter((item) => item.id !== submission.id));
-  };
 
   const handleCorrection = async (file: File) => {
     if (!correctionSubmission?.qualificationId) return;
@@ -220,8 +210,7 @@ export function SubmissionPage() {
                 isLeader={submission.studentId === currentUser.id}
                 onView={handleView}
                 onDownload={(docId, docName) => void handleDownload(docId, docName)}
-                onEdit={() => { setEditingSubmission(submission); setModalMode('edit'); }}
-                onDelete={() => void handleDelete(submission)}
+                onCollaboratorAdded={handleSubmissionChanged}
                 onSubmitCorrections={() => setCorrectionSubmission(submission)}
                 onViewResolution={handleViewResolution}
               />
@@ -247,13 +236,6 @@ export function SubmissionPage() {
         )}
       </div>
 
-      {modalMode === 'edit' && editingSubmission && (
-        <UploadModal
-          submission={editingSubmission}
-          onChanged={handleSubmissionChanged}
-          onCancel={() => { setModalMode(null); setEditingSubmission(null); }}
-        />
-      )}
       {questionnaireOpen && (
         <QuestionnaireModal
           onCancel={() => setQuestionnaireOpen(false)}
