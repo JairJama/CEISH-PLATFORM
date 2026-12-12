@@ -7,6 +7,7 @@ import {
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { CEISH_INTERNAL_ROLES } from "../../common/auth/session.util";
 import { lockAccounts } from "../../common/auth/account-locks";
+import { researchStage } from "../../common/research/stage";
 import {
   isConflictedMember,
   questionnaireConflictMembers,
@@ -19,6 +20,43 @@ export interface CommitteeResearch {
   title: string;
   researcherId: string;
   researcherName: string;
+  assignedAt: Date | null;
+  cycleNumber: number | null;
+  qualificationStatus: string | null;
+  correctionDueAt: Date | null;
+}
+
+const ANNEX_TITLES: Record<number, string> = {
+  11: "Carta de exención",
+  12: "Evaluación ética",
+  13: "Dictamen final",
+  23: "Declaración de conflicto de interés",
+  27: "Estratificación de riesgo",
+};
+
+const RISK_LABELS: Record<string, string> = {
+  "no-risk": "sin riesgo",
+  "minimal-risk": "riesgo mínimo",
+  "greater-than-minimal": "riesgo mayor al mínimo",
+};
+
+const DECISION_LABELS: Record<string, string> = {
+  approved: "Aprobada sin observaciones",
+  "corrections-required": "Con observaciones: se solicitaron correcciones",
+  cancelled: "Investigación anulada por el evaluador",
+  expired: "Investigación anulada por plazo de correcciones vencido",
+};
+
+export interface ResearchHistoryEvent {
+  kind: "registered" | "assigned" | "annex" | "correction" | "closed";
+  title: string;
+  description: string;
+  occurredAt: Date;
+  annexId?: string;
+  annexNumber?: number;
+  documentName?: string;
+  documentReady?: boolean;
+  correctionId?: string;
 }
 
 @Injectable()
@@ -63,9 +101,20 @@ export class AdminService {
             },
             stratification: {
               where: { decidedAt: null },
-              select: { stratifierId: true },
+              select: { stratifierId: true, assignedAt: true },
             },
-            qualificationCase: { select: { qualifierId: true } },
+            qualificationCase: {
+              select: {
+                qualifierId: true,
+                status: true,
+                currentCycle: true,
+                cycles: {
+                  orderBy: { cycleNumber: "desc" },
+                  take: 1,
+                  select: { correctionDueAt: true },
+                },
+              },
+            },
           },
           orderBy: { submittedAt: "desc" },
         }),
@@ -88,6 +137,11 @@ export class AdminService {
         title: submission.title,
         researcherId: submission.student.id,
         researcherName: submission.student.name,
+        assignedAt: submission.stratification?.assignedAt ?? null,
+        cycleNumber: submission.qualificationCase?.currentCycle ?? null,
+        qualificationStatus: submission.qualificationCase?.status ?? null,
+        correctionDueAt:
+          submission.qualificationCase?.cycles[0]?.correctionDueAt ?? null,
       };
 
       if (submission.classificationStatus === "classified") {
@@ -119,8 +173,14 @@ export class AdminService {
     const submissions = await this.prisma.submission.findMany({
       include: {
         student: true,
+        _count: { select: { collaborators: true } },
         stratification: { include: { stratifier: true } },
-        qualificationCase: { include: { qualifier: true, cycles: true } },
+        qualificationCase: {
+          include: {
+            qualifier: true,
+            cycles: { orderBy: { cycleNumber: "asc" } },
+          },
+        },
         annexes: {
           where: {
             status: { in: ["completed", "voided"] },
@@ -154,8 +214,19 @@ export class AdminService {
         };
       });
 
+      const currentCycle = qualCase?.cycles.at(-1) ?? null;
       return {
         submission_id: s.id,
+        stage: researchStage(s.classificationStatus, qualCase?.status),
+        researcher_count: 1 + s._count.collaborators,
+        current_cycle: currentCycle
+          ? {
+              number: currentCycle.cycleNumber,
+              status: currentCycle.status,
+              correction_due_at: currentCycle.correctionDueAt,
+              correction_submitted_at: currentCycle.correctionSubmittedAt,
+            }
+          : null,
         research_code: s.researchCode,
         title: s.title,
         document_name: s.documentName,
@@ -177,6 +248,189 @@ export class AdminService {
         annexes,
       };
     });
+  }
+
+  async getAdminResearchDetail(submissionId: string) {
+    const s = await this.prisma.submission.findUnique({
+      where: { id: submissionId },
+      include: {
+        student: true,
+        collaborators: {
+          include: { user: { select: { name: true, email: true } } },
+          orderBy: { createdAt: "asc" },
+        },
+        documents: { orderBy: [{ uploadedAt: "asc" }, { id: "asc" }] },
+        stratification: { include: { stratifier: true } },
+        qualificationCase: {
+          include: {
+            qualifier: true,
+            cycles: { orderBy: { cycleNumber: "asc" } },
+          },
+        },
+        annexes: {
+          where: {
+            status: { in: ["completed", "voided"] },
+            annexNumber: { in: [11, 12, 13, 23, 27] },
+          },
+          include: { qualificationCycle: true },
+          orderBy: { createdAt: "asc" },
+        },
+      },
+    });
+    if (!s) throw new NotFoundException("Investigación no encontrada");
+
+    const authorIds = [
+      ...new Set(s.annexes.map((a) => a.completedBy ?? a.createdBy)),
+    ];
+    const authors = new Map(
+      (
+        await this.prisma.user.findMany({
+          where: { id: { in: authorIds } },
+          select: { id: true, name: true },
+        })
+      ).map((user) => [user.id, user.name]),
+    );
+
+    const qualCase = s.qualificationCase;
+    const cycles = qualCase?.cycles ?? [];
+    const history: ResearchHistoryEvent[] = [
+      {
+        kind: "registered",
+        title: "Investigación registrada",
+        description: `${s.student.name} envió el cuestionario y ${s.documents.length} ${
+          s.documents.length === 1 ? "documento" : "documentos"
+        }.`,
+        occurredAt: s.submittedAt,
+      },
+    ];
+    if (s.stratification) {
+      history.push({
+        kind: "assigned",
+        title: "Responsable CEISH asignado",
+        description: `${s.stratification.stratifier.name} quedó a cargo de la estratificación.`,
+        occurredAt: s.stratification.assignedAt,
+      });
+    }
+    for (const annex of s.annexes) {
+      const data = (annex.data as Record<string, unknown>) ?? {};
+      const revision =
+        (data.revisionNumber as number | undefined) ??
+        annex.qualificationCycle?.cycleNumber;
+      const author = authors.get(annex.completedBy ?? annex.createdBy);
+      const parts: string[] = [];
+      if (annex.annexNumber === 23)
+        parts.push(
+          data.hasConflict === true
+            ? "Declaró conflicto de interés con la investigación."
+            : "Declaró no tener conflicto de interés.",
+        );
+      if (annex.annexNumber === 27 && s.riskLevel)
+        parts.push(`Categoría: ${RISK_LABELS[s.riskLevel] ?? s.riskLevel}.`);
+      const decision = data.decision as string | undefined;
+      if (decision && DECISION_LABELS[decision])
+        parts.push(`${DECISION_LABELS[decision]}.`);
+      if (annex.status === "voided") parts.push("Documento anulado.");
+      if (author) parts.push(`Emitido por ${author}.`);
+      history.push({
+        kind: "annex",
+        title: `Anexo ${annex.annexNumber} · ${ANNEX_TITLES[annex.annexNumber]}${
+          annex.annexNumber === 12 && revision ? ` · Revisión ${revision}` : ""
+        }`,
+        description: parts.join(" "),
+        occurredAt: annex.completedAt ?? annex.createdAt,
+        annexId: annex.id,
+        annexNumber: annex.annexNumber,
+        documentName: annex.documentName ?? `Anexo-${annex.annexNumber}.docx`,
+        documentReady: !!annex.documentPath,
+      });
+    }
+    for (const cycle of cycles) {
+      if (!cycle.correctionSubmittedAt) continue;
+      history.push({
+        kind: "correction",
+        title: `Correcciones enviadas · Revisión ${cycle.cycleNumber}`,
+        description: `${s.student.name} subió el documento de correcciones.`,
+        occurredAt: cycle.correctionSubmittedAt,
+        correctionId: cycle.correctionDocumentPath ? cycle.id : undefined,
+        documentName: cycle.correctionDocumentName ?? undefined,
+      });
+    }
+    if (qualCase?.cancelledAt && s.classificationStatus === "cancelled") {
+      history.push({
+        kind: "closed",
+        title: "Investigación cancelada",
+        description: "El trámite quedó cerrado.",
+        occurredAt: qualCase.cancelledAt,
+      });
+    }
+    history.sort((a, b) => b.occurredAt.getTime() - a.occurredAt.getTime());
+
+    const currentCycle = cycles.at(-1) ?? null;
+    const stratification = s.stratification;
+    return {
+      submission_id: s.id,
+      research_code: s.researchCode,
+      title: s.title,
+      submitted_at: s.submittedAt,
+      questionnaire: s.questionnaire,
+      classification_status: s.classificationStatus,
+      risk_level: s.riskLevel,
+      stage: researchStage(s.classificationStatus, qualCase?.status),
+      researcher: {
+        id: s.student.id,
+        name: s.student.name,
+        email: s.student.email,
+        cedula: s.student.cedula,
+      },
+      collaborators: s.collaborators.map((c) => ({
+        cedula: c.cedula,
+        name: c.user?.name ?? null,
+        email: c.user?.email ?? null,
+      })),
+      stratifier: stratification
+        ? {
+            id: stratification.stratifierId,
+            name: stratification.stratifier.name,
+            email: stratification.stratifier.email,
+            assigned_at: stratification.assignedAt,
+            decided_at: stratification.decidedAt,
+          }
+        : null,
+      qualifier: qualCase
+        ? {
+            id: qualCase.qualifierId,
+            name: qualCase.qualifier.name,
+            email: qualCase.qualifier.email,
+            status: qualCase.status,
+          }
+        : null,
+      current_cycle: currentCycle
+        ? {
+            number: currentCycle.cycleNumber,
+            status: currentCycle.status,
+            correction_due_at: currentCycle.correctionDueAt,
+            correction_submitted_at: currentCycle.correctionSubmittedAt,
+          }
+        : null,
+      documents: s.documents.map((d) => ({
+        id: d.id,
+        name: d.documentName,
+        mime_type: d.mimeType,
+        size_bytes: Number(d.sizeBytes),
+        uploaded_at: d.uploadedAt,
+      })),
+      corrections: cycles
+        .filter((c) => c.correctionDocumentPath)
+        .map((c) => ({
+          id: c.id,
+          cycle_number: c.cycleNumber,
+          name:
+            c.correctionDocumentName ??
+            `Correcciones-ciclo-${c.cycleNumber}.pdf`,
+          submitted_at: c.correctionSubmittedAt,
+        })),
+      history,
+    };
   }
 
   async reassignStratifier(submissionId: string, nextStratifierId: string) {
