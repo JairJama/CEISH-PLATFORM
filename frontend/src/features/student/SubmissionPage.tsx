@@ -10,6 +10,7 @@ import { storageService } from '../../services/storage';
 import type { QuestionnaireAnswers } from '../../shared/questionnaire';
 import { DocumentModal } from '../../shared/components/DocumentModal';
 import { btnClass, pageLayout, spinnerClass } from '../../shared/components/common/ui';
+import { DropletNotice } from '../../shared/components/common/DropletNotice';
 import { cn } from '../../utils/cn';
 
 type ResearchTab = 'create' | 'active';
@@ -154,21 +155,7 @@ export function SubmissionPage() {
           </button>
         </div>
 
-        {createdCode && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3.5 py-3 border border-emerald-200 rounded-[7px] bg-emerald-50 text-emerald-900 text-[13px]">
-            <p className="m-0">
-              Investigación registrada. Tu código CEISH es{' '}
-              <strong className="font-bold tracking-[0.04em]">{createdCode}</strong>. Guárdalo para futuras consultas.
-            </p>
-            <button
-              className="self-start sm:self-auto border-0 bg-transparent text-emerald-800 text-[11px] font-bold cursor-pointer hover:underline"
-              type="button"
-              onClick={() => setCreatedCode(null)}
-            >
-              Cerrar aviso
-            </button>
-          </div>
-        )}
+        {createdCode && <DropletNotice code={createdCode} onClose={() => setCreatedCode(null)} />}
 
         {activeTab === 'create' ? (
           <section className="max-w-[1040px] w-full mx-auto" aria-labelledby="research-type-heading">

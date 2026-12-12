@@ -59,6 +59,31 @@
     from { transform: scaleX(0); }
     to { transform: scaleX(1); }
   }
+  @keyframes droplet {
+    0% { opacity: 0; width: 10px; height: 10px; border-radius: 5px; transform: translateY(-10px) scale(0.5); animation-timing-function: cubic-bezier(0, 0.4, 0.4, 1); }
+    5% { opacity: 1; transform: translateY(-2px) scale(1, 1.1); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.75); }
+    14% { opacity: 1; transform: translateY(32px) scale(0.9, 1.25); }
+    15% { opacity: 1; transform: translateY(35px) scale(1.7, 0.55); animation-timing-function: cubic-bezier(0, 0.4, 0.4, 1); }
+    21% { opacity: 1; transform: translateY(14px) scale(0.85, 1.2); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.75); }
+    26% { opacity: 1; transform: translateY(35px) scale(1.4, 0.7); animation-timing-function: cubic-bezier(0, 0.4, 0.4, 1); }
+    29% { opacity: 1; transform: translateY(27px) scale(0.95, 1.08); animation-timing-function: cubic-bezier(0.55, 0, 1, 0.75); }
+    31% { opacity: 1; width: 10px; height: 10px; border-radius: 5px; transform: translateY(33px) scale(1.15, 0.85); animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1.1); }
+    46% { opacity: 1; width: min(340px, calc(100vw - 32px)); height: 58px; border-radius: 22px; transform: translateY(16px) scale(1); }
+    90% { opacity: 1; width: min(340px, calc(100vw - 32px)); height: 58px; border-radius: 22px; transform: translateY(16px) scale(1); }
+    100% { opacity: 0; width: min(340px, calc(100vw - 32px)); height: 58px; border-radius: 22px; transform: translateY(6px) scale(0.96); }
+  }
+  @keyframes droplet-text {
+    from { opacity: 0; transform: translateY(4px); filter: blur(4px); }
+    to { opacity: 1; transform: none; filter: none; }
+  }
+}
+
+/* Gota que cae desde arriba, rebota y se abre en un aviso sólido */
+@utility droplet {
+  animation: droplet 4s linear both;
+}
+@utility droplet-text {
+  animation: droplet-text 0.35s ease-out 1.3s both;
 }
 
 /* Entrada escalonada: cada elemento define su posición con style={{ '--i': n }} */
