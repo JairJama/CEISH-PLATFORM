@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { FileTypeIcon } from '../../../shared/components/common/FileTypeIcon';
 import { MAX_MB, validateResearchDocument } from '../../../services/storage';
 import { modalLayout } from '../../../shared/components/common/ui';
 import { cn } from '../../../utils/cn';
@@ -112,9 +113,12 @@ export function ResearchUploadFields({
               key={fileKey(file)}
               className="flex items-center justify-between gap-3 px-3 py-2 border border-slate-200 rounded-md bg-slate-50"
             >
-              <div className="min-w-0 flex flex-col gap-0.5">
-                <strong className="truncate text-slate-900 text-[12px]">{file.name}</strong>
-                <span className="text-slate-500 text-[10px]">{formatBytes(file.size)}</span>
+              <div className="min-w-0 flex items-center gap-2.5">
+                <FileTypeIcon name={file.name} mimeType={file.type} className="h-8" />
+                <div className="min-w-0 flex flex-col gap-0.5">
+                  <strong className="truncate text-slate-900 text-[12px]">{file.name}</strong>
+                  <span className="text-slate-500 text-[10px]">{formatBytes(file.size)}</span>
+                </div>
               </div>
               <button
                 type="button"

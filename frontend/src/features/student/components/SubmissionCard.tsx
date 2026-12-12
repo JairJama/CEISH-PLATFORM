@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { FileTypeIcon } from '../../../shared/components/common/FileTypeIcon';
 import type { ResearchType, StudentSubmission } from '../../../shared/types/platform.types';
 import { btnClass } from '../../../shared/components/common/ui';
 import { cn } from '../../../utils/cn';
@@ -25,13 +26,6 @@ function formatDateTime(iso: string): string {
     hour: '2-digit',
     minute: '2-digit',
   });
-}
-
-function documentKind(document: StudentSubmission['documents'][number]) {
-  const name = document.name.toLowerCase();
-  if (document.mimeType.includes('pdf') || name.endsWith('.pdf')) return 'PDF';
-  if (document.mimeType.includes('spreadsheet') || /\.xlsx?$/.test(name)) return 'XLS';
-  return 'DOC';
 }
 
 const RESEARCH_TYPE_LABEL: Record<ResearchType, string> = {
@@ -69,12 +63,6 @@ const QUALIFICATION_LABEL = {
 const APPROVAL_ANNEX_LABEL = {
   11: 'Anexo 11 · Carta de exención (aprobación)',
   13: 'Anexo 13 · Resolución de aprobación definitiva',
-} as const;
-
-const FILE_KIND_CLASSES = {
-  PDF: 'border-black/12 bg-black/4 text-slate-800',
-  XLS: 'border-black/12 bg-black/4 text-slate-800',
-  DOC: 'border-black/12 bg-black/4 text-slate-800',
 } as const;
 
 function shortDate(iso: string): string {
@@ -338,12 +326,9 @@ export function SubmissionCard({
             </div>
             <ul className="m-0 grid list-none gap-x-10 gap-y-1 p-0 md:grid-cols-2">
               {visibleDocuments.map((document) => {
-                const kind = documentKind(document);
                 return (
                   <li key={document.id} className="-mx-2 flex min-w-0 items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-black/4">
-                    <span className={cn('grid h-9 w-9 shrink-0 place-items-center rounded-lg border bg-white text-[10px] font-medium', FILE_KIND_CLASSES[kind])}>
-                      {kind}
-                    </span>
+                    <FileTypeIcon name={document.name} mimeType={document.mimeType} />
                     <button
                       type="button"
                       className="flex min-w-0 flex-1 flex-col border-0 bg-transparent p-0 text-left"
