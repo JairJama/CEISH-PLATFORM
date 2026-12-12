@@ -38,4 +38,4 @@ Esta matriz cubre las rutas de acceso, el rol actual y la relación del usuario 
 
 ## Automatización incluida
 
-`backend/src/common/auth/session.util.spec.ts` verifica firma y atributos de cookie, rechazo de firmas manipuladas/caducadas/roles desconocidos, hashing scrypt y secreto de producción. `backend/src/common/guards/auth.guard.spec.ts` confirma que se usa el rol actual de la BD y que logout revoca una cookie anterior. Ejecuta `cd backend && npm test -- --runInBand`. Los casos de recursos y permisos requieren la matriz de arriba porque dependen de filas y asignaciones de base de datos.
+`backend/src/common/auth/session.util.spec.ts` verifica firma y atributos de cookie, rechazo de firmas manipuladas/caducadas/roles desconocidos, hashing scrypt y secreto de producción. `backend/src/common/guards/auth.guard.spec.ts` confirma que se usa el rol actual de la BD y que logout revoca una cookie anterior. Ejecuta `cd backend && bun run test --runInBand`. Los casos de recursos y permisos requieren la matriz de arriba porque dependen de filas y asignaciones de base de datos.

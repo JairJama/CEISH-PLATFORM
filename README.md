@@ -53,7 +53,7 @@ Las contraseñas se guardan con `scrypt`. La sesión se transporta en una cookie
 ## Requisitos
 
 - Node.js 20.19+ o 22.12+
-- npm
+- Bun 1.4+ (gestor de paquetes; Node sigue siendo el runtime)
 - Docker Compose para PostgreSQL y MinIO
 
 ## Ejecutar localmente
@@ -63,13 +63,13 @@ Las contraseñas se guardan con `scrypt`. La sesión se transporta en una cookie
 
    ```bash
    cd frontend
-   npm ci
+   bun install --frozen-lockfile
    ```
 
    ```bash
    cd backend
-   npm ci
-   npx prisma generate
+   bun install --frozen-lockfile
+   bunx prisma generate
    ```
 
 3. Inicia PostgreSQL, MinIO y NestJS:
@@ -80,7 +80,7 @@ Las contraseñas se guardan con `scrypt`. La sesión se transporta en una cookie
 
    ```bash
    cd backend
-   npm run start:dev
+   bun run start:dev
    ```
 
    El backend escucha en `http://localhost:3000`; Swagger está en `http://localhost:3000/api/docs`.
@@ -89,7 +89,7 @@ Las contraseñas se guardan con `scrypt`. La sesión se transporta en una cookie
 
    ```bash
    cd frontend
-   npm run dev
+   bun run dev
    ```
 
    Abre `http://localhost:5173`; Vite reenvía `/api` a NestJS. Si se levanta toda la infraestructura con `docker compose up -d`, el servicio `backend` también se inicia dentro de Docker.
@@ -114,12 +114,12 @@ Las variables principales están en `.env.example`; `backend/.env.example` docum
 ## Comandos útiles
 
 ```bash
-cd frontend; npm run dev     # Frontend Vite
-cd frontend; npm run build   # TypeScript y build frontend
-cd frontend; npm run lint    # ESLint frontend
-cd backend; npm run build    # Build NestJS
-cd backend; npm run lint     # ESLint NestJS
-cd backend; npm test         # Pruebas de autenticación
+cd frontend; bun run dev     # Frontend Vite
+cd frontend; bun run build   # TypeScript y build frontend
+cd frontend; bun run lint    # ESLint frontend
+cd backend; bun run build    # Build NestJS
+cd backend; bun run lint     # ESLint NestJS
+cd backend; bun run test         # Pruebas de autenticación
 docker compose up -d        # PostgreSQL, MinIO, API NestJS y frontend Nginx
 docker compose down         # Detiene servicios, conserva volúmenes
 ```
