@@ -4,13 +4,10 @@ import { modalLayout } from '../../../shared/components/common/ui';
 import { cn } from '../../../utils/cn';
 
 interface Props {
-  title: string;
   comment: string;
   files: File[];
-  onTitleChange: (value: string) => void;
   onCommentChange: (value: string) => void;
   onFilesChange: (files: File[]) => void;
-  titleError?: boolean;
   filesError?: boolean;
   disabled?: boolean;
   idPrefix?: string;
@@ -27,13 +24,10 @@ function fileKey(file: File): string {
 }
 
 export function ResearchUploadFields({
-  title,
   comment,
   files,
-  onTitleChange,
   onCommentChange,
   onFilesChange,
-  titleError = false,
   filesError = false,
   disabled = false,
   idPrefix = 'research',
@@ -70,26 +64,6 @@ export function ResearchUploadFields({
 
   return (
     <div className="flex flex-col gap-4">
-      <div className={modalLayout.field}>
-        <label className={modalLayout.label} htmlFor={`${idPrefix}-title`}>
-          Título de la investigación <span className="text-[#d92f2c]">*</span>
-        </label>
-        <input
-          className={cn(
-            modalLayout.input,
-            titleError && 'border-red-400 bg-red-50/40 focus:border-red-500 focus:ring-red-100',
-          )}
-          id={`${idPrefix}-title`}
-          value={title}
-          onChange={(event) => onTitleChange(event.target.value)}
-          placeholder="Escribe el título completo"
-          maxLength={300}
-          disabled={disabled}
-          aria-invalid={titleError}
-        />
-        {titleError && <p className="text-[11px] font-medium text-[#d92f2c]">El título es obligatorio.</p>}
-      </div>
-
       <div className={modalLayout.field}>
         <span className={modalLayout.label}>
           Documentos <span className="text-[#d92f2c]">*</span>

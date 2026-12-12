@@ -31,17 +31,8 @@ export const SAMPLE_SIZE_SUFFIX = '_sample';
 
 export const questionnaireQuestions: QuestionnaireQuestion[] = [
   {
-    id: 'q3',
-    number: 1,
-    type: 'single',
-    required: true,
-    label: 'PROCESO QUE SOLICITA',
-    options: ['REVISIÓN', 'ENMIENDA', 'RENOVACIÓN'],
-    allowOther: true,
-  },
-  {
     id: 'q4',
-    number: 2,
+    number: 1,
     type: 'multiple',
     required: true,
     label:
@@ -60,7 +51,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q5',
-    number: 3,
+    number: 2,
     type: 'single',
     required: true,
     label:
@@ -69,7 +60,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q6',
-    number: 4,
+    number: 3,
     type: 'multiple',
     required: true,
     showIf: { questionId: 'q5', equals: 'SÍ' },
@@ -87,7 +78,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q7',
-    number: 5,
+    number: 4,
     type: 'text',
     required: true,
     showIf: { questionId: 'q5', equals: 'SÍ' },
@@ -95,7 +86,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q8',
-    number: 6,
+    number: 5,
     type: 'date',
     required: true,
     label:
@@ -103,14 +94,14 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q9',
-    number: 7,
+    number: 6,
     type: 'date',
     required: true,
     label: 'FECHA DE FIN DEL PROTOCOLO (corresponde a la fecha en la cual usted entrega su producto final)',
   },
   {
     id: 'q10',
-    number: 8,
+    number: 7,
     type: 'cards',
     required: true,
     label:
@@ -118,7 +109,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q11',
-    number: 9,
+    number: 8,
     type: 'single',
     required: true,
     label:
@@ -128,7 +119,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q12',
-    number: 10,
+    number: 9,
     type: 'single',
     required: true,
     label:
@@ -137,7 +128,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q13',
-    number: 11,
+    number: 10,
     type: 'single',
     required: true,
     label:
@@ -147,7 +138,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q14',
-    number: 12,
+    number: 11,
     type: 'single',
     required: true,
     label:
@@ -156,7 +147,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q15',
-    number: 13,
+    number: 12,
     type: 'cards',
     required: true,
     showIf: { questionId: 'q14', equals: 'SÍ' },
@@ -165,7 +156,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q16',
-    number: 14,
+    number: 13,
     type: 'single',
     required: true,
     label: '¿LOS SUJETOS DE ESTUDIO SON MIEMBROS DE LA COMUNIDAD UNIVERSITARIA?',
@@ -173,7 +164,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q17',
-    number: 15,
+    number: 14,
     type: 'single',
     required: true,
     label: '¿LOS SUJETOS DE ESTUDIO PERTENECEN A UNA INSTITUCIÓN?',
@@ -181,7 +172,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q18',
-    number: 16,
+    number: 15,
     type: 'cards',
     required: true,
     label:
@@ -189,14 +180,14 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q19',
-    number: 17,
+    number: 16,
     type: 'cards',
     required: true,
     label: 'DETALLE EL NOMBRE DE LA/S INSTITUCIÓN/ES DONDE EJECUTARÁ SU ESTUDIO. Agrega una tarjeta por institución',
   },
   {
     id: 'q20',
-    number: 18,
+    number: 17,
     type: 'single',
     required: true,
     label: 'TIPO DE FINANCIAMIENTO',
@@ -204,28 +195,28 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q21',
-    number: 19,
+    number: 18,
     type: 'text',
     required: true,
     label: 'MONTO DEL FINANCIAMIENTO',
   },
   {
     id: 'q22',
-    number: 20,
+    number: 19,
     type: 'text',
     required: true,
     label: '¿CUÁL ES EL TÍTULO DE SU PROTOCOLO?',
   },
   {
     id: 'q23',
-    number: 21,
+    number: 20,
     type: 'text',
     required: true,
     label: '¿CUÁL ES EL OBJETIVO GENERAL DE SU PROTOCOLO?',
   },
   {
     id: 'q24',
-    number: 22,
+    number: 21,
     type: 'single',
     required: true,
     label: 'SU INVESTIGACIÓN ES:',
@@ -236,7 +227,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q25',
-    number: 23,
+    number: 22,
     type: 'single',
     required: true,
     showIf: { questionId: 'q24', equals: 'SECUNDARIA (USA INFORMACIÓN PROVENIENTE DE LITERATURA CIENTÍFICA)' },
@@ -245,7 +236,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q26',
-    number: 24,
+    number: 23,
     type: 'single',
     required: true,
     showIf: { questionId: 'q24', equals: 'PRIMARIA (USA DATOS ORIGINALES)' },
@@ -258,7 +249,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q27',
-    number: 25,
+    number: 24,
     type: 'single',
     required: true,
     showIf: {
@@ -270,7 +261,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q28',
-    number: 26,
+    number: 25,
     type: 'single',
     required: true,
     showIf: { questionId: 'q27', oneOf: ['CUANTITATIVO', 'MIXTO'] },
@@ -288,7 +279,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q29',
-    number: 27,
+    number: 26,
     type: 'single',
     required: true,
     showIf: { questionId: 'q27', oneOf: ['CUALITATIVO', 'MIXTO'] },
@@ -304,7 +295,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q30',
-    number: 28,
+    number: 27,
     type: 'single',
     required: true,
     showIf: {
@@ -318,7 +309,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q31',
-    number: 29,
+    number: 28,
     type: 'single',
     required: true,
     showIf: {
@@ -336,7 +327,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q32',
-    number: 30,
+    number: 29,
     type: 'single',
     required: true,
     label:
@@ -345,7 +336,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q33',
-    number: 31,
+    number: 30,
     type: 'text',
     required: true,
     showIf: { questionId: 'q32', equals: 'SÍ' },
@@ -353,7 +344,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q34',
-    number: 32,
+    number: 31,
     type: 'single',
     required: true,
     label:
@@ -366,7 +357,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q35',
-    number: 33,
+    number: 32,
     type: 'single',
     required: true,
     label:
@@ -379,7 +370,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q37',
-    number: 34,
+    number: 33,
     type: 'textarea',
     required: true,
     calculator: true,
@@ -388,7 +379,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q38',
-    number: 35,
+    number: 34,
     type: 'single',
     required: true,
     label:
@@ -407,7 +398,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q39',
-    number: 36,
+    number: 35,
     type: 'multiple',
     required: true,
     label: 'SU POBLACIÓN INCLUYE EL SIGUIENTE GRUPO ETARIO',
@@ -415,7 +406,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q40',
-    number: 37,
+    number: 36,
     type: 'single',
     required: true,
     label: 'SU POBLACIÓN INCLUYE PUEBLOS Y NACIONALIDADES INDÍGENAS',
@@ -423,7 +414,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q41',
-    number: 38,
+    number: 37,
     type: 'single',
     required: true,
     label: '¿USA MUESTRAS BIOLÓGICAS?',
@@ -431,7 +422,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q42',
-    number: 39,
+    number: 38,
     type: 'single',
     required: true,
     showIf: { questionId: 'q41', equals: 'SÍ' },
@@ -443,7 +434,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q43',
-    number: 40,
+    number: 39,
     type: 'single',
     required: true,
     showIf: {
@@ -456,7 +447,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q44',
-    number: 41,
+    number: 40,
     type: 'single',
     required: true,
     showIf: { questionId: 'q42', equals: 'ES RECOLECTADA POR EL EQUIPO DE INVESTIGACIÓN' },
@@ -465,7 +456,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q45',
-    number: 42,
+    number: 41,
     type: 'single',
     required: true,
     showIf: { questionId: 'q42', equals: 'ES RECOLECTADA POR EL EQUIPO DE INVESTIGACIÓN' },
@@ -485,7 +476,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q46',
-    number: 43,
+    number: 42,
     type: 'single',
     required: true,
     showIf: { questionId: 'q42', equals: 'ES RECOLECTADA POR EL EQUIPO DE INVESTIGACIÓN' },
@@ -507,7 +498,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q47',
-    number: 44,
+    number: 43,
     type: 'single',
     required: true,
     showIf: { questionId: 'q41', equals: 'SÍ' },
@@ -517,7 +508,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q48',
-    number: 45,
+    number: 44,
     type: 'single',
     required: true,
     showIf: { questionId: 'q47', equals: 'SÍ' },
@@ -527,7 +518,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q49',
-    number: 46,
+    number: 45,
     type: 'single',
     required: true,
     showIf: { questionId: 'q42', equals: 'ES RECOLECTADA POR EL EQUIPO DE INVESTIGACIÓN' },
@@ -537,7 +528,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q50',
-    number: 47,
+    number: 46,
     type: 'text',
     required: true,
     showIf: { questionId: 'q49', equals: 'TEMPORAL' },
@@ -546,7 +537,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q51',
-    number: 48,
+    number: 47,
     type: 'text',
     required: true,
     showIf: { questionId: 'q49', equals: 'TEMPORAL' },
@@ -555,7 +546,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q52',
-    number: 49,
+    number: 48,
     type: 'text',
     required: true,
     showIf: { questionId: 'q49', equals: 'INDEFINIDA' },
@@ -564,7 +555,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q53',
-    number: 50,
+    number: 49,
     type: 'single',
     required: true,
     label: 'SU MÉTODO DE RECOLECCIÓN DE DATOS ES:',
@@ -575,7 +566,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q54',
-    number: 51,
+    number: 50,
     type: 'single',
     required: true,
     showIf: {
@@ -592,7 +583,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q55',
-    number: 52,
+    number: 51,
     type: 'single',
     required: true,
     showIf: {
@@ -605,7 +596,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q56',
-    number: 53,
+    number: 52,
     type: 'single',
     required: true,
     showIf: {
@@ -622,7 +613,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q57',
-    number: 54,
+    number: 53,
     type: 'single',
     required: true,
     label:
@@ -631,7 +622,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q58',
-    number: 55,
+    number: 54,
     type: 'cards',
     required: true,
     showIf: { questionId: 'q57', equals: 'SÍ' },
@@ -639,7 +630,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q59',
-    number: 56,
+    number: 55,
     type: 'single',
     required: true,
     label:
@@ -648,7 +639,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q60',
-    number: 57,
+    number: 56,
     type: 'single',
     required: true,
     label:
@@ -657,7 +648,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q61',
-    number: 58,
+    number: 57,
     type: 'single',
     required: true,
     label: 'EL INSTRUMENTO DE RECOLECCIÓN DE DATOS ES',
@@ -665,7 +656,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q62',
-    number: 59,
+    number: 58,
     type: 'single',
     required: true,
     showIf: { questionId: 'q61', equals: 'IDENTIFICATIVO' },
@@ -674,7 +665,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q63',
-    number: 60,
+    number: 59,
     type: 'text',
     required: true,
     showIf: { questionId: 'q61', equals: 'IDENTIFICATIVO' },
@@ -682,7 +673,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q64',
-    number: 61,
+    number: 60,
     type: 'single',
     required: true,
     label: 'EL DESTINO FINAL DE LOS DATOS RECOLECTADOS SERÁ:',
@@ -693,7 +684,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q65',
-    number: 62,
+    number: 61,
     type: 'text',
     required: true,
     showIf: {
@@ -706,7 +697,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q66',
-    number: 63,
+    number: 62,
     type: 'multiple',
     required: true,
     label:
@@ -721,7 +712,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q67',
-    number: 64,
+    number: 63,
     type: 'single',
     required: true,
     label: '¿CONSIDERA USTED QUE LA EJECUCIÓN DE SU PROTOCOLO IMPLICA ALGÚN TIPO DE RIESGO?',
@@ -729,7 +720,7 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q68',
-    number: 65,
+    number: 64,
     type: 'multiple',
     required: true,
     showIf: { questionId: 'q67', equals: 'SÍ' },
@@ -739,47 +730,20 @@ export const questionnaireQuestions: QuestionnaireQuestion[] = [
   },
   {
     id: 'q69',
-    number: 66,
+    number: 65,
     type: 'textarea',
     required: true,
     showIf: { questionId: 'q67', equals: 'SÍ' },
     label: 'DETALLE EL RIESGO Y LA FORMA QUE HA CONTEMPLADO PARA MITIGARLO',
   },
   {
-    id: 'q70',
+    id: 'q3',
     number: 67,
     type: 'single',
     required: true,
-    label:
-      'POR FAVOR LEA DETENIDAMENTE. CON EL FIN DE CONOCER EL RIESGO DE SU PROTOCOLO, INDIQUE CUÁL DE LAS SIGUIENTES AFIRMACIONES DEFINE MEJOR A SU PROTOCOLO. RECUERDE QUE SOLO PUEDE ESCOGER UNA',
-    options: [
-      'Investigaciones que no se realizan sobre seres humanos, sus datos o sus muestras biológicas',
-      'Investigaciones que utilizan datos abiertos o públicos',
-      'Análisis secundario de datos consolidados o bases de datos anonimizadas obtenidos de registros existentes, que reposan en instituciones o establecimientos públicos o privados que cuentan con procesos estandarizados de anonimización o seudonimización de la información de acuerdo con la Ley Orgánica de Protección de Datos Personales',
-      'Revisiones de políticas públicas y reglamentación',
-      'Investigaciones que utilizan fuentes secundarias de literatura científica',
-      'Investigaciones que evalúen anónimamente el sabor y/o calidad de alimentos, o estudios de aceptación del consumidor',
-      'Investigaciones que evalúen anónimamente programas públicos o prácticas educativas',
-      'Investigaciones con recopilación de información de forma anónima, como cuestionarios, entrevistas anónimas, donde no se registren datos que permitan la identificación de los participantes (datos personales), datos sensibles, población vulnerable, ni se traten aspectos sensibles de su conducta',
-      'Investigaciones que se realizan con datos de salud o muestras biológicas almacenados en servicios de salud de manera tal que no se pueda determinar la identidad de los titulares (revisión de historias clínicas cuyos datos de identificación fueron anonimizados, análisis de muestras biológicas humanas anónimas o anonimizadas). Siempre y cuando el establecimiento o institución pública o privada cuente con un proceso estandarizado de anonimización o seudonimización, conforme lo determina la Ley Orgánica de Protección de Datos Personales',
-      'Investigaciones con recopilación de información identificativa de seres humanos',
-      'Investigaciones con uso de muestras biológicas provenientes de seres humanos anonimizadas, almacenadas en colecciones o biobancos (bancos de tumores, bancos de dientes), y que cuentan con un consentimiento informado amplio para su almacenamiento y uso en futuras investigaciones',
-      'Investigaciones con medicamentos de amplio margen terapéutico y registrados por la ARCSA, respetando las indicaciones, dosis y vías de administración establecidas en las agencias reguladoras de medicamentos internacionales. Se incluyen en este grupo a los Ensayos clínicos Fase IV',
-      'Investigaciones que utilizan mediciones o procedimientos aprobados en la práctica habitual (clínicos, educativos, físicos, nutricionales, odontológicos o psicológicos)',
-      'Investigaciones en las cuales se utilizan intervenciones probadas y eficaces',
-      'Investigaciones que incluyen interrogar, observar y medir a los participantes en un área o materia que no sea un tema sensible (datos sensibles, sujetos vulnerables o en condición de vulnerabilidad), siempre que los procedimientos se lleven a cabo de una manera anonimizada',
-      'Investigaciones que utilizan información privada (historia clínica), datos personales, datos sensibles, muestras biológicas humanas identificables (recolectadas o almacenadas en colecciones o biobancos) y/o población vulnerable',
-      'Estudios de farmacología clínica Fases I a III, inclusive',
-      'Ensayos clínicos con medicamentos, vacunas, dispositivos médicos, innovación quirúrgica, productos biológicos y productos naturales procesados de uso medicinal que estén sujetos a registro sanitario',
-      'Estudios experimentales con nuevos dispositivos, nuevos métodos diagnósticos invasivos, preventivos, de rehabilitación o nuevos procedimientos quirúrgicos',
-      'Estudios psicológicos que implican la manipulación de la conducta',
-      'Estudios realizados por primera vez en seres humanos',
-      'Estudios con fármacos con margen de seguridad estrecho',
-      'Estudios con intervención social',
-      'Uso de procedimientos invasivos (amniocentesis, punción lumbar, cateterismo, entre otros) por fuera de la indicación y frecuencia de la práctica estándar',
-      'Estudios que requieran el abandono o retiro de la medicación habitual',
-      'Investigaciones en situación de emergencias sanitarias',
-    ],
+    label: 'PROCESO QUE SOLICITA',
+    options: ['REVISIÓN', 'ENMIENDA', 'RENOVACIÓN'],
+    allowOther: true,
   },
 ];
 

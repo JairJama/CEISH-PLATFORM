@@ -30,6 +30,13 @@ En **Usuarios** del panel de administración, se pueden editar el nombre, el cor
 
 Un administrador puede editar sus datos, pero su rol y su baja deben gestionarse desde otra cuenta administradora. Antes de cambiar el rol o dar de baja a un miembro CEISH con casos pendientes, reasígnalos desde **Investigaciones**. El rol de un investigador con investigaciones abiertas se conserva hasta que se cierren sus casos.
 
+Eliminar una cuenta no borra el registro: `users.status` pasa a `deleted` (y vuelve a `active` al reactivarla). En una base existente aplicar `021-user-status-column.sql` con `node scripts/migrate.mjs`.
+
+## Entregas e investigadores
+
+- Una investigación enviada no admite cambios de título, comentario ni documentos; las correcciones solicitadas se envían por su propio flujo.
+- Los investigadores del cuestionario (`q10`) deben tener cuenta de investigador activa. El líder puede agregar más después con `POST /api/submissions/:id/collaborators` (`{ cedula }`) mientras el caso no esté cerrado.
+
 ## Infraestructura y entorno
 
 Compose define PostgreSQL (puerto host 5433), MinIO (9000/9001), creación del bucket, NestJS (3000) y un frontend Nginx (5173). Para desarrollo interactivo el frontend Vite puede ejecutarse localmente en el puerto 5173; para probar el stack completo compilado usa `docker compose up -d --build`, que sirve `frontend/dist` y reenvía `/api/*` a NestJS.

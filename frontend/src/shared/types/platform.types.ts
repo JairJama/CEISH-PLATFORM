@@ -42,6 +42,8 @@ export interface StudentSubmission {
   title: string;
   documentName: string;
   documents: ResearchDocument[];
+  /** Investigadores vinculados (cuenta registrada), además del líder. */
+  collaborators: Array<{ cedula: string; name: string | null }>;
   annex11Status?: string;
   /** Anexo 11 (carta de exención, sin riesgo) o 13 (aprobación definitiva, con riesgo). */
   approvalAnnexNumber: 11 | 13;

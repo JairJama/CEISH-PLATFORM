@@ -26,6 +26,8 @@ CREATE TABLE users (
   cedula     VARCHAR(10) UNIQUE,              -- número de cédula; vincula colaboradores agregados por cédula
   auth_session_version INTEGER NOT NULL DEFAULT 0,
   is_active  BOOLEAN NOT NULL DEFAULT TRUE,
+  status     VARCHAR(20) NOT NULL DEFAULT 'active'
+               CHECK (status IN ('active', 'deleted')),  -- 'deleted' = cuenta eliminada (se conserva el registro)
   role_id    UUID NOT NULL REFERENCES roles(id),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -373,4 +375,5 @@ INSERT INTO schema_migrations (filename) VALUES
   ('017-registration-approval-emails.sql'),
   ('018-user-account-status.sql'),
   ('019-dual-stratification-risk-evaluation.sql'),
-  ('020-single-stratifier-risk-evaluation.sql');
+  ('020-single-stratifier-risk-evaluation.sql'),
+  ('021-user-status-column.sql');

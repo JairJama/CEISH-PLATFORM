@@ -21,7 +21,7 @@ const RESEARCH_TYPES = ["general", "scientific", "clinical", "social"] as const;
 type ResearchType = (typeof RESEARCH_TYPES)[number];
 
 const QUESTIONNAIRE_IDS = Array.from(
-  { length: 68 },
+  { length: 67 },
   (_, index) => `q${index + 3}`,
 ).filter((id) => id !== "q36");
 
@@ -160,18 +160,6 @@ export interface CreateSubmissionDto {
   }>;
 }
 
-export interface UpdateSubmissionDto {
-  title?: string;
-  comment?: string;
-}
-
-export interface SubmissionDocumentDto {
-  documentName: string;
-  documentPath: string;
-  mimeType: string;
-  sizeBytes: number;
-}
-
 @Injectable()
 export class SubmissionsService {
   constructor(
@@ -185,7 +173,11 @@ export class SubmissionsService {
     );
     if (unique.length === 0) return [];
     const found = await this.prisma.user.findMany({
-      where: { cedula: { in: unique } },
+      where: {
+        cedula: { in: unique },
+        isActive: true,
+        role: { name: "student" },
+      },
       select: { cedula: true },
     });
     const foundSet = new Set(found.map((u) => u.cedula));
@@ -241,6 +233,10 @@ export class SubmissionsService {
       qualification_cycle: sub.qualificationCase?.currentCycle ?? null,
       qualification_observations: currentCycle?.observations ?? null,
       correction_due_at: currentCycle?.correctionDueAt ?? null,
+      collaborators: (sub.collaborators ?? []).map((c: any) => ({
+        cedula: c.cedula,
+        name: c.user?.name ?? null,
+      })),
       documents: (sub.documents ?? []).map((d: any) => ({
         id: d.id,
         submission_id: d.submissionId,
@@ -263,6 +259,10 @@ export class SubmissionsService {
     const list = await this.prisma.submission.findMany({
       include: {
         student: true,
+        collaborators: {
+          include: { user: { select: { name: true } } },
+          orderBy: { createdAt: "asc" as const },
+        },
         documents: { orderBy: [{ uploadedAt: "asc" }, { id: "asc" }] },
         qualificationCase: { include: { cycles: true } },
         annexes: {
@@ -283,6 +283,10 @@ export class SubmissionsService {
         where: ownedOrCollaborating,
         include: {
           student: true,
+          collaborators: {
+            include: { user: { select: { name: true } } },
+            orderBy: { createdAt: "asc" as const },
+          },
           documents: { orderBy: [{ uploadedAt: "asc" }, { id: "asc" }] },
           qualificationCase: { include: { cycles: true } },
           annexes: {
@@ -298,6 +302,10 @@ export class SubmissionsService {
       where: ownedOrCollaborating,
       include: {
         student: true,
+        collaborators: {
+          include: { user: { select: { name: true } } },
+          orderBy: { createdAt: "asc" as const },
+        },
         documents: { orderBy: [{ uploadedAt: "asc" }, { id: "asc" }] },
         qualificationCase: { include: { cycles: true } },
         annexes: {
@@ -320,6 +328,10 @@ export class SubmissionsService {
       where: { studentId: { in: studentIds } },
       include: {
         student: true,
+        collaborators: {
+          include: { user: { select: { name: true } } },
+          orderBy: { createdAt: "asc" as const },
+        },
         documents: { orderBy: [{ uploadedAt: "asc" }, { id: "asc" }] },
         qualificationCase: { include: { cycles: true } },
         annexes: {
@@ -336,6 +348,10 @@ export class SubmissionsService {
       where: { id },
       include: {
         student: true,
+        collaborators: {
+          include: { user: { select: { name: true } } },
+          orderBy: { createdAt: "asc" as const },
+        },
         documents: { orderBy: [{ uploadedAt: "asc" }, { id: "asc" }] },
         qualificationCase: { include: { cycles: true } },
         annexes: {
@@ -420,25 +436,38 @@ export class SubmissionsService {
           });
         }
 
-        // Vincular colaboradores agregados por cédula en la pregunta 8
+        // Vincular colaboradores agregados por cédula. Todos deben tener una
+        // cuenta de investigador activa; si no, el líder los agrega después.
         const collaboratorCedulas = parseCollaboratorCedulas(
           input.questionnaire.q10,
           user.cedula,
         );
         if (collaboratorCedulas.length > 0) {
           const matchedUsers = await tx.user.findMany({
-            where: { cedula: { in: collaboratorCedulas } },
+            where: {
+              cedula: { in: collaboratorCedulas },
+              isActive: true,
+              role: { name: "student" },
+            },
             select: { id: true, cedula: true },
           });
           const userIdByCedula = new Map(
             matchedUsers.map((m) => [m.cedula as string, m.id]),
           );
+          const unregistered = collaboratorCedulas.filter(
+            (cedula) => !userIdByCedula.has(cedula),
+          );
+          if (unregistered.length > 0) {
+            throw new BadRequestException(
+              `Estos investigadores no tienen cuenta registrada: ${unregistered.join(", ")}. Quítalos del cuestionario; podrás agregarlos a la investigación cuando se registren.`,
+            );
+          }
           await tx.submissionCollaborator.createMany({
             data: collaboratorCedulas.map((cedula) => ({
               submissionId: createdSubmission.id,
               cedula,
-              userId: userIdByCedula.get(cedula) ?? null,
-              linkedAt: userIdByCedula.has(cedula) ? new Date() : null,
+              userId: userIdByCedula.get(cedula) as string,
+              linkedAt: new Date(),
             })),
           });
         }
@@ -483,118 +512,72 @@ export class SubmissionsService {
       .then((id) => this.getSubmissionById(id));
   }
 
-  private async getEditableSubmissionOrThrow(
-    id: string,
-    userId: string,
-    forbiddenMessage: string,
-  ) {
-    const current = await this.prisma.submission.findUnique({ where: { id } });
-    if (!current) throw new NotFoundException("Entrega no encontrada");
-    if (current.studentId !== userId)
-      throw new ForbiddenException(forbiddenMessage);
-    if (
-      !["awaiting-assignment", "awaiting-first"].includes(
-        current.classificationStatus,
-      )
-    ) {
-      throw new ConflictException(
-        "No se puede modificar una entrega cuya estratificación ya comenzó",
+  /** El líder agrega a un investigador con cuenta registrada tras el envío. */
+  async addCollaborator(id: string, userId: string, cedula: string) {
+    const normalized = (cedula ?? "").trim();
+    if (!isValidCedula(normalized)) {
+      throw new BadRequestException("La cédula debe tener 10 dígitos");
+    }
+    const submission = await this.prisma.submission.findUnique({
+      where: { id },
+      include: { qualificationCase: true },
+    });
+    if (!submission) throw new NotFoundException("Entrega no encontrada");
+    if (submission.studentId !== userId) {
+      throw new ForbiddenException(
+        "Solo el investigador líder puede agregar investigadores",
       );
     }
-    return current;
-  }
-
-  async updateSubmission(id: string, dto: UpdateSubmissionDto, userId: string) {
-    await this.getEditableSubmissionOrThrow(
-      id,
-      userId,
-      "No puedes modificar esta entrega",
-    );
-
-    await this.prisma.submission.update({
-      where: { id },
-      data: {
-        title: dto.title?.trim() ?? undefined,
-        comment: dto.comment !== undefined ? dto.comment : undefined,
+    if (
+      submission.classificationStatus === "cancelled" ||
+      (submission.qualificationCase &&
+        ["approved", "cancelled", "expired"].includes(
+          submission.qualificationCase.status,
+        ))
+    ) {
+      throw new ConflictException(
+        "La investigación está cerrada y no admite más investigadores",
+      );
+    }
+    const target = await this.prisma.user.findFirst({
+      where: {
+        cedula: normalized,
+        isActive: true,
+        role: { name: "student" },
       },
+      select: { id: true },
     });
-
-    return this.getSubmissionById(id);
-  }
-
-  async addDocument(id: string, userId: string, doc: SubmissionDocumentDto) {
-    const current = await this.getEditableSubmissionOrThrow(
-      id,
-      userId,
-      "No puedes modificar esta entrega",
-    );
-
-    await this.prisma.submissionDocument.create({
-      data: {
-        submissionId: id,
-        documentName: doc.documentName,
-        documentPath: doc.documentPath,
-        mimeType: doc.mimeType,
-        sizeBytes: BigInt(doc.sizeBytes),
-      },
-    });
-
-    if (!current.documentPath) {
-      await this.prisma.submission.update({
-        where: { id },
+    if (!target) {
+      throw new NotFoundException(
+        "No existe una cuenta de investigador con esa cédula. La persona debe registrarse primero.",
+      );
+    }
+    if (target.id === submission.studentId) {
+      throw new BadRequestException(
+        "Esa cédula corresponde al investigador líder",
+      );
+    }
+    try {
+      await this.prisma.submissionCollaborator.create({
         data: {
-          documentName: doc.documentName,
-          documentPath: doc.documentPath,
+          submissionId: id,
+          cedula: normalized,
+          userId: target.id,
+          linkedAt: new Date(),
         },
       });
-    }
-
-    return this.getSubmissionById(id);
-  }
-
-  async removeDocument(id: string, documentId: string, userId: string) {
-    const current = await this.getEditableSubmissionOrThrow(
-      id,
-      userId,
-      "No puedes modificar esta entrega",
-    );
-
-    const documents = await this.prisma.submissionDocument.findMany({
-      where: { submissionId: id },
-    });
-    const target = documents.find((d) => d.id === documentId);
-    if (!target) throw new NotFoundException("Documento no encontrado");
-    if (documents.length <= 1) {
-      throw new BadRequestException("Debes mantener al menos un documento");
-    }
-
-    await this.prisma.submissionDocument.delete({ where: { id: documentId } });
-    await this.minioService.removeObject(target.documentPath);
-
-    if (current.documentPath === target.documentPath) {
-      const next = documents.find((d) => d.id !== documentId);
-      if (next) {
-        await this.prisma.submission.update({
-          where: { id },
-          data: {
-            documentName: next.documentName,
-            documentPath: next.documentPath,
-          },
-        });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2002"
+      ) {
+        throw new ConflictException(
+          "Ese investigador ya forma parte de la investigación",
+        );
       }
+      throw error;
     }
-
     return this.getSubmissionById(id);
-  }
-
-  async deleteSubmission(id: string, userId: string) {
-    await this.getEditableSubmissionOrThrow(
-      id,
-      userId,
-      "No puedes eliminar esta entrega",
-    );
-    await this.prisma.submission.delete({ where: { id } });
-    return { ok: true };
   }
 
   async getSubmissionDocument(id: string) {
