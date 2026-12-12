@@ -1,4 +1,6 @@
+import { useRef } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
+import TechMountains from './TechMountains';
 
 const Brand = ({ compact = false }: { compact?: boolean }) => (
   <div className="flex items-center gap-3 text-[#ef3e3a]">
@@ -21,14 +23,18 @@ const Brand = ({ compact = false }: { compact?: boolean }) => (
 const AuthLayout = () => {
   const { pathname } = useLocation();
   const wide = pathname.startsWith('/registro');
+  const introRef = useRef<HTMLDivElement>(null);
   return (
   <main className="grid min-h-[100dvh] lg:h-[100dvh] lg:overflow-hidden grid-cols-1 lg:grid-cols-[minmax(360px,46%)_1fr] bg-white text-slate-900">
     <section
-      className="grain hidden lg:flex relative lg:h-[100dvh] flex-col justify-between overflow-hidden py-12 px-[clamp(38px,6vw,96px)] border-r border-black/10"
+      className="grain hidden lg:flex relative lg:h-[100dvh] flex-col overflow-hidden py-12 px-[clamp(38px,6vw,96px)] border-r border-black/10"
       aria-label="Información institucional"
     >
-      <Brand />
-      <div className="max-w-[530px] my-auto">
+      <TechMountains className="absolute inset-0" clearanceRef={introRef} />
+      <div className="relative">
+        <Brand />
+      </div>
+      <div ref={introRef} className="relative max-w-[530px] mt-[clamp(40px,9vh,96px)]">
         <p className="rise mb-5 text-slate-500 text-[13px]">
           Comité de Ética de Investigación en Seres Humanos
         </p>
@@ -39,7 +45,7 @@ const AuthLayout = () => {
           Gestiona tus investigaciones y acompaña cada proceso de revisión de forma segura, trazable y transparente.
         </span>
       </div>
-      <div className="flex items-center gap-2.5 text-slate-500 text-[12px]">
+      <div className="relative mt-auto self-start flex items-center gap-2.5 py-2 pl-2 pr-3.5 rounded-full bg-white/85 border border-black/8 text-slate-500 text-[12px]">
         <b className="grid w-7 h-7 place-items-center border border-black/18 rounded-full text-slate-800 font-medium">
           ✓
         </b>
