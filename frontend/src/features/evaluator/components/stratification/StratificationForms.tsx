@@ -13,9 +13,9 @@ import { badgeClass, btnClass } from '../../../../shared/components/common/ui';
 import { cn } from '../../../../utils/cn';
 
 /**
- * Dos miembros trabajan el mismo expediente: la pantalla puede quedar atrás.
- * Cuando el servidor rechaza la acción porque el estado ya avanzó, se eleva el
- * aviso a la página y se recarga la bandeja para mostrar el paso real.
+ * Administración puede reasignar el expediente mientras la pantalla está
+ * abierta. Cuando el servidor rechaza la acción porque el estado ya avanzó, se
+ * eleva el aviso a la página y se recarga la bandeja para mostrar el paso real.
  */
 export interface StratificationFormProps {
   task: StratificationTask;
@@ -64,11 +64,6 @@ export function ConflictForm({ task, onSaved, onStale }: StratificationFormProps
   const [confirmedExit, setConfirmedExit] = useState(false);
   const handleFailure = useStaleHandler(onSaved, onStale, setError);
 
-  const isSecondStratifier = task.round_number === 2;
-  const proposedLabel = task.proposed_risk_level
-    ? RISK_CATEGORY_LABELS[task.proposed_risk_level]
-    : null;
-
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
@@ -110,34 +105,13 @@ export function ConflictForm({ task, onSaved, onStale }: StratificationFormProps
               Declaración de conflicto de interés y confidencialidad
             </h3>
             <p className="mt-1 text-slate-500 text-[12px] leading-relaxed">
-              {task.peer
-                ? `Esta investigación tiene dos estratificadores. Tú y ${task.peer.name} deben firmar una declaración nueva antes de continuar.`
-                : 'Paso obligatorio previo a la estratificación. Confirma si puedes evaluar esta investigación con imparcialidad.'}
+              Paso obligatorio previo a la estratificación. Confirma si puedes evaluar esta investigación con
+              imparcialidad.
             </p>
           </div>
         </div>
-        <span className={badgeClass('warning')}>
-          {task.conflict_round > 1 ? `Ronda ${task.conflict_round}` : 'Paso 1'}
-        </span>
+        <span className={badgeClass('warning')}>Paso 1</span>
       </div>
-
-      {/* El miembro agregado entró a revisar el riesgo: hay que dejar claro que
-          esta pantalla todavía no es esa revisión. */}
-      {isSecondStratifier && (
-        <div className="flex flex-col gap-1.5 px-4 py-3 rounded-xl border border-indigo-200 bg-indigo-50/70 text-[12.5px] text-indigo-950">
-          <strong className="text-[13px]">Esta pantalla todavía no es la revisión del riesgo</strong>
-          <p className="leading-relaxed">
-            Te agregaron para revisar la categoría{' '}
-            {proposedLabel ? <strong>«{proposedLabel}»</strong> : 'estratificada'} que emitió{' '}
-            {task.peer?.name ?? 'el estratificador original'}. Primero firma tu declaración de conflicto de interés;
-            si no tienes conflicto, en el <strong>Paso 3</strong> podrás aceptarla o rechazarla.
-          </p>
-          <p className="leading-relaxed">
-            Para rechazar la categoría de riesgo <strong>no</strong> uses esta pantalla: declarar conflicto te saca
-            del caso y entra otro miembro en tu lugar.
-          </p>
-        </div>
-      )}
 
       <fieldset className="flex flex-col gap-2.5 p-0 m-0 border-0" disabled={saving}>
         <legend className="mb-1 text-slate-800 text-[13px] font-semibold">
@@ -165,9 +139,7 @@ export function ConflictForm({ task, onSaved, onStale }: StratificationFormProps
                 No tengo conflicto de interés
               </span>
               <span className="text-[11px] text-slate-500 leading-relaxed">
-                {task.peer
-                  ? 'Continúa el proceso en cuanto el otro miembro firme su declaración.'
-                  : 'Habilita inmediatamente el formulario del Anexo 27 para estratificar el proyecto.'}
+                Habilita inmediatamente el formulario del Anexo 27 para estratificar el proyecto.
               </span>
             </div>
           </label>
@@ -193,9 +165,7 @@ export function ConflictForm({ task, onSaved, onStale }: StratificationFormProps
                 Sí tengo conflicto de interés
               </span>
               <span className="text-[11px] text-slate-500 leading-relaxed">
-                {task.peer
-                  ? 'Se emite el Anexo 23 con conflicto, entra otro miembro CEISH y los dos vuelven a declarar.'
-                  : 'Se emite el Anexo 23 con conflicto y la investigación pasa a otro miembro CEISH.'}
+                Se emite el Anexo 23 con conflicto y la investigación pasa a otro miembro CEISH.
               </span>
             </div>
           </label>
@@ -241,218 +211,6 @@ export function ConflictForm({ task, onSaved, onStale }: StratificationFormProps
         <span className="text-[11px] text-slate-500">Se generará automáticamente el documento Word del Anexo 23.</span>
         <button className={btnClass('primary', 'min-h-[38px] px-4')} type="submit" disabled={saving || !decision}>
           {saving ? 'Registrando declaración...' : 'Firmar y registrar Anexo 23'}
-        </button>
-      </div>
-    </form>
-  );
-}
-
-/** Aviso de espera: el proceso depende del otro miembro estratificador. */
-export function PeerWaitingNotice({ task }: { task: StratificationTask }) {
-  const peerName = task.peer?.name ?? 'el otro miembro CEISH';
-  const copy = (() => {
-    switch (task.stage) {
-      case 'waiting-peer-conflict':
-        return {
-          title: 'Esperando la declaración del otro estratificador',
-          body: `Tu Anexo 23 quedó firmado sin conflicto de interés. ${peerName} todavía está declarando su conflicto; cuando lo haga continuará el proceso.`,
-        };
-      case 'waiting-agreement':
-        return {
-          title: 'Esperando la revisión del miembro agregado',
-          body: `Tu Anexo 27 está emitido. ${peerName} debe indicar si está de acuerdo con la estratificación. Si no lo está, tendrás que emitir un Anexo 27 nuevo.`,
-        };
-      case 'waiting-stratification':
-        return task.agreement === 'disagree'
-          ? {
-              title: 'Esperando la nueva estratificación',
-              body: `Registraste tu desacuerdo con la estratificación. ${peerName} debe emitir un Anexo 27 nuevo y volverás a revisarlo.`,
-            }
-          : {
-              title: 'Esperando la estratificación del miembro original',
-              body: `${peerName} debe emitir el Anexo 27 con la categoría de riesgo. En cuanto lo haga podrás revisarlo y aceptarlo o rechazarlo.`,
-            };
-      default:
-        return {
-          title: 'Esperando al otro estratificador',
-          body: `El proceso continúa cuando ${peerName} complete su parte.`,
-        };
-    }
-  })();
-
-  return (
-    <section className="flex flex-col gap-2 p-5 rounded-xl border border-indigo-200 bg-indigo-50/60 text-[13px]">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <strong className="text-[14px] text-indigo-950">{copy.title}</strong>
-        <span className={badgeClass('info')}>Ronda {task.conflict_round}</span>
-      </div>
-      <p className="text-indigo-900 leading-relaxed">{copy.body}</p>
-      {task.peer && (
-        <p className="text-[11.5px] text-indigo-800">
-          Estratificador {task.peer.round_number === 1 ? 'original' : 'agregado'}: {task.peer.name} · {task.peer.email}
-        </p>
-      )}
-    </section>
-  );
-}
-
-/** Paso 3: el miembro agregado acepta o rechaza el Anexo 27 del original. */
-export function AgreementForm({ task, onSaved, onStale }: StratificationFormProps) {
-  const [decision, setDecision] = useState<'agree' | 'disagree' | ''>('');
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
-  const handleFailure = useStaleHandler(onSaved, onStale, setError);
-
-  const proposed = task.proposed_risk_level;
-  const criteria = task.annex_27_data?.criteria ?? [];
-  const selected = criteria.filter((criterion) => criterion.answer === 'yes');
-
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setError(null);
-    setSuccess(null);
-    if (!decision) {
-      setError('Indica si estás de acuerdo con la estratificación emitida.');
-      return;
-    }
-    setSaving(true);
-    try {
-      const result = await workflowService.declareAgreement(task.id, decision === 'agree');
-      setSuccess(result.message);
-      await onSaved();
-    } catch (cause) {
-      await handleFailure(cause);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <form
-      className="flex flex-col gap-5 p-5 sm:p-6 border border-slate-200 rounded-xl bg-white shadow-xs"
-      onSubmit={submit}
-    >
-      <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-200">
-        <div className="flex items-start gap-3">
-          <span className="shrink-0 px-2.5 py-1 rounded-md text-white bg-[#ef3e3a] text-[10px] font-extrabold tracking-[0.06em] uppercase">
-            Anexo 27
-          </span>
-          <div>
-            <h3 className="text-slate-900 text-[16px] font-semibold leading-snug">
-              Revisión de la estratificación de riesgos
-            </h3>
-            <p className="mt-1 text-slate-500 text-[12px] leading-relaxed">
-              Revisa la categoría que emitió {task.peer?.name ?? 'el estratificador original'} y confirma si estás de acuerdo.
-            </p>
-          </div>
-        </div>
-        <span className={badgeClass('warning')}>Paso 3</span>
-      </div>
-
-      <div className="flex flex-col gap-3 px-4 py-3.5 rounded-xl border border-slate-200 bg-slate-50">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <span className="text-[11px] font-bold uppercase tracking-[0.05em] text-slate-500">
-            Categoría emitida
-          </span>
-          <strong className="text-[15px] text-slate-900">
-            {proposed ? RISK_CATEGORY_LABELS[proposed] : 'Sin categoría registrada'}
-          </strong>
-        </div>
-        {selected.length > 0 && (
-          <div className="flex flex-col gap-1.5 pt-2.5 border-t border-slate-200">
-            <span className="text-[11px] font-bold uppercase tracking-[0.05em] text-slate-500">
-              Indicadores marcados en «Sí» ({selected.length})
-            </span>
-            <ul className="flex flex-col gap-1.5 m-0 p-0 list-none">
-              {selected.map((criterion) => (
-                <li key={criterion.indicator} className="flex items-start gap-2 text-[12.5px] text-slate-800">
-                  <span className="mt-1 w-1.5 h-1.5 rounded-full bg-emerald-600 shrink-0" />
-                  <span className="leading-snug">{criterion.indicator}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {task.annex_27_id && (
-          <p className="text-[11.5px] text-slate-500 pt-1">
-            El documento Word del Anexo 27 está disponible en la pestaña «Documentos y Word».
-          </p>
-        )}
-      </div>
-
-      <fieldset className="flex flex-col gap-2.5 p-0 m-0 border-0" disabled={saving}>
-        <legend className="mb-1 text-slate-800 text-[13px] font-semibold">
-          ¿Estás de acuerdo con esta categoría de riesgo?
-        </legend>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <label
-            className={cn(
-              'flex items-start gap-3 p-4 rounded-xl border-2 cursor-pointer transition-all',
-              decision === 'agree'
-                ? 'border-emerald-500 bg-emerald-50/70 shadow-xs'
-                : 'border-slate-200 bg-slate-50/50 hover:border-slate-300 hover:bg-white',
-            )}
-          >
-            <input
-              type="radio"
-              name={`agreement-${task.id}`}
-              value="agree"
-              checked={decision === 'agree'}
-              onChange={() => setDecision('agree')}
-              className="mt-0.5 accent-emerald-600"
-            />
-            <div className="flex flex-col gap-0.5">
-              <span className="text-[13px] font-semibold text-slate-900">Estoy de acuerdo</span>
-              <span className="text-[11px] text-slate-500 leading-relaxed">
-                Se conserva el Anexo 27 original y la investigación pasa a evaluación con los dos miembros.
-              </span>
-            </div>
-          </label>
-
-          <label
-            className={cn(
-              'flex items-start gap-3 p-4 rounded-xl border-2 cursor-pointer transition-all',
-              decision === 'disagree'
-                ? 'border-[#ef3e3a] bg-red-50/70 shadow-xs'
-                : 'border-slate-200 bg-slate-50/50 hover:border-slate-300 hover:bg-white',
-            )}
-          >
-            <input
-              type="radio"
-              name={`agreement-${task.id}`}
-              value="disagree"
-              checked={decision === 'disagree'}
-              onChange={() => setDecision('disagree')}
-              className="mt-0.5 accent-[#ef3e3a]"
-            />
-            <div className="flex flex-col gap-0.5">
-              <span className="text-[13px] font-semibold text-slate-900">Estoy en desacuerdo</span>
-              <span className="text-[11px] text-slate-500 leading-relaxed">
-                El Anexo 27 se anula y el estratificador original debe emitir uno nuevo.
-              </span>
-            </div>
-          </label>
-        </div>
-      </fieldset>
-
-      {error && (
-        <div className="px-3.5 py-2.5 rounded-lg bg-red-50 border border-red-200 text-[#b91c1c] text-[12px]" role="alert">
-          {error}
-        </div>
-      )}
-      {success && (
-        <div className="px-3.5 py-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[12px]" role="status">
-          {success}
-        </div>
-      )}
-
-      <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200">
-        <span className="text-[11px] text-slate-500">
-          Tu decisión queda registrada con fecha y hora en el historial del expediente.
-        </span>
-        <button className={btnClass('primary', 'min-h-[38px] px-4')} type="submit" disabled={saving || !decision}>
-          {saving ? 'Registrando decisión...' : 'Registrar decisión'}
         </button>
       </div>
     </form>
@@ -535,9 +293,7 @@ export function Annex27Form({ task, onSaved, onStale }: StratificationFormProps)
               Formato para estratificación de riesgos
             </h3>
             <p className="mt-1 text-slate-500 text-[12px] leading-relaxed">
-              {task.peer?.agreement === 'disagree'
-                ? `${task.peer.name} rechazó la estratificación anterior. Emite un Anexo 27 nuevo con la categoría que corresponda.`
-                : 'Elige la categoría de riesgo del protocolo y verifica sus indicadores aplicables.'}
+              Elige la categoría de riesgo del protocolo y verifica sus indicadores aplicables.
             </p>
           </div>
         </div>
@@ -702,9 +458,7 @@ export function Annex27Form({ task, onSaved, onStale }: StratificationFormProps)
           Resultado que se registrará en esta etapa: <strong>{RISK_CATEGORY_LABELS[riskCategory]}</strong>
         </span>
         <span className="text-[11px] font-medium opacity-80">
-          {riskCategory === 'no-risk'
-            ? 'Genera el Word del Anexo 27 y habilita la evaluación con un solo evaluador'
-            : 'Se agregará un segundo estratificador: los dos firman un Anexo 23 nuevo y él debe aceptar esta categoría'}
+          Genera el Word del Anexo 27 y pasas a ser el evaluador de esta investigación
         </span>
       </div>
       )}

@@ -187,20 +187,18 @@ export class QualificationsService {
     return facts.careerOrInstitute;
   }
 
-  async ensureQualificationCasesForNoRiskResearch() {
-    const noRiskSubmissions = await this.prisma.submission.findMany({
-      where: {
-        classificationStatus: "classified",
-        riskLevel: "no-risk",
-        qualificationCase: null,
-      },
-      include: {
-        stratifications: { where: { roundNumber: 1 } },
-      },
+  /**
+   * Abre el caso de evaluación de las investigaciones ya clasificadas que
+   * quedaron sin él: el miembro que estratificó es su evaluador único.
+   */
+  async ensureQualificationCasesForClassifiedResearch() {
+    const classifiedSubmissions = await this.prisma.submission.findMany({
+      where: { classificationStatus: "classified", qualificationCase: null },
+      include: { stratification: true },
     });
 
-    for (const sub of noRiskSubmissions) {
-      const stratifierId = sub.stratifications[0]?.stratifierId;
+    for (const sub of classifiedSubmissions) {
+      const stratifierId = sub.stratification?.stratifierId;
       if (stratifierId) {
         const qc = await this.prisma.qualificationCase.create({
           data: {
@@ -221,16 +219,13 @@ export class QualificationsService {
   // ── Consulta ────────────────────────────────────────────
 
   async listTasks(qualifierId: string) {
-    await this.ensureQualificationCasesForNoRiskResearch();
+    await this.ensureQualificationCasesForClassifiedResearch();
     await this.expireOverdueQualifications();
 
     const cases = await this.prisma.qualificationCase.findMany({
-      where: {
-        OR: [{ qualifierId }, { secondQualifierId: qualifierId }],
-      },
+      where: { qualifierId },
       include: {
         qualifier: true,
-        secondQualifier: true,
         submission: {
           include: {
             student: true,
@@ -276,13 +271,6 @@ export class QualificationsService {
         submission_id: qc.submissionId,
         qualifier_id: qc.qualifierId,
         qualifier_name: qc.qualifier.name,
-        second_qualifier_id: qc.secondQualifierId,
-        second_qualifier_name: qc.secondQualifier?.name ?? null,
-        is_second_evaluator: qc.secondQualifierId === qualifierId,
-        peer_name:
-          qc.secondQualifierId === qualifierId
-            ? qc.qualifier.name
-            : (qc.secondQualifier?.name ?? null),
         status: qc.status,
         current_cycle: qc.currentCycle,
         updated_at: qc.updatedAt,
@@ -384,10 +372,7 @@ export class QualificationsService {
       });
 
       if (!qc) throw new NotFoundException("Calificación no encontrada");
-      if (
-        qc.qualifierId !== qualifierId &&
-        qc.secondQualifierId !== qualifierId
-      ) {
+      if (qc.qualifierId !== qualifierId) {
         throw new ForbiddenException(
           "Esta evaluación fue reasignada a otro miembro CEISH",
         );
@@ -746,7 +731,6 @@ export class QualificationsService {
       submissionId: cycle.qualification.submissionId,
       researcherId: cycle.qualification.submission.studentId,
       qualifierId: cycle.qualification.qualifierId,
-      secondQualifierId: cycle.qualification.secondQualifierId,
     };
   }
 

@@ -61,13 +61,11 @@ export class AdminService {
                 studentAssignments: { select: { teacherId: true } },
               },
             },
-            stratifications: {
-              where: { decidedAt: null, status: "active" },
+            stratification: {
+              where: { decidedAt: null },
               select: { stratifierId: true },
             },
-            qualificationCase: {
-              select: { qualifierId: true, secondQualifierId: true },
-            },
+            qualificationCase: { select: { qualifierId: true } },
           },
           orderBy: { submittedAt: "desc" },
         }),
@@ -98,18 +96,19 @@ export class AdminService {
           membersById
             .get(submission.qualificationCase.qualifierId)
             ?.evaluation.push(research);
-          const second = submission.qualificationCase.secondQualifierId;
-          if (second) membersById.get(second)?.evaluation.push(research);
         } else if (submission.riskLevel !== "no-risk") {
           // Revisión por etapas: sus permisos siguen la asignación general del investigador.
           for (const { teacherId } of submission.student.studentAssignments) {
             membersById.get(teacherId)?.evaluation.push(research);
           }
         }
-      } else if (submission.classificationStatus !== "awaiting-assignment") {
-        for (const { stratifierId } of submission.stratifications) {
-          membersById.get(stratifierId)?.stratification.push(research);
-        }
+      } else if (
+        submission.classificationStatus !== "awaiting-assignment" &&
+        submission.stratification
+      ) {
+        membersById
+          .get(submission.stratification.stratifierId)
+          ?.stratification.push(research);
       }
     }
 
@@ -120,17 +119,8 @@ export class AdminService {
     const submissions = await this.prisma.submission.findMany({
       include: {
         student: true,
-        stratifications: {
-          include: { stratifier: true },
-          orderBy: { roundNumber: "asc" },
-        },
-        qualificationCase: {
-          include: {
-            qualifier: true,
-            secondQualifier: true,
-            cycles: true,
-          },
-        },
+        stratification: { include: { stratifier: true } },
+        qualificationCase: { include: { qualifier: true, cycles: true } },
         annexes: {
           where: {
             status: { in: ["completed", "voided"] },
@@ -144,12 +134,7 @@ export class AdminService {
     });
 
     return submissions.map((s) => {
-      const firstStrat = s.stratifications.find(
-        (item) => item.roundNumber === 1,
-      );
-      const secondStrat = s.stratifications.find(
-        (item) => item.roundNumber === 2 && item.status === "active",
-      );
+      const stratification = s.stratification;
       const qualCase = s.qualificationCase;
 
       const annexes = s.annexes.map((a) => {
@@ -181,21 +166,14 @@ export class AdminService {
         questionnaire: s.questionnaire,
         classification_status: s.classificationStatus,
         risk_level: s.riskLevel,
-        stratifier_id: firstStrat?.stratifierId ?? null,
-        stratifier_name: firstStrat?.stratifier.name ?? null,
-        stratifier_email: firstStrat?.stratifier.email ?? null,
-        stratification_decided_at: firstStrat?.decidedAt ?? null,
-        second_stratifier_id: secondStrat?.stratifierId ?? null,
-        second_stratifier_name: secondStrat?.stratifier.name ?? null,
-        second_stratifier_email: secondStrat?.stratifier.email ?? null,
-        second_stratifier_agreement: secondStrat?.agreement ?? null,
+        stratifier_id: stratification?.stratifierId ?? null,
+        stratifier_name: stratification?.stratifier.name ?? null,
+        stratifier_email: stratification?.stratifier.email ?? null,
+        stratification_decided_at: stratification?.decidedAt ?? null,
         qualification_status: qualCase?.status ?? null,
         qualifier_id: qualCase?.qualifierId ?? null,
         qualifier_name: qualCase?.qualifier.name ?? null,
         qualifier_email: qualCase?.qualifier.email ?? null,
-        second_qualifier_id: qualCase?.secondQualifierId ?? null,
-        second_qualifier_name: qualCase?.secondQualifier?.name ?? null,
-        second_qualifier_email: qualCase?.secondQualifier?.email ?? null,
         annexes,
       };
     });
@@ -204,8 +182,8 @@ export class AdminService {
   async reassignStratifier(submissionId: string, nextStratifierId: string) {
     return this.prisma.$transaction(async (tx) => {
       await lockAccounts(tx, [nextStratifierId], "share");
-      const assignment = await tx.stratificationAssignment.findFirst({
-        where: { submissionId, roundNumber: 1, status: "active" },
+      const assignment = await tx.stratificationAssignment.findUnique({
+        where: { submissionId },
         include: { submission: true },
       });
       if (!assignment)
@@ -268,12 +246,6 @@ export class AdminService {
           "No se puede cambiar el evaluador de una investigación cerrada",
         );
       }
-      if (qualCase.secondQualifierId === nextQualifierId) {
-        throw new BadRequestException(
-          "El miembro seleccionado ya es el segundo evaluador de esta investigación",
-        );
-      }
-
       const member = await tx.user.findFirst({
         where: {
           id: nextQualifierId,

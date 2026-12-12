@@ -146,18 +146,6 @@ export function QualificationChecklistForm({
           </div>
         </div>
 
-        {task.peer_name && (
-          <div className="flex flex-wrap items-center gap-2 px-3.5 py-2.5 rounded-lg bg-indigo-50/70 border border-indigo-200 text-[12px] text-indigo-950">
-            <span className="text-[10px] font-bold uppercase tracking-[0.05em] text-indigo-700">
-              Evaluación con dos miembros
-            </span>
-            <span>
-              Evalúas junto a <strong className="font-semibold">{task.peer_name}</strong>. Se emite un solo Anexo 12
-              por ciclo: lo firma quien registre la decisión y el otro lo verá en el historial.
-            </span>
-          </div>
-        )}
-
         {missingObservations.length > 0 && (
           <div className="px-3.5 py-2.5 rounded-lg bg-red-50 border border-red-200 text-[#b91c1c] text-[12px]">
             Falta la observación de <strong>{missingObservations.length}</strong> criterio(s) marcados como “No cumple”.

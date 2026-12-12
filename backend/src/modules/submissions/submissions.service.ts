@@ -463,18 +463,14 @@ export class SubmissionsService {
           },
         });
 
-        // Asignar primer miembro CEISH con menor carga activa, descartando a
-        // los señalados en la pregunta 2 del cuestionario.
+        // Asignar el miembro CEISH con menor carga activa, descartando a los
+        // señalados en la pregunta 2 del cuestionario.
         const stratifierId = await pickCeishMember(tx, {
           questionnaire: input.questionnaire,
         });
         if (stratifierId) {
           await tx.stratificationAssignment.create({
-            data: {
-              submissionId: createdSubmission.id,
-              stratifierId,
-              roundNumber: 1,
-            },
+            data: { submissionId: createdSubmission.id, stratifierId },
           });
           await tx.submission.update({
             where: { id: createdSubmission.id },
@@ -640,10 +636,7 @@ export class SubmissionsService {
     if (hasStratAssignment) return true;
 
     const hasQualAssignment = await this.prisma.qualificationCase.findFirst({
-      where: {
-        submissionId,
-        OR: [{ qualifierId: userId }, { secondQualifierId: userId }],
-      },
+      where: { submissionId, qualifierId: userId },
     });
     return !!hasQualAssignment;
   }

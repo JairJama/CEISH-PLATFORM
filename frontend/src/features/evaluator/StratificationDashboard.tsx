@@ -9,14 +9,9 @@ import { storageService } from '../../services/storage';
 import { DocumentModal } from '../../shared/components/DocumentModal';
 import { badgeClass, btnClass, pageLayout, spinnerClass } from '../../shared/components/common/ui';
 import { cn } from '../../utils/cn';
-import {
-  AgreementForm,
-  Annex27Form,
-  ConflictForm,
-  PeerWaitingNotice,
-} from './components/stratification/StratificationForms';
+import { Annex27Form, ConflictForm } from './components/stratification/StratificationForms';
 
-type FilterMode = 'all' | 'pending' | 'waiting' | 'completed';
+type FilterMode = 'all' | 'pending' | 'completed';
 type WorkspaceTab = 'workflow' | 'documents' | 'history';
 
 interface ViewingDocument {
@@ -27,17 +22,7 @@ interface ViewingDocument {
 }
 
 /** Etapas en las que la acción corresponde a este miembro CEISH. */
-const ACTIONABLE_STAGES = new Set<StratificationTask['stage']>([
-  'conflict',
-  'stratify',
-  'agreement',
-]);
-
-const WAITING_STAGES = new Set<StratificationTask['stage']>([
-  'waiting-peer-conflict',
-  'waiting-stratification',
-  'waiting-agreement',
-]);
+const ACTIONABLE_STAGES = new Set<StratificationTask['stage']>(['conflict', 'stratify']);
 
 function taskStageMeta(task: StratificationTask): {
   label: string;
@@ -46,8 +31,6 @@ function taskStageMeta(task: StratificationTask): {
   switch (task.stage) {
     case 'cancelled':
       return { label: 'Cancelada', variant: 'danger' };
-    case 'withdrawn':
-      return { label: 'Segundo dictamen ya no necesario', variant: 'neutral' };
     case 'done': {
       const riskLabel = task.final_risk_level
         ? RISK_CATEGORY_LABELS[task.final_risk_level]
@@ -57,20 +40,9 @@ function taskStageMeta(task: StratificationTask): {
     case 'conflicted':
       return { label: 'Conflicto declarado', variant: 'danger' };
     case 'conflict':
-      return {
-        label: task.conflict_round > 1 ? `Anexo 23 · Ronda ${task.conflict_round}` : 'Paso 1 · Anexo 23',
-        variant: 'warning',
-      };
+      return { label: 'Paso 1 · Anexo 23', variant: 'warning' };
     case 'stratify':
       return { label: 'Paso 2 · Anexo 27', variant: 'warning' };
-    case 'agreement':
-      return { label: 'Paso 3 · Revisar Anexo 27', variant: 'warning' };
-    case 'waiting-peer-conflict':
-      return { label: 'Esperando el Anexo 23 del otro miembro', variant: 'info' };
-    case 'waiting-stratification':
-      return { label: 'Esperando el Anexo 27 del miembro original', variant: 'info' };
-    case 'waiting-agreement':
-      return { label: 'Esperando el consenso del miembro agregado', variant: 'info' };
     default:
       return { label: 'En proceso', variant: 'neutral' };
   }
@@ -78,7 +50,7 @@ function taskStageMeta(task: StratificationTask): {
 
 function stepState(
   task: StratificationTask,
-  step: 1 | 2 | 3,
+  step: 1 | 2,
 ): 'done' | 'active' | 'blocked' | 'failed' {
   const conflictCleared = task.has_conflict === false;
   const stratified = task.annex_27_status === 'completed' || task.stage === 'done';
@@ -88,14 +60,8 @@ function stepState(
     if (conflictCleared) return 'done';
     return task.stage === 'conflict' ? 'active' : 'blocked';
   }
-  if (step === 2) {
-    if (task.stage === 'done' || stratified) return 'done';
-    if (task.stage === 'stratify') return 'active';
-    return 'blocked';
-  }
-  if (task.stage === 'done') return 'done';
-  if (task.stage === 'agreement') return 'active';
-  if (task.agreement === 'disagree' || task.peer?.agreement === 'disagree') return 'failed';
+  if (task.stage === 'done' || stratified) return 'done';
+  if (task.stage === 'stratify') return 'active';
   return 'blocked';
 }
 
@@ -137,7 +103,6 @@ function StratificationWorkspace({
   const [docError, setDocError] = useState<string | null>(null);
 
   const meta = taskStageMeta(task);
-  const hasConsensusStep = Boolean(task.peer) || task.round_number === 2;
 
   const generatedAnnexes = [
     ...task.annex_23_history.map((item) => ({
@@ -145,9 +110,9 @@ function StratificationWorkspace({
       title: `Anexo 23 · ${item.member_name}${item.has_conflict ? ' (con conflicto)' : ' (sin conflicto)'}`,
       name: `Anexo-23-${task.research_code}.docx`,
     })),
-    ...task.annex_27_history.map((item, index) => ({
+    ...task.annex_27_history.map((item) => ({
       id: item.id,
-      title: `Anexo 27 · Estratificación ${index + 1}${item.status === 'voided' ? ' (anulada)' : ''}`,
+      title: `Anexo 27 · Estratificación de riesgos`,
       name: `Anexo-27-${task.research_code}.docx`,
     })),
   ];
@@ -167,30 +132,10 @@ function StratificationWorkspace({
       id: `a27-${item.id}`,
       at: item.completed_at ?? item.created_at,
       label: `Anexo 27 · ${item.risk_category ? RISK_CATEGORY_LABELS[item.risk_category] : 'Estratificación'}`,
-      detail:
-        item.status === 'voided'
-          ? item.superseded_reason === 'second-stratifier-disagreement'
-            ? 'Anulado: el miembro agregado estuvo en desacuerdo'
-            : 'Anulado: el estratificador fue reemplazado por conflicto'
-          : 'Estratificación vigente',
-      tone: item.status === 'voided' ? ('neutral' as const) : ('success' as const),
-      annexId: item.id,
+      detail: 'Estratificación registrada',
+      tone: 'success' as const,
+      annexId: item.id as string | null,
     })),
-    ...(task.agreement && task.agreement_at
-      ? [
-          {
-            id: 'own-agreement',
-            at: task.agreement_at,
-            label: 'Consenso de estratificación',
-            detail:
-              task.agreement === 'agree'
-                ? 'Registraste tu acuerdo con la estratificación'
-                : 'Registraste tu desacuerdo con la estratificación',
-            tone: task.agreement === 'agree' ? ('success' as const) : ('danger' as const),
-            annexId: null as string | null,
-          },
-        ]
-      : []),
   ].sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
 
   const handleDownload = async (url: string, filename: string) => {
@@ -235,10 +180,7 @@ function StratificationWorkspace({
 
         {/* Stepper visual del proceso */}
         <div
-          className={cn(
-            'grid grid-cols-1 gap-2.5 pt-3 border-t border-slate-200',
-            hasConsensusStep ? 'sm:grid-cols-3' : 'sm:grid-cols-2',
-          )}
+          className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-3 border-t border-slate-200"
           aria-label="Progreso de estratificación"
         >
           {(
@@ -247,8 +189,8 @@ function StratificationWorkspace({
                 step: 1 as const,
                 title: 'Anexo 23 · Conflicto',
                 detail: {
-                  done: `Sin conflicto firmado${task.conflict_round > 1 ? ` (ronda ${task.conflict_round})` : ''}`,
-                  active: task.conflict_round > 1 ? `Pendiente · ronda ${task.conflict_round}` : 'Pendiente de firma',
+                  done: 'Sin conflicto firmado',
+                  active: 'Pendiente de firma',
                   failed: 'Conflicto declarado',
                   blocked: 'Pendiente de firma',
                 },
@@ -263,22 +205,11 @@ function StratificationWorkspace({
                     'Riesgo definido',
                   active: 'Listo para completar',
                   failed: 'Estratificación anulada',
-                  blocked: task.round_number === 2 ? 'Lo emite el miembro original' : 'Bloqueado hasta el Paso 1',
-                },
-              },
-              {
-                step: 3 as const,
-                title: 'Consenso · Dos estratificadores',
-                detail: {
-                  done: 'Los dos miembros coincidieron',
-                  active: 'Debes aceptar o rechazar el Anexo 27',
-                  failed: 'En desacuerdo: se re-estratifica',
-                  blocked: 'Pendiente del Anexo 27',
+                  blocked: 'Bloqueado hasta el Paso 1',
                 },
               },
             ] as const
           )
-            .filter((item) => item.step !== 3 || hasConsensusStep)
             .map((item) => {
               const state = stepState(task, item.step);
               return (
@@ -305,19 +236,6 @@ function StratificationWorkspace({
               );
             })}
         </div>
-
-        {task.peer && (
-          <div className="flex flex-wrap items-center gap-2 px-3 py-2 rounded-lg bg-slate-50 border border-slate-200 text-[11.5px] text-slate-600">
-            <span className="font-bold uppercase tracking-[0.05em] text-[10px] text-slate-500">
-              Estratificadores
-            </span>
-            <span>
-              Tú ({task.round_number === 1 ? 'original' : 'agregado'}) ·{' '}
-              <strong className="font-medium text-slate-800">{task.peer.name}</strong> (
-              {task.peer.round_number === 1 ? 'original' : 'agregado'})
-            </span>
-          </div>
-        )}
 
         {/* Pestañas del workspace */}
         <div className="flex flex-wrap gap-1.5 pt-1 border-t border-slate-200" role="tablist">
@@ -464,14 +382,6 @@ function StratificationWorkspace({
               <strong>Investigación cancelada</strong>
               <p className="mt-1">Esta investigación fue cancelada por administración y no admite más acciones.</p>
             </div>
-          ) : task.stage === 'withdrawn' ? (
-            <div className="p-5 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-[13px]">
-              <strong>Segundo dictamen ya no necesario</strong>
-              <p className="mt-1">
-                La estratificación cambió y esta investigación dejó de requerir un segundo estratificador. Tu
-                documentación firmada queda en el historial del expediente.
-              </p>
-            </div>
           ) : task.stage === 'conflicted' ? (
             <div className="p-5 rounded-xl bg-red-50 border border-red-200 text-[#b91c1c] text-[13px]">
               <strong>Conflicto de interés registrado</strong>
@@ -479,10 +389,6 @@ function StratificationWorkspace({
             </div>
           ) : task.stage === 'conflict' ? (
             <ConflictForm task={task} onSaved={onSaved} onStale={onStale} />
-          ) : WAITING_STAGES.has(task.stage) ? (
-            <PeerWaitingNotice task={task} />
-          ) : task.stage === 'agreement' ? (
-            <AgreementForm task={task} onSaved={onSaved} onStale={onStale} />
           ) : task.stage === 'stratify' ? (
             <Annex27Form task={task} onSaved={onSaved} onStale={onStale} />
           ) : (
@@ -495,22 +401,17 @@ function StratificationWorkspace({
                       Resultado: {task.final_risk_level ? RISK_CATEGORY_LABELS[task.final_risk_level] : 'Riesgo definido'}
                     </h3>
                     <p className="mt-1 text-[12px] text-slate-600">
-                      {task.peer
-                        ? `El Anexo 27 quedó consensuado con ${task.peer.name} y el expediente pasó a evaluación con los dos miembros.`
-                        : 'El Anexo 27 fue registrado y el expediente pasó a la etapa de Calificación ética.'}
+                      El Anexo 27 fue registrado y el expediente pasó a la etapa de Calificación ética, contigo
+                      como evaluador.
                     </p>
                   </div>
-                  {/* La edición solo aplica al flujo de un estratificador: con dos
-                      miembros el Anexo 27 ya quedó consensuado. */}
-                  {!task.peer && task.round_number === 1 && (
-                    <button
-                      type="button"
-                      className={btnClass('outline')}
-                      onClick={() => setEditingAnnex27((value) => !value)}
-                    >
-                      {editingAnnex27 ? 'Ocultar edición del Anexo 27' : 'Editar Anexo 27'}
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    className={btnClass('outline')}
+                    onClick={() => setEditingAnnex27((value) => !value)}
+                  >
+                    {editingAnnex27 ? 'Ocultar edición del Anexo 27' : 'Editar Anexo 27'}
+                  </button>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-slate-200 text-[12px]">
@@ -714,7 +615,7 @@ function StratificationWorkspace({
                 Historial de estratificación
               </h3>
               <p className="text-[12px] text-slate-500">
-                Cada declaración de conflicto, estratificación y consenso queda con su fecha y hora.
+                Cada declaración de conflicto y cada estratificación queda con su fecha y hora.
               </p>
             </div>
             <span className={badgeClass('neutral')}>{timeline.length} registro(s)</span>
@@ -803,7 +704,6 @@ export function StratificationDashboard() {
     () => ({
       all: tasks.length,
       pending: tasks.filter((t) => ACTIONABLE_STAGES.has(t.stage)).length,
-      waiting: tasks.filter((t) => WAITING_STAGES.has(t.stage)).length,
       completed: tasks.filter((t) => t.stage === 'done').length,
     }),
     [tasks],
@@ -813,7 +713,6 @@ export function StratificationDashboard() {
     const q = search.trim().toLowerCase();
     return tasks.filter((task) => {
       if (filter === 'pending' && !ACTIONABLE_STAGES.has(task.stage)) return false;
-      if (filter === 'waiting' && !WAITING_STAGES.has(task.stage)) return false;
       if (filter === 'completed' && task.stage !== 'done') return false;
       if (!q) return true;
       return `${task.research_code} ${task.title} ${task.researcher_name} ${task.researcher_email}`
@@ -834,7 +733,7 @@ export function StratificationDashboard() {
           <span className={pageLayout.kicker}>ESPACIO CEISH</span>
           <h1 className={pageLayout.title}>Anexos y estratificación</h1>
           <p className={pageLayout.subtitle}>
-            {counts.pending} esperan tu acción · {counts.waiting} en espera del otro miembro · {counts.completed} clasificadas
+            {counts.pending} esperan tu acción · {counts.completed} clasificadas
           </p>
         </div>
       </div>
@@ -886,7 +785,6 @@ export function StratificationDashboard() {
                   [
                     { key: 'all', label: `Todas (${counts.all})` },
                     { key: 'pending', label: `Mi turno (${counts.pending})` },
-                    { key: 'waiting', label: `En espera (${counts.waiting})` },
                     { key: 'completed', label: `Completadas (${counts.completed})` },
                   ] as const
                 ).map((item) => (
@@ -953,8 +851,7 @@ export function StratificationDashboard() {
                         </p>
                         <p className="text-[11.5px] text-slate-500 truncate">{task.researcher_name}</p>
                         <div className="flex items-center gap-1.5 pt-1">
-                          {([1, 2, 3] as const)
-                            .filter((step) => step !== 3 || Boolean(task.peer) || task.round_number === 2)
+                          {([1, 2] as const)
                             .map((step) => {
                               const state = stepState(task, step);
                               return (

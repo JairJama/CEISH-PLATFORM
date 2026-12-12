@@ -11,8 +11,6 @@ import { cn } from '../../../utils/cn';
 const STATUS_LABEL: Record<string, string> = {
   'awaiting-assignment': 'Sin estratificador',
   'awaiting-first': 'Pendiente de estratificación',
-  'awaiting-second': 'Pendiente de segundo dictamen',
-  'awaiting-consensus': 'Esperando consenso',
   classified: 'Clasificada',
   cancelled: 'Cancelada',
 };
@@ -149,23 +147,6 @@ export function ResearchRow({
           )}
         </div>
 
-        {research.second_stratifier_name && (
-          <div className="flex flex-col gap-1 px-3 py-2.5 rounded-md bg-slate-50 border border-slate-200 text-[12px] text-slate-500">
-            <span>Segundo estratificador (riesgo mínimo o mayor al mínimo)</span>
-            <strong className="text-[13px] text-slate-900">
-              {research.second_stratifier_name}{' '}
-              <small className="ml-1 text-[11px] font-normal text-slate-500">{research.second_stratifier_email}</small>
-            </strong>
-            <span className="text-[11px]">
-              {research.second_stratifier_agreement === 'agree'
-                ? 'De acuerdo con la estratificación'
-                : research.second_stratifier_agreement === 'disagree'
-                  ? 'En desacuerdo: el miembro original debe re-estratificar'
-                  : 'Pendiente de pronunciarse sobre el Anexo 27'}
-            </span>
-          </div>
-        )}
-
         {canReassign ? (
           <form className="flex items-end flex-wrap gap-2.5" onSubmit={reassign}>
             <label className="flex flex-1 flex-col gap-1.5 min-w-[230px] text-[11px] font-bold text-slate-500 uppercase tracking-[0.06em]">
@@ -193,17 +174,11 @@ export function ResearchRow({
 
         {research.qualifier_id && (
           <div className="flex flex-col gap-1 px-3 py-2.5 rounded-md bg-slate-50 border border-slate-200 text-[12px] text-slate-500">
-            <span>{research.second_qualifier_id ? 'Evaluadores asignados' : 'Evaluador asignado'}</span>
+            <span>Evaluador asignado</span>
             <strong className="text-[13px] text-slate-900">
               {research.qualifier_name}{' '}
               <small className="ml-1 text-[11px] font-normal text-slate-500">{research.qualifier_email}</small>
             </strong>
-            {research.second_qualifier_id && (
-              <strong className="text-[13px] text-slate-900">
-                {research.second_qualifier_name}{' '}
-                <small className="ml-1 text-[11px] font-normal text-slate-500">{research.second_qualifier_email}</small>
-              </strong>
-            )}
           </div>
         )}
         {canReassignQualifier && (
@@ -342,12 +317,8 @@ export function ResearchManagementPanel() {
   const visibleResearch = useMemo(() => {
     const query = researcherQuery.trim().toLowerCase();
     return research.filter((item) => {
-      const matchesMember = !memberFilter || [
-        item.stratifier_id,
-        item.second_stratifier_id,
-        item.qualifier_id,
-        item.second_qualifier_id,
-      ].includes(memberFilter);
+      const matchesMember = !memberFilter
+        || [item.stratifier_id, item.qualifier_id].includes(memberFilter);
       const matchesResearcher = !query
         || item.researcher_name.toLowerCase().includes(query)
         || (item.researcher_cedula ?? '').toLowerCase().includes(query);

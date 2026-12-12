@@ -239,17 +239,11 @@ export class UsersService {
         OR: [
           {
             decidedAt: null,
-            submission: {
-              classificationStatus: {
-                in: ["awaiting-first", "awaiting-second", "awaiting-consensus"],
-              },
-            },
+            submission: { classificationStatus: "awaiting-first" },
           },
           {
-            roundNumber: 1,
             submission: {
               classificationStatus: "classified",
-              riskLevel: "no-risk",
               qualificationCase: null,
             },
           },

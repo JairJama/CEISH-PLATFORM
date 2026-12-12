@@ -42,9 +42,7 @@ const STATUS_CONFIG = {
 
 const CLASSIFICATION_LABEL = {
   'awaiting-assignment': 'Esperando asignación de un miembro CEISH',
-  'awaiting-first': 'Pendiente de primera estratificación',
-  'awaiting-second': 'Pendiente de segunda estratificación',
-  'awaiting-consensus': 'Los estratificadores están resolviendo el consenso',
+  'awaiting-first': 'Pendiente de estratificación',
   classified: 'Clasificación de riesgo completada',
   cancelled: 'Investigación cancelada por administración',
 } as const;

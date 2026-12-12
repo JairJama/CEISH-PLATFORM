@@ -14,8 +14,6 @@ export type ResearchType = 'general';
 export type ClassificationStatus =
   | 'awaiting-assignment'
   | 'awaiting-first'
-  | 'awaiting-second'
-  | 'awaiting-consensus'
   | 'classified'
   | 'cancelled';
 export type RiskLevel = 'no-risk' | 'minimal-risk' | 'greater-than-minimal';

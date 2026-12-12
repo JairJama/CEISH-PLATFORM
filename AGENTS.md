@@ -50,14 +50,14 @@ Verificación antes de entregar: `npm run lint` + `npm run build` en cada paquet
 
 - Env: copiar `.env.example` a `.env` (raíz, lo lee Vite con `envDir: '..'`); `backend/.env.example` para NestJS fuera de Docker. Cambiar `SESSION_SECRET` (32+ chars aleatorios), `DATABASE_PASSWORD`, claves MinIO y `CORS_ORIGIN` en prod.
 - Puertos host: Postgres `5433` → contenedor `5432`; MinIO API `9000`, consola `9001`. En Compose el backend usa hosts `postgres`/`minio`.
-- Migraciones aplicadas son inmutables: nuevo cambio = archivo numerado en `database/migrations/` + reflejarlo en `database/schema.sql`. En BD existente aplicar con `node scripts/migrate.mjs` desde la raíz (usa `DATABASE_*` del entorno).
+- Migraciones aplicadas son inmutables: nuevo cambio = archivo numerado en `database/migrations/` + reflejarlo en `database/schema.sql` (incluido su nombre en el `INSERT INTO schema_migrations` del final). En BD existente aplicar con `node scripts/migrate.mjs` desde la raíz (usa `DATABASE_*` del entorno); el script lleva registro en `schema_migrations` y corre cada archivo una sola vez.
 
 ## Anexos CEISH
 
 - Fuente de verdad: modelos institucionales en `/home/marcodev/Documents/ceish/ANEXOS PARA MIEMBROS/ANEXOS PARA MIEMBROS/Anexos para miembros`; no reutilizar un número de anexo para otra finalidad.
 - Leer `docs/flujo-anexos-evaluacion.md` antes de tocar estratificación, calificación, correcciones o generación documental.
 - Cada emisión es un registro independiente: un Anexo 12 nuevo por decisión (nunca sobrescribir). Aprobación sin riesgo = Anexo 12 sin observaciones + Anexo 11 (carta de exención); aprobación con riesgo mínimo o mayor al mínimo = Anexo 12 + Anexo 13 (aprobación definitiva); anulación por el evaluador = Anexo 12 + Anexo 13 y estado `cancelled`; plazo de correcciones vencido = Anexo 13 y estado `expired`. Anexo 26 solo para suspender/revocar aprobadas (aún no implementado).
-- Riesgo mínimo y mayor al mínimo usan dos estratificadores (rondas de Anexo 23 y consenso sobre el Anexo 27) que luego son los dos evaluadores del caso.
+- Cada investigación tiene un solo estratificador y las tres categorías de riesgo siguen el mismo flujo: quien emite el Anexo 27 queda como evaluador único del caso.
 - Autorización por rol y pertenencia a la investigación, aplicada en servidor.
 
 ## Calidad y seguridad
