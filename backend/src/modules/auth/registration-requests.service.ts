@@ -1,5 +1,6 @@
 import { ConflictException, Injectable } from "@nestjs/common";
 import { PrismaService } from "../../common/prisma/prisma.service";
+import { provisionStudentAccount } from "./registration-provisioning";
 
 type RegistrationRequestRecord = {
   id: string;
@@ -79,54 +80,19 @@ export class RegistrationRequestsService {
           }
 
           if (decision === "approved") {
-            // Obtenemos el rol 'student'
-            let studentRole = await tx.role.findUnique({
-              where: { name: "student" },
-            });
-            if (!studentRole) {
-              studentRole = await tx.role.create({ data: { name: "student" } });
+            try {
+              await provisionStudentAccount(tx, request);
+            } catch (error) {
+              if (
+                error instanceof Error &&
+                error.message === "EMAIL_ALREADY_REGISTERED"
+              ) {
+                throw new ConflictException(
+                  "Ya existe una cuenta con el correo de esta solicitud",
+                );
+              }
+              throw error;
             }
-
-            // A request can never grant access to an already-existing account.
-            const existingUser = await tx.user.findUnique({
-              where: { email: request.email },
-            });
-            if (existingUser) {
-              throw new ConflictException(
-                "Ya existe una cuenta con el correo de esta solicitud",
-              );
-            }
-
-            const user = await tx.user.create({
-              data: {
-                name: request.name,
-                email: request.email,
-                password: request.passwordHash,
-                cedula: request.cedula,
-                roleId: studentRole.id,
-              },
-            });
-
-            await tx.researcherProfile.create({
-              data: {
-                userId: user.id,
-                researcherType: request.researcherType,
-                affiliation: request.affiliation,
-              },
-            });
-
-            // Si otro investigador ya lo había listado por cédula en la pregunta 8
-            // del cuestionario, vincula ahora esas investigaciones pendientes.
-            if (request.cedula) {
-              await tx.submissionCollaborator.updateMany({
-                where: { cedula: request.cedula, userId: null },
-                data: { userId: user.id, linkedAt: new Date() },
-              });
-            }
-
-            await tx.registrationApprovalEmail.create({
-              data: { registrationRequestId: request.id },
-            });
           }
 
           const reviewed = await tx.registrationRequest.update({

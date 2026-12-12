@@ -6,6 +6,7 @@ import {
 } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../common/prisma/prisma.service";
+import { provisionStudentAccount } from "./registration-provisioning";
 import { lockRegistrationEmail } from "../../common/auth/account-locks";
 import {
   hashPassword,
@@ -82,8 +83,9 @@ export class AuthService {
     const email = dto.email.trim().toLowerCase();
     const cedula = dto.cedula.trim();
     const passwordHash = await hashPassword(dto.password);
+    let autoApproved = false;
     try {
-      await this.prisma.$transaction(async (tx) => {
+      const result = await this.prisma.$transaction(async (tx) => {
         await lockRegistrationEmail(tx, email);
         const existingUser = await tx.user.findUnique({ where: { email } });
         const existingRequest = await tx.registrationRequest.findUnique({
@@ -97,29 +99,35 @@ export class AuthService {
         const existingUserByCedula = await tx.user.findUnique({
           where: { cedula },
         });
-        const existingRequestByCedula = await tx.registrationRequest.findUnique({
-          where: { cedula },
-        });
+        const existingRequestByCedula = await tx.registrationRequest.findUnique(
+          {
+            where: { cedula },
+          },
+        );
         if (existingUserByCedula || existingRequestByCedula) {
           throw new ConflictException(
             "Ya existe una cuenta o una solicitud con este número de cédula",
           );
         }
-        await tx.registrationRequest.create({
+        // Los investigadores internos (vinculados a Uleam) se aceptan al instante; la
+        // solicitud queda guardada como aprobada. Los externos esperan al administrador.
+        const autoApprove = dto.researcherType === "internal";
+        const request = await tx.registrationRequest.create({
           data: {
             name: dto.name.trim(),
             email,
             passwordHash,
             cedula,
             researcherType: dto.researcherType,
-            affiliation:
-              dto.researcherType === "internal"
-                ? ""
-                : (dto.affiliation?.trim() ?? ""),
-            status: "pending",
+            affiliation: autoApprove ? "" : (dto.affiliation?.trim() ?? ""),
+            status: autoApprove ? "approved" : "pending",
+            reviewedAt: autoApprove ? new Date() : null,
           },
         });
+        if (autoApprove) await provisionStudentAccount(tx, request);
+        return autoApprove;
       });
+      autoApproved = result;
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -135,9 +143,13 @@ export class AuthService {
       throw error;
     }
 
-    return {
-      message: "Solicitud enviada. Podrás iniciar sesión cuando sea aprobada.",
-    };
+    return autoApproved
+      ? { message: "Cuenta creada. Ya puedes iniciar sesión.", autoApproved }
+      : {
+          message:
+            "Solicitud enviada. Podrás iniciar sesión cuando el administrador la apruebe.",
+          autoApproved,
+        };
   }
 
   async getSessionUser(userId: string, sessionVersion: number) {
