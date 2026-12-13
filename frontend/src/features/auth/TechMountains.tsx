@@ -3,7 +3,7 @@ import { useEffect, useRef, type RefObject } from 'react';
 /**
  * Montañas tecnológicas de partículas para el panel institucional del login.
  * Dibuja un relieve de puntos naranjas con toques negros que "respira": sube y baja
- * lentamente, se desplaza y deja caer hilos de datos. Es decorativo (aria-hidden) y
+ * lentamente y se desplaza; su base llega hasta el borde inferior. Es decorativo (aria-hidden) y
  * respeta `prefers-reduced-motion` dibujando un único fotograma estático.
  */
 
@@ -97,18 +97,24 @@ const TechMountains = ({ className = '', clearanceRef }: TechMountainsProps) => 
         }
       }
 
-      // Hilos de datos que caen desde la cresta frontal.
-      for (let s = 0; s < 70; s++) {
-        const pick = front[Math.floor(hash(s * 3.1, 9.2) * front.length)];
-        if (!pick) continue;
-        const len = height * (0.06 + hash(s, 4.4) * 0.22) * (1 + 0.15 * inhale * BREATH);
-        const speed = 10 + hash(s, 7.7) * 26;
-        const gap = 5;
-        const k = hash(s * 2.2, 1.9);
-        ctx.fillStyle = k < INK * 1.6 ? '#1a1a1a' : PALETTE[2 + (Math.floor(k * 5) % 5)];
-        for (let d = (t * speed) % gap; d < len; d += gap) {
-          ctx.globalAlpha = 0.75 * (1 - d / len);
-          ctx.fillRect(pick[0], pick[1] + 4 + d, 1.5, 1.5);
+      // Cuerpo de la montaña: rellena de partículas desde la cresta frontal hasta el borde inferior.
+      for (let i = 0; i < front.length; i++) {
+        const [x, top] = front[i];
+        const col = hash(i * 0.73, 5.1);
+        for (let y = top + 3 + col * 3; y < height + 2; y += 3.5) {
+          const j = hash(x * 0.53 + 2.3, y * 0.29);
+          if (j > 0.62) continue;
+          const k = hash(x * 0.91, y * 0.47 + 8.2);
+          let color: string;
+          if (k < INK) {
+            color = INKS[Math.floor(k * 97) % INKS.length];
+          } else {
+            const band = Math.floor(fbm(x * 0.012 + 3.1, y * 0.018 + drift * 2) * 8 + (y - top) * 0.012 + t * 0.04);
+            color = PALETTE[((band % PALETTE.length) + PALETTE.length) % PALETTE.length];
+          }
+          ctx.globalAlpha = 0.9;
+          ctx.fillStyle = color;
+          ctx.fillRect(x, y + (j - 0.3) * 2, 2.2, 2.2);
         }
       }
       ctx.globalAlpha = 1;
@@ -132,7 +138,7 @@ const TechMountains = ({ className = '', clearanceRef }: TechMountainsProps) => 
       // El padding inferior del texto es espacio libre: se descuenta para medir dónde acaba el contenido.
       const pad = clearEl ? parseFloat(getComputedStyle(clearEl).paddingBottom) || 0 : 0;
       const clear = clearEl ? clearEl.offsetTop + clearEl.offsetHeight - pad - canvas.offsetTop + 28 : 0;
-      frontBase = height * 0.97;
+      frontBase = height * 0.92;
       peak = Math.max(0, Math.min(height * 0.24, (frontBase - clear) * 0.75));
       back = Math.max(height * 0.7, clear + peak * 0.55 * 0.85);
       if (still) draw(performance.now());

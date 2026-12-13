@@ -31,17 +31,8 @@ const AuthLayout = () => {
       aria-label="Información institucional"
     >
       <TechMountains className="absolute inset-0" clearanceRef={introRef} />
-      <div className="relative flex items-center justify-between gap-6">
+      <div className="relative">
         <Brand />
-        <div className="flex items-center gap-2.5 text-slate-500 text-[12px]">
-          <b className="grid w-7 h-7 place-items-center border border-black/18 rounded-full text-slate-800 font-medium">
-            ✓
-          </b>
-          <span>
-            <strong className="block text-slate-800 text-[12px] font-medium">Acceso seguro</strong>
-            Datos institucionales protegidos
-          </span>
-        </div>
       </div>
       {/* El padding inferior reserva el "suelo" donde viven las montañas: el texto se centra arriba de él. */}
       <div ref={introRef} className="relative max-w-[530px] my-auto pb-[clamp(72px,20vh,200px)]">
