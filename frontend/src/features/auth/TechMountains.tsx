@@ -7,7 +7,7 @@ import { useEffect, useRef, type RefObject } from 'react';
  * respeta `prefers-reduced-motion` dibujando un único fotograma estático.
  */
 
-const PALETTE = ['#fed7aa', '#fdba74', '#fb923c', '#f97316', '#ea580c', '#ef3e3a', '#c2410c'];
+const PALETTE = ['#fdba74', '#fb923c', '#f97316', '#ea580c', '#ef3e3a', '#c2410c'];
 const INKS = ['#0a0a0a', '#2b1d17', '#3a3a3a'];
 /** Proporción de puntos negros entre los naranjas. */
 const INK = 0.14;
@@ -51,7 +51,7 @@ const TechMountains = ({ className = '', clearanceRef }: TechMountainsProps) => 
     let height = 0;
     // Franja vertical del relieve: base del fondo (back), base del frente (front) y altura de picos.
     let back = 0;
-    let frontBase = 0;
+    let frontBase = 0; // puede quedar fuera del lienzo
     let peak = 0;
     let raf = 0;
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -65,9 +65,8 @@ const TechMountains = ({ className = '', clearanceRef }: TechMountainsProps) => 
       const inhale = Math.sin(t * 0.85);
       const amp = peak * (1 + 0.12 * inhale * BREATH);
       const drift = t * 0.045 * BREATH;
-      const rows = 46;
+      const rows = 64;
       const step = 3;
-      const front: Array<[number, number]> = [];
 
       for (let r = 0; r < rows; r++) {
         const z = r / (rows - 1);
@@ -81,8 +80,7 @@ const TechMountains = ({ className = '', clearanceRef }: TechMountainsProps) => 
           const swell = Math.sin(nx * 1.4 + t * 0.6 + z * 3.2) * 0.035 * BREATH;
           const j = hash(x * 0.37 + 1.1, r * 1.73);
           const y = base - (h + swell) * amp * persp + (j - 0.5) * 5;
-          if (r === rows - 1) front.push([x, y]);
-          if (j > 0.42 + 0.5 * z) continue;
+          if (y > height + 4 || j > 0.42 + 0.5 * z) continue;
           const k = hash(x * 1.31 + r, r * 0.71 + 3.7);
           let color: string;
           if (k < INK) {
@@ -91,32 +89,12 @@ const TechMountains = ({ className = '', clearanceRef }: TechMountainsProps) => 
             const band = Math.floor(h * 8 + fbm(nx * 2.6, nz * 2.6 + 5) * 3 + t * 0.04);
             color = PALETTE[((band % PALETTE.length) + PALETTE.length) % PALETTE.length];
           }
-          ctx.globalAlpha = 0.35 + 0.6 * z;
+          ctx.globalAlpha = 0.5 + 0.5 * z;
           ctx.fillStyle = color;
           ctx.fillRect(x, y, size, size);
         }
       }
 
-      // Cuerpo de la montaña: rellena de partículas desde la cresta frontal hasta el borde inferior.
-      for (let i = 0; i < front.length; i++) {
-        const [x, top] = front[i];
-        const col = hash(i * 0.73, 5.1);
-        for (let y = top + 3 + col * 3; y < height + 2; y += 3.5) {
-          const j = hash(x * 0.53 + 2.3, y * 0.29);
-          if (j > 0.62) continue;
-          const k = hash(x * 0.91, y * 0.47 + 8.2);
-          let color: string;
-          if (k < INK) {
-            color = INKS[Math.floor(k * 97) % INKS.length];
-          } else {
-            const band = Math.floor(fbm(x * 0.012 + 3.1, y * 0.018 + drift * 2) * 8 + (y - top) * 0.012 + t * 0.04);
-            color = PALETTE[((band % PALETTE.length) + PALETTE.length) % PALETTE.length];
-          }
-          ctx.globalAlpha = 0.9;
-          ctx.fillStyle = color;
-          ctx.fillRect(x, y + (j - 0.3) * 2, 2.2, 2.2);
-        }
-      }
       ctx.globalAlpha = 1;
     };
 
@@ -138,8 +116,9 @@ const TechMountains = ({ className = '', clearanceRef }: TechMountainsProps) => 
       // El padding inferior del texto es espacio libre: se descuenta para medir dónde acaba el contenido.
       const pad = clearEl ? parseFloat(getComputedStyle(clearEl).paddingBottom) || 0 : 0;
       const clear = clearEl ? clearEl.offsetTop + clearEl.offsetHeight - pad - canvas.offsetTop + 28 : 0;
-      frontBase = height * 0.92;
-      peak = Math.max(0, Math.min(height * 0.24, (frontBase - clear) * 0.75));
+      // Las filas delanteras nacen por debajo del borde: el relieve cubre el suelo sin cortes.
+      frontBase = height * 1.15;
+      peak = Math.max(0, Math.min(height * 0.24, (height * 0.92 - clear) * 0.75));
       back = Math.max(height * 0.7, clear + peak * 0.55 * 0.85);
       if (still) draw(performance.now());
     };
