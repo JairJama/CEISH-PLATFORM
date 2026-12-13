@@ -14,19 +14,20 @@ Las principales rutas de dominio son:
 | --- | --- | --- |
 | `/api/auth/*`, `/api/registration-requests` | `auth` | Login/registro públicos; revisión por admin |
 | `/api/users/*` | `users` | Por sesión, rol y relación con el usuario |
-| `/api/admin/users`, `/api/admin/users/:id` | `users` | Solo administradores. Listado, edición, baja y reactivación |
+| `/api/admin/users`, `/api/admin/users/:id/status` | `users` | Solo administradores. Listado con investigaciones asociadas, desactivación y reactivación |
 | `/api/submissions/*`, `/api/upload`, `/api/documents/*` | `submissions` | Por rol, propiedad y asignación |
 | `/api/stratifications/*` | `stratification` | Miembro CEISH asignado o admin según ruta |
 | `/api/qualifications/*` | `qualification` | Evaluador asignado o investigador dueño |
 | `/api/reviews/*` | `reviews` | Evaluador asignado y propietario de revisión |
 | `/api/annexes/*`, `/api/assignments/*`, `/api/admin/*` | `annexes`, `admin` | Por rol y pertenencia al flujo |
 | `/api/admin/committee-distribution` | `admin` | Solo administración. Devuelve la carga actual por miembro y etapa. |
+| `/api/admin/research/:id` | `admin` | Solo administración. Expediente completo: equipo, documentos del investigador, correcciones e historial de anexos emitidos. |
 
 La carga `POST /api/upload` acepta el campo de texto `documentName` en UTF-8 junto con el archivo multipart. Las descargas directas incluyen el nombre UTF-8 en `Content-Disposition`.
 
 NestJS normaliza errores como JSON. El cliente HTTP compartido prioriza el mensaje de validación y conserva el contrato legible por las pantallas. Para cambios de respuesta o rutas, actualiza ambos lados en una misma rama y registra el cambio aquí.
 
-En **Usuarios** del panel de administración, se pueden editar el nombre, el correo, el rol y los datos de investigador. `PATCH /api/admin/users/:id` admite cambios parciales y permite reactivar una cuenta con `{ "isActive": true }`. `DELETE /api/admin/users/:id` da de baja la cuenta y conserva su historial. El cambio de correo, rol o estado invalida las sesiones anteriores.
+En **Usuarios** del panel de administración se consultan las investigaciones a las que está vinculada cada cuenta (como investigador principal, coinvestigador o responsable CEISH) y se desactiva o reactiva su acceso. Los datos de la cuenta no se editan desde la plataforma. `PATCH /api/admin/users/:id/status` con `{ "active": false }` desactiva temporalmente la cuenta y `{ "active": true }` la reactiva; las investigaciones y documentos se conservan y el cambio invalida las sesiones anteriores. No se puede desactivar la propia cuenta ni la de un miembro CEISH con casos pendientes.
 
 Un administrador puede editar sus datos, pero su rol y su baja deben gestionarse desde otra cuenta administradora. Antes de cambiar el rol o dar de baja a un miembro CEISH con casos pendientes, reasígnalos desde **Investigaciones**. El rol de un investigador con investigaciones abiertas se conserva hasta que se cierren sus casos.
 

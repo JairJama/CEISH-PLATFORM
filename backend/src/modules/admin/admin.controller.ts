@@ -8,6 +8,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -51,6 +52,12 @@ export class AdminController {
   @Roles("admin")
   async listAdminResearch() {
     return this.adminService.listAdminResearch();
+  }
+
+  @Get("admin/research/:id")
+  @Roles("admin")
+  async getAdminResearchDetail(@Param("id", ParseUUIDPipe) id: string) {
+    return this.adminService.getAdminResearchDetail(id);
   }
 
   @Patch("admin/research/:id/reassign")

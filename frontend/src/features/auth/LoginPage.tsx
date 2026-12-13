@@ -1,7 +1,6 @@
 // src/features/auth/Login.tsx
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import AuthLayout from './AuthLayout';
 import LoginForm from './LoginForm';
 import { login } from '../../services/authService';
 import { useAuthStore } from '../../store/authStore';
@@ -33,8 +32,6 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <AuthLayout>
-      <LoginForm onSubmit={handleSubmit} />
-    </AuthLayout>
+    <LoginForm onSubmit={handleSubmit} />
   );
 };

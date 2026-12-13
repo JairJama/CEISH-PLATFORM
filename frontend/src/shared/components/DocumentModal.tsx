@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { FileTypeIcon } from './common/FileTypeIcon';
 import { DocxViewer } from '../../features/evaluation/components/DocxViewer';
 import { apiErrorMessage, apiFetch } from '../../services/http';
 import { storageService } from '../../services/storage';
@@ -23,14 +24,6 @@ function detectFileKind(name: string): FileKind {
   if (/\.xlsx?$/.test(lower)) return 'XLS';
   return 'FILE';
 }
-
-const KIND_BADGE_CLASS: Record<FileKind, string> = {
-  PDF: 'border-red-200 bg-red-50 text-[#d92f2c]',
-  DOCX: 'border-indigo-200 bg-indigo-50 text-indigo-700',
-  DOC: 'border-indigo-200 bg-indigo-50 text-indigo-700',
-  XLS: 'border-emerald-200 bg-emerald-50 text-emerald-700',
-  FILE: 'border-slate-200 bg-slate-100 text-slate-700',
-};
 
 function appendDownloadParam(url: string): string {
   if (!url.includes('/raw')) return url;
@@ -129,14 +122,7 @@ export function DocumentModal({ url, name, subtitle, downloadUrl, onClose }: Pro
       <div className="bg-white border border-slate-200 rounded-2xl shadow-[0_24px_70px_rgba(15,23,42,0.28)] w-full h-full max-w-[1220px] flex flex-col overflow-hidden">
         <header className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-slate-200 bg-white shrink-0">
           <div className="flex items-center gap-3 min-w-0 flex-1">
-            <span
-              className={cn(
-                'inline-flex items-center justify-center px-2.5 h-8 rounded-lg border text-[10px] font-extrabold tracking-[0.06em] shrink-0',
-                KIND_BADGE_CLASS[kind],
-              )}
-            >
-              {kind === 'FILE' ? 'DOC' : kind}
-            </span>
+            <FileTypeIcon name={name} className="h-9" />
             <div className="min-w-0">
               <h2
                 id="document-modal-title"
@@ -237,14 +223,7 @@ export function DocumentModal({ url, name, subtitle, downloadUrl, onClose }: Pro
           ) : (
             <div className="flex flex-col items-center justify-center h-full p-6 text-center bg-slate-50">
               <div className="max-w-[420px] w-full p-7 bg-white border border-slate-200 rounded-2xl shadow-xs flex flex-col items-center gap-3.5">
-                <span
-                  className={cn(
-                    'inline-flex items-center justify-center w-12 h-12 rounded-xl border text-[12px] font-extrabold',
-                    KIND_BADGE_CLASS[kind],
-                  )}
-                >
-                  {kind === 'FILE' ? 'DOC' : kind}
-                </span>
+                <FileTypeIcon name={name} className="h-14" />
                 <div>
                   <h3 className="text-[15px] font-semibold text-slate-900">
                     Vista previa no disponible para formato {kind === 'DOC' ? '.doc' : 'actual'}

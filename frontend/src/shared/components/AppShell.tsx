@@ -58,7 +58,7 @@ const EVALUATOR_NAV: NavItem[] = [
 const ADMIN_NAV: NavItem[] = [
   {
     to: '/admin',
-    label: 'Panel general',
+    label: 'Panel de control',
     icon: (
       <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
         <rect x="2" y="2" width="6" height="6" rx="1.5" stroke="currentColor" strokeWidth="1.5" />
@@ -70,7 +70,7 @@ const ADMIN_NAV: NavItem[] = [
   },
   {
     to: '/admin/solicitudes',
-    label: 'Solicitudes',
+    label: 'Solicitudes de registro',
     icon: (
       <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
         <path d="M4 2h7l3 3v11H4V2z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
@@ -218,8 +218,6 @@ export function AppShell() {
       <section className="flex flex-1 min-w-0 flex-col overflow-hidden">
         <header className="flex items-center justify-between h-[49px] px-4 sm:px-6 lg:px-[39px] bg-white/90 backdrop-blur border-b border-black/10 shrink-0">
           <div className="flex items-center gap-3 text-slate-500 text-[12px]">
-            <span>Panel</span>
-            <b className="text-slate-300 text-[17px] font-normal">›</b>
             {onQuestionnaire ? (
               <>
                 <span className="text-slate-600">{activeItem.label}</span>

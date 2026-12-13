@@ -1,399 +1,291 @@
-import { useState, useEffect, useMemo, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
-import type { User } from '../../../shared/types/platform.types';
-import { workflowService, type AdminResearchItem } from '../../../services/workflowService';
-import { platformService } from '../../../shared/services/platformService';
-import { storageService } from '../../../services/storage';
-import { DocumentModal } from '../../../shared/components/DocumentModal';
-import { badgeClass, btnClass, pageLayout, spinnerClass } from '../../../shared/components/common/ui';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import {
+  workflowService,
+  type AdminResearchItem,
+  type ResearchStage,
+  type RiskLevel,
+} from '../../../services/workflowService';
+import { btnClass, modalLayout, pageLayout, spinnerClass } from '../../../shared/components/common/ui';
 import { cn } from '../../../utils/cn';
-import { ProcessRail } from '../../../shared/components/common/ProcessRail';
-import { stagesFrom } from '../../../shared/components/common/stages';
+import { RISK_META, STAGE_META, cycleSummary, formatDate, initials } from '../adminUi';
 
-const STATUS_LABEL: Record<string, string> = {
-  'awaiting-assignment': 'Sin estratificador',
-  'awaiting-first': 'Pendiente de estratificación',
-  classified: 'Clasificada',
-  cancelled: 'Cancelada',
-};
+const PAGE_SIZE = 10;
+const STAGE_ORDER: ResearchStage[] = ['unassigned', 'stratification', 'evaluation', 'approved', 'cancelled', 'expired'];
+type SortKey = 'recent' | 'oldest' | 'deadline';
 
-export function ResearchRow({
-  research,
-  members,
-  onChanged,
-}: {
-  research: AdminResearchItem;
-  members: User[];
-  onChanged: () => Promise<void>;
-}) {
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-  const [viewingDoc, setViewingDoc] = useState<{
-    url: string;
-    downloadUrl: string;
-    name: string;
-    subtitle?: string;
-  } | null>(null);
-  const canReassign = research.classification_status === 'awaiting-first' && !research.stratification_decided_at;
-  const canReassignQualifier = Boolean(research.qualifier_id)
-    && !['approved', 'cancelled', 'expired'].includes(research.qualification_status ?? '');
-  const canCancel = research.classification_status !== 'cancelled' && research.qualification_status !== 'approved';
-
-  const reassign = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const stratifierId = new FormData(event.currentTarget).get('stratifierId') as string | null;
-    if (!stratifierId || stratifierId === research.stratifier_id) return;
-    setSaving(true);
-    setMessage(null);
-    try {
-      const result = await workflowService.reassignStratifier(research.submission_id, stratifierId);
-      setMessage(result.message);
-      await onChanged();
-    } catch (cause) {
-      setMessage((cause as Error).message);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const cancel = async () => {
-    if (!window.confirm('¿Deseas cancelar esta investigación? Esta acción cerrará cualquier flujo activo.')) return;
-    setSaving(true);
-    setMessage(null);
-    try {
-      const result = await workflowService.cancelResearch(research.submission_id);
-      setMessage(result.message);
-      await onChanged();
-    } catch (cause) {
-      setMessage((cause as Error).message);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const reassignQualifier = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const qualifierId = new FormData(event.currentTarget).get('qualifierId') as string | null;
-    if (!qualifierId || qualifierId === research.qualifier_id) return;
-    setSaving(true);
-    setMessage(null);
-    try {
-      const result = await workflowService.reassignQualifier(research.submission_id, qualifierId);
-      setMessage(result.message);
-      await onChanged();
-    } catch (cause) {
-      setMessage((cause as Error).message);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const openAnnex = async (
-    annex: AdminResearchItem['annexes'][number],
-    download: boolean,
-  ) => {
-    setMessage(null);
-    const rawUrl = workflowService.getAnnexDocumentRawUrl(annex.id);
-    const downloadUrl = workflowService.getAnnexDocumentRawUrl(annex.id, true);
-    const filename = annex.documentName || `Anexo-${annex.annexNumber}.docx`;
-    if (download) {
-      try {
-        await storageService.downloadFromApi(downloadUrl, filename);
-      } catch (cause) {
-        setMessage((cause as Error).message);
-      }
-      return;
-    }
-    setViewingDoc({
-      url: rawUrl,
-      downloadUrl,
-      name: filename,
-      subtitle: `Anexo ${annex.annexNumber}${annex.revisionNumber ? ` · Revisión ${annex.revisionNumber}` : ''}`,
-    });
-  };
-
-  return (
-    <article className="flex flex-col gap-3.5 p-5 border border-slate-200 rounded-xl bg-white shadow-xs">
-      <div className="flex items-start justify-between gap-3.5 pb-4 border-b border-slate-200">
-        <div>
-          <h2 className="text-[15px] font-semibold text-slate-900">{research.document_name}</h2>
-          <p className="mt-1 text-[12px] text-slate-500">{research.researcher_name} · {research.researcher_email}</p>
-        </div>
-        <span className={badgeClass(research.classification_status === 'cancelled' ? 'neutral' : 'info')}>
-          {STATUS_LABEL[research.classification_status] ?? research.classification_status}
-        </span>
-      </div>
-
-      <div className="grid gap-3.5">
-        <div className="flex flex-wrap gap-3 py-2 border-b border-slate-200 text-[11px]">
-          <span className={cn(research.classification_status === 'awaiting-first' ? 'text-[#ef3e3a] font-semibold' : 'text-slate-500')}>
-            1. Estratificación
-          </span>
-          <span className={cn(research.classification_status === 'classified' ? 'text-[#ef3e3a] font-semibold' : 'text-slate-500')}>
-            2. Evaluación
-          </span>
-          <span className={cn(research.qualification_status === 'approved' ? 'text-[#ef3e3a] font-semibold' : 'text-slate-500')}>
-            3. Dictamen
-          </span>
-        </div>
-
-        <div className="flex flex-col gap-1 px-3 py-2.5 rounded-md bg-slate-50 border border-slate-200 text-[12px] text-slate-500">
-          <span>Estratificador asignado</span>
-          {research.stratifier_name ? (
-            <strong className="text-[13px] text-slate-900">
-              {research.stratifier_name}{' '}
-              <small className="ml-1 text-[11px] font-normal text-slate-500">{research.stratifier_email}</small>
-            </strong>
-          ) : (
-            <strong className="text-[13px] text-slate-900">Sin asignación disponible</strong>
-          )}
-        </div>
-
-        {canReassign ? (
-          <form className="flex items-end flex-wrap gap-2.5" onSubmit={reassign}>
-            <label className="flex flex-1 flex-col gap-1.5 min-w-[230px] text-[12px] font-medium text-slate-600">
-              Cambiar a miembro CEISH
-              <select
-                className="h-[38px] px-2.5 border border-slate-300 rounded-md bg-white text-slate-900 text-[13px] font-normal normal-case tracking-normal outline-none focus:border-[#ef3e3a]"
-                name="stratifierId"
-                defaultValue={research.stratifier_id ?? ''}
-                disabled={saving}
-              >
-                {members.map((member) => <option key={member.id} value={member.id}>{member.name} · {member.email}</option>)}
-              </select>
-            </label>
-            <button className={btnClass('outline')} type="submit" disabled={saving}>
-              Reasignar
-            </button>
-          </form>
-        ) : (
-          <p className="text-[12px] text-slate-500">
-            {research.classification_status === 'cancelled'
-              ? 'La investigación está cancelada.'
-              : 'La reasignación se bloqueó porque la estratificación ya inició.'}
-          </p>
-        )}
-
-        {research.qualifier_id && (
-          <div className="flex flex-col gap-1 px-3 py-2.5 rounded-md bg-slate-50 border border-slate-200 text-[12px] text-slate-500">
-            <span>Evaluador asignado</span>
-            <strong className="text-[13px] text-slate-900">
-              {research.qualifier_name}{' '}
-              <small className="ml-1 text-[11px] font-normal text-slate-500">{research.qualifier_email}</small>
-            </strong>
-          </div>
-        )}
-        {canReassignQualifier && (
-          <form className="flex items-end flex-wrap gap-2.5" onSubmit={reassignQualifier}>
-            <label className="flex flex-1 flex-col gap-1.5 min-w-[230px] text-[12px] font-medium text-slate-600">
-              Cambiar evaluador CEISH
-              <select
-                className="h-[38px] px-2.5 border border-slate-300 rounded-md bg-white text-slate-900 text-[13px] font-normal normal-case tracking-normal outline-none focus:border-[#ef3e3a]"
-                name="qualifierId"
-                defaultValue={research.qualifier_id ?? ''}
-                disabled={saving}
-              >
-                {members.map((member) => <option key={member.id} value={member.id}>{member.name} · {member.email}</option>)}
-              </select>
-            </label>
-            <button className={btnClass('outline')} type="submit" disabled={saving}>Reasignar evaluador</button>
-          </form>
-        )}
-
-        <div className="flex flex-wrap gap-2 pt-0.5">
-          <button
-            className={btnClass('outline')}
-            onClick={() =>
-              setViewingDoc({
-                url: storageService.getRawUrl(research.submission_id),
-                downloadUrl: storageService.getRawUrl(research.submission_id, true),
-                name: research.document_name,
-                subtitle: `Investigación · ${research.researcher_name}`,
-              })
-            }
-            type="button"
-          >
-            Ver investigación
-          </button>
-          {canCancel && (
-            <button className={btnClass('dangerOutline')} disabled={saving} onClick={() => void cancel()} type="button">
-              Cancelar investigación
-            </button>
-          )}
-        </div>
-
-        {research.annexes.length > 0 && (
-          <aside className="mt-1 pt-3.5 border-t border-slate-200 grid gap-2 text-[13px]" aria-label="Anexos generados">
-            <strong className="text-slate-800">Anexos Word generados</strong>
-            <ul className="grid gap-1.5 list-none m-0 p-0">
-              {research.annexes.map((annex) => (
-                <li
-                  key={annex.id}
-                  className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 rounded-md border border-slate-200 bg-slate-50"
-                >
-                  <span className="text-slate-700">
-                    Anexo {annex.annexNumber}
-                    {annex.revisionNumber ? ` · Revisión ${annex.revisionNumber}` : ''}
-                    {annex.status === 'voided' ? ' · Anulado' : ''}
-                    {annex.issuedBy ? ` · ${annex.issuedBy}` : ''}
-                    {annex.createdAt ? ` · ${new Date(annex.createdAt).toLocaleString('es-EC')}` : ''}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <button className={btnClass('outline', 'min-h-[28px] px-2.5 py-1')} type="button" onClick={() => void openAnnex(annex, false)}>
-                      {annex.documentReady ? 'Visualizar' : 'Generar y visualizar'}
-                    </button>
-                    <button className={btnClass('primary', 'min-h-[28px] px-2.5 py-1')} type="button" onClick={() => void openAnnex(annex, true)}>
-                      Descargar
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </aside>
-        )}
-        {message && <p className="text-[12px] text-slate-600" role="status">{message}</p>}
-      </div>
-      {viewingDoc && (
-        <DocumentModal
-          url={viewingDoc.url}
-          downloadUrl={viewingDoc.downloadUrl}
-          name={viewingDoc.name}
-          subtitle={viewingDoc.subtitle}
-          onClose={() => setViewingDoc(null)}
-        />
-      )}
-    </article>
-  );
+function isStage(value: string | null): value is ResearchStage {
+  return STAGE_ORDER.some((stage) => stage === value);
 }
 
-export function ResearchFolderCard({ research, index = 0 }: { research: AdminResearchItem; index?: number }) {
-  const status = STATUS_LABEL[research.classification_status] ?? research.classification_status;
-  const stages = stagesFrom(research.classification_status, research.qualification_status);
-  const assigned = [research.stratifier_name, research.qualifier_name]
-    .filter(Boolean)
-    .join(' · ');
+function responsibleOf(item: AdminResearchItem) {
+  return item.qualifier_name ?? item.stratifier_name;
+}
+
+function lastActivity(item: AdminResearchItem) {
+  return item.annexes.reduce((latest, annex) =>
+    annex.createdAt && annex.createdAt > latest ? annex.createdAt : latest, item.submitted_at);
+}
+
+function stageDetail(item: AdminResearchItem) {
+  switch (item.stage) {
+    case 'unassigned': return 'Pendiente de asignación';
+    case 'stratification': return item.annexes.some((annex) => annex.annexNumber === 23) ? 'Anexo 23 firmado' : 'Anexo 23 pendiente';
+    case 'evaluation': return cycleSummary(item.current_cycle) || 'Evaluación por iniciar';
+    case 'approved': return item.annexes.some((annex) => annex.annexNumber === 11) ? 'Exenta · Anexo 11' : 'Aprobada · Anexo 13';
+    case 'expired': return 'Plazo de correcciones vencido';
+    default: return 'Trámite cerrado';
+  }
+}
+
+/** Tres tramos: estratificación, evaluación y dictamen. */
+function StageBar({ stage }: { stage: ResearchStage }) {
+  const done = { unassigned: 0, stratification: 0, evaluation: 1, approved: 3, cancelled: 0, expired: 0 }[stage];
+  const current = { unassigned: -1, stratification: 0, evaluation: 1, approved: -1, cancelled: -1, expired: -1 }[stage];
+  const closed = stage === 'cancelled' || stage === 'expired';
   return (
-    <Link
-      className="rise lift group relative flex min-h-[236px] flex-col gap-5 rounded-xl border border-black/10 bg-white p-5 text-inherit no-underline"
-      style={{ '--i': index } as React.CSSProperties}
-      to={`/admin/investigaciones/${research.submission_id}`}
-    >
-      <div className="flex items-center justify-between gap-3 text-[12px] text-slate-500">
-        <span className="font-mono">{research.submission_id.slice(0, 8)}</span>
-        <span className={badgeClass(research.classification_status === 'cancelled' ? 'danger' : 'info')}>{status}</span>
-      </div>
-      <div className="min-w-0">
-        <h2 className="line-clamp-2 m-0 text-[17px] font-semibold leading-snug tracking-[-0.015em] text-slate-900">
-          {research.document_name}
-        </h2>
-        <p className="mt-1.5 text-[13px] text-slate-500">{research.researcher_name}</p>
-      </div>
-      <ProcessRail stages={stages} className="mt-auto" />
-      <div className="flex items-end justify-between gap-3 text-[12px] text-slate-500">
-        <span className="min-w-0 truncate">{assigned || 'Sin miembro asignado'}</span>
-        <span className="flex shrink-0 items-center gap-1 font-medium text-slate-900">
-          Abrir
-          <svg className="transition-transform duration-200 group-hover:translate-x-0.5" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </span>
-      </div>
-    </Link>
+    <span className="flex gap-[3px]" aria-hidden="true">
+      {[0, 1, 2].map((step) => (
+        <span key={step} className={cn('h-[5px] w-9 rounded-full',
+          closed ? 'bg-slate-300'
+            : step < done ? 'bg-emerald-500'
+              : step === current ? (stage === 'stratification' ? 'bg-indigo-500' : 'bg-amber-500')
+                : 'bg-slate-200')} />
+      ))}
+    </span>
   );
 }
 
 export function ResearchManagementPanel() {
-  const [research, setResearch] = useState<AdminResearchItem[]>([]);
-  const [members, setMembers] = useState<User[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [research, setResearch] = useState<AdminResearchItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [memberFilter, setMemberFilter] = useState('');
-  const [researcherQuery, setResearcherQuery] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const [query, setQuery] = useState('');
+  const [responsible, setResponsible] = useState('');
+  const [risk, setRisk] = useState<'' | RiskLevel>('');
+  const [sort, setSort] = useState<SortKey>('recent');
+  const [page, setPage] = useState(1);
+  const stageParam = searchParams.get('etapa');
+  const stage: ResearchStage | 'all' = isStage(stageParam) ? stageParam : 'all';
 
   useEffect(() => {
-    void Promise.all([workflowService.getAdminResearch(), platformService.getUsers()])
-      .then(([researchData, users]) => {
-        setResearch(researchData);
-        setMembers(users.filter((user) => user.role === 'evaluator'));
-      })
-      .catch((cause: Error) => setError(cause.message))
-      .finally(() => setLoading(false));
-  }, []);
+    let current = true;
+    void workflowService.getAdminResearch()
+      .then((items) => { if (current) setResearch(items); })
+      .catch((cause: Error) => { if (current) setError(cause.message); });
+    return () => { current = false; };
+  }, [attempt]);
 
-  const visibleResearch = useMemo(() => {
-    const query = researcherQuery.trim().toLowerCase();
-    return research.filter((item) => {
-      const matchesMember = !memberFilter
-        || [item.stratifier_id, item.qualifier_id].includes(memberFilter);
-      const matchesResearcher = !query
-        || item.researcher_name.toLowerCase().includes(query)
-        || (item.researcher_cedula ?? '').toLowerCase().includes(query);
-      return matchesMember && matchesResearcher;
+  const counts = useMemo(() => {
+    const result = Object.fromEntries(STAGE_ORDER.map((key) => [key, 0])) as Record<ResearchStage, number>;
+    research?.forEach((item) => { result[item.stage] += 1; });
+    return result;
+  }, [research]);
+
+  const responsibles = useMemo(() =>
+    [...new Set((research ?? []).map(responsibleOf).filter((name): name is string => Boolean(name)))]
+      .sort((a, b) => a.localeCompare(b, 'es')), [research]);
+
+  const filtered = useMemo(() => {
+    const text = query.trim().toLocaleLowerCase('es');
+    const items = (research ?? []).filter((item) =>
+      (stage === 'all' || item.stage === stage) &&
+      (!responsible || responsibleOf(item) === responsible) &&
+      (!risk || item.risk_level === risk) &&
+      (!text || [item.research_code, item.title, item.researcher_name, item.researcher_cedula ?? '']
+        .join(' ').toLocaleLowerCase('es').includes(text)));
+    const deadline = (item: AdminResearchItem) => item.current_cycle?.correction_due_at ?? '9999';
+    return items.sort((a, b) => {
+      if (sort === 'deadline') return deadline(a).localeCompare(deadline(b));
+      const diff = lastActivity(a).localeCompare(lastActivity(b));
+      return sort === 'oldest' ? diff : -diff;
     });
-  }, [research, memberFilter, researcherQuery]);
+  }, [research, stage, responsible, risk, query, sort]);
+
+  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pages);
+  const pageItems = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+  const pickStage = (next: ResearchStage | 'all') => {
+    setPage(1);
+    setSearchParams(next === 'all' ? {} : { etapa: next }, { replace: true });
+  };
+
+  const tabs: Array<{ key: ResearchStage | 'all'; label: string; dot: string; count: number }> = [
+    { key: 'all', label: 'Todas', dot: 'bg-slate-900', count: research?.length ?? 0 },
+    ...STAGE_ORDER
+      // Sin responsable y anulada por plazo son excepcionales: solo se muestran si hay casos.
+      .filter((key) => !['unassigned', 'expired'].includes(key) || counts[key] > 0)
+      .map((key) => ({ key, label: STAGE_META[key].label, dot: STAGE_META[key].dot, count: counts[key] })),
+  ];
+  const selectClass = cn(modalLayout.input, 'h-10 w-auto rounded-xl');
 
   return (
     <div className={pageLayout.root}>
       <div className={pageLayout.header}>
         <div>
           <span className={pageLayout.kicker}>Espacio CEISH</span>
-          <h1 className={pageLayout.title}>Investigaciones y estratificación</h1>
-          <p className={pageLayout.subtitle}>Supervisa asignaciones, reasigna antes del dictamen o cancela investigaciones</p>
+          <h1 className={pageLayout.title}>Investigaciones</h1>
+          <p className={pageLayout.subtitle}>Todas las investigaciones registradas, su etapa y quién las tiene a cargo.</p>
         </div>
       </div>
+
       <div className={pageLayout.body}>
-        {error && <div className={pageLayout.alertError} role="alert">{error}</div>}
-        {!loading && research.length > 0 && (
-          <div className="flex flex-wrap items-end gap-3 rounded-xl border border-black/10 bg-white px-4 py-3.5">
-            <label className="flex flex-col gap-1.5 text-[12px] font-medium text-slate-600">
-              Miembro CEISH
-              <select
-                className="h-[38px] min-w-[220px] rounded-md border border-black/18 bg-white px-2.5 text-[13px] font-normal text-slate-900 outline-none focus:border-black focus:ring-2 focus:ring-black/10"
-                value={memberFilter}
-                onChange={(event) => setMemberFilter(event.target.value)}
-              >
-                <option value="">Todos los miembros</option>
-                {members.map((member) => <option key={member.id} value={member.id}>{member.name} · {member.email}</option>)}
-              </select>
-            </label>
-            <label className="flex flex-1 flex-col gap-1.5 min-w-[220px] text-[12px] font-medium text-slate-600">
-              Investigador (nombre o cédula)
-              <input
-                className="h-[38px] rounded-md border border-black/18 bg-white px-2.5 text-[13px] font-normal text-slate-900 outline-none placeholder:text-slate-400 focus:border-black focus:ring-2 focus:ring-black/10"
-                type="text"
-                value={researcherQuery}
-                onChange={(event) => setResearcherQuery(event.target.value)}
-                placeholder="Buscar por nombre o cédula..."
-              />
-            </label>
-            {(memberFilter || researcherQuery) && (
-              <button
-                className={btnClass('ghost', 'min-h-[38px]')}
-                type="button"
-                onClick={() => { setMemberFilter(''); setResearcherQuery(''); }}
-              >
-                Limpiar filtros
-              </button>
-            )}
+        {error ? (
+          <div className={pageLayout.alertError} role="alert">
+            <p>{error}</p>
+            <button className={btnClass('outline', 'mt-2')} type="button" onClick={() => { setError(null); setAttempt((value) => value + 1); }}>
+              Reintentar
+            </button>
           </div>
-        )}
-        {loading ? (
-          <div className={pageLayout.loading}>
-            <div className={spinnerClass} />
-            <span>Cargando...</span>
-          </div>
-        ) : research.length === 0 ? (
-          <div className={pageLayout.emptyState}>
-            <p className={pageLayout.emptyTitle}>No hay investigaciones enviadas</p>
-          </div>
-        ) : visibleResearch.length === 0 ? (
-          <div className={pageLayout.emptyState}>
-            <p className={pageLayout.emptyTitle}>No hay investigaciones con esos filtros</p>
-          </div>
+        ) : !research ? (
+          <div className={pageLayout.loading} role="status"><div className={spinnerClass} aria-hidden="true" />Cargando investigaciones…</div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-5 items-stretch">
-            {visibleResearch.map((item, index) => <ResearchFolderCard key={item.submission_id} research={item} index={index} />)}
-          </div>
+          <>
+            <div role="group" aria-label="Filtrar por etapa" className="grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-2.5">
+              {tabs.map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  aria-pressed={stage === tab.key}
+                  onClick={() => pickStage(tab.key)}
+                  className={cn(
+                    'flex flex-col items-start gap-1.5 rounded-xl border bg-white px-4 py-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-hover',
+                    stage === tab.key ? 'border-slate-900 shadow-[0_1px_3px_rgba(0,0,0,0.08)]' : 'border-slate-200 hover:border-slate-300',
+                  )}
+                >
+                  <span className="flex items-center gap-2 text-xs font-medium text-slate-600">
+                    <span aria-hidden="true" className={cn('size-2 rounded-[2px]', tab.dot)} />
+                    {tab.label}
+                  </span>
+                  <span className="text-2xl font-semibold tracking-[-0.02em] tabular-nums text-slate-900">{tab.count}</span>
+                </button>
+              ))}
+            </div>
+
+            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+              <div className="flex flex-wrap items-center gap-2.5 border-b border-slate-200 p-3.5">
+                <label className="relative min-w-[220px] flex-1">
+                  <span className="sr-only">Buscar investigación</span>
+                  <svg className="pointer-events-none absolute top-3 left-3 text-slate-500" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <circle cx="7" cy="7" r="4.5" stroke="currentColor" strokeWidth="1.5" />
+                    <path d="M10.5 10.5L14 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                  </svg>
+                  <input className={cn(modalLayout.input, 'h-10 rounded-xl bg-slate-50 pl-9')} type="search" value={query}
+                    onChange={(event) => { setQuery(event.target.value); setPage(1); }}
+                    placeholder="Buscar por código, título, investigador o cédula…" />
+                </label>
+                <label className="flex items-center gap-2 text-xs text-slate-600">
+                  Responsable
+                  <select className={selectClass} value={responsible} onChange={(event) => { setResponsible(event.target.value); setPage(1); }}>
+                    <option value="">Todos</option>
+                    {responsibles.map((name) => <option key={name} value={name}>{name}</option>)}
+                  </select>
+                </label>
+                <label className="flex items-center gap-2 text-xs text-slate-600">
+                  Riesgo
+                  <select className={selectClass} value={risk} onChange={(event) => { setRisk(event.target.value as typeof risk); setPage(1); }}>
+                    <option value="">Todos</option>
+                    {(Object.keys(RISK_META) as RiskLevel[]).map((key) => <option key={key} value={key}>{RISK_META[key].label}</option>)}
+                  </select>
+                </label>
+                <label className="flex items-center gap-2 text-xs text-slate-600">
+                  Ordenar
+                  <select className={selectClass} value={sort} onChange={(event) => setSort(event.target.value as SortKey)}>
+                    <option value="recent">Actividad más reciente</option>
+                    <option value="oldest">Actividad más antigua</option>
+                    <option value="deadline">Plazo más próximo</option>
+                  </select>
+                </label>
+              </div>
+
+              {pageItems.length === 0 ? (
+                <div className="px-6 py-12 text-center">
+                  <p className="text-sm font-semibold text-slate-900">
+                    {research.length ? 'No hay investigaciones con esos filtros' : 'Aún no hay investigaciones registradas'}
+                  </p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[820px] border-separate border-spacing-0 text-left">
+                    <thead>
+                      <tr className="text-xs text-slate-600 [&>th]:border-b [&>th]:border-slate-200 [&>th]:bg-slate-50/60 [&>th]:px-4 [&>th]:py-3 [&>th]:font-medium">
+                        <th scope="col" className="w-[40%]">Investigación</th>
+                        <th scope="col" className="w-[22%]">Etapa</th>
+                        <th scope="col" className="w-[18%]">Responsable CEISH</th>
+                        <th scope="col" className="w-[11%]">Riesgo</th>
+                        <th scope="col" className="w-[9%]">Actividad</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pageItems.map((item) => {
+                        const owner = responsibleOf(item);
+                        return (
+                          <tr key={item.submission_id} className="[&>td]:border-b [&>td]:border-slate-100 [&>td]:px-4 [&>td]:py-3.5 [&>td]:align-middle last:[&>td]:border-b-0 hover:[&>td]:bg-slate-50">
+                            <td>
+                              <Link to={`/admin/investigaciones/${item.submission_id}`}
+                                className="flex flex-col gap-1 rounded-md text-slate-900 no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-hover">
+                                <span className="text-[11px] tabular-nums text-slate-600">{item.research_code}</span>
+                                <span className="line-clamp-2 text-[13px] leading-snug font-semibold hover:text-[#c62828]">{item.title}</span>
+                                <span className="text-xs text-slate-600">
+                                  {item.researcher_name}{item.researcher_count > 1 ? ` y ${item.researcher_count - 1} más` : ''}
+                                </span>
+                              </Link>
+                            </td>
+                            <td>
+                              <span className="flex flex-col gap-1.5">
+                                <StageBar stage={item.stage} />
+                                <span className="text-xs font-medium text-slate-800">{STAGE_META[item.stage].label}</span>
+                                <span className="text-[11px] text-slate-600">{stageDetail(item)}</span>
+                              </span>
+                            </td>
+                            <td>
+                              <span className="flex items-center gap-2">
+                                <span aria-hidden="true" className={cn('flex size-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold',
+                                  owner ? 'bg-slate-100 text-slate-700' : 'border border-dashed border-red-300 bg-red-50 text-[#b91c1c]')}>
+                                  {owner ? initials(owner) : '!'}
+                                </span>
+                                <span className={cn('text-xs font-medium', owner ? 'text-slate-900' : 'text-[#b91c1c]')}>{owner ?? 'Sin asignar'}</span>
+                              </span>
+                            </td>
+                            <td>
+                              <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap',
+                                item.risk_level ? RISK_META[item.risk_level].chip : 'bg-slate-100 text-slate-600')}>
+                                {item.risk_level ? RISK_META[item.risk_level].label : 'Por definir'}
+                              </span>
+                            </td>
+                            <td className="text-xs whitespace-nowrap text-slate-600">{formatDate(lastActivity(item))}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 text-xs text-slate-600">
+                <span>
+                  {filtered.length
+                    ? `Mostrando ${(currentPage - 1) * PAGE_SIZE + 1}–${(currentPage - 1) * PAGE_SIZE + pageItems.length} de ${filtered.length}`
+                    : 'Sin resultados'}
+                </span>
+                {pages > 1 && (
+                  <nav aria-label="Paginación" className="flex gap-1">
+                    <button type="button" className={btnClass('outline', 'min-w-[34px] px-2')} disabled={currentPage === 1}
+                      aria-label="Página anterior" onClick={() => setPage(currentPage - 1)}>‹</button>
+                    {Array.from({ length: pages }, (_, index) => index + 1).map((number) => (
+                      <button key={number} type="button" aria-current={number === currentPage ? 'page' : undefined}
+                        className={cn(btnClass('outline', 'min-w-[34px] px-2'), number === currentPage && 'border-slate-900 bg-slate-900 text-white hover:bg-slate-800')}
+                        onClick={() => setPage(number)}>{number}</button>
+                    ))}
+                    <button type="button" className={btnClass('outline', 'min-w-[34px] px-2')} disabled={currentPage === pages}
+                      aria-label="Página siguiente" onClick={() => setPage(currentPage + 1)}>›</button>
+                  </nav>
+                )}
+              </div>
+            </div>
+          </>
         )}
       </div>
     </div>

@@ -1,37 +1,37 @@
-import type { User, UserRole } from '../shared/types/platform.types';
+import type { User } from '../shared/types/platform.types';
 import type { ResearcherType } from './authService';
+import type { ResearchStage } from './workflowService';
 import { apiGet, apiRequest } from './http';
+
+/** Papel de la cuenta dentro de una investigación. */
+export type ResearchParticipation = 'principal' | 'collaborator' | 'stratifier' | 'evaluator';
+
+export interface LinkedResearch {
+  id: string;
+  research_code: string;
+  title: string;
+  participation: ResearchParticipation;
+  stage: ResearchStage;
+}
 
 export interface ManagedUser extends Omit<User, 'role'> {
   role: string;
   is_active: boolean;
-  /** 'active' o 'deleted': las cuentas eliminadas se conservan en el registro. */
+  created_at: string;
   status: 'active' | 'deleted';
   researcher_type?: ResearcherType;
   affiliation?: string;
-}
-
-export interface UserEdits {
-  name?: string;
-  email?: string;
-  role?: UserRole;
-  researcherType?: ResearcherType;
-  affiliation?: string;
+  research: LinkedResearch[];
 }
 
 const path = '/api/admin/users';
 
-function update(id: string, body: UserEdits | { isActive: true }) {
-  return apiRequest<ManagedUser>(`${path}/${id}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-}
-
 export const adminUsersService = {
   list: () => apiGet<ManagedUser[]>(path),
-  update,
-  deactivate: (id: string) => apiRequest<ManagedUser>(`${path}/${id}`, { method: 'DELETE' }),
-  reactivate: (id: string) => update(id, { isActive: true }),
+  /** Desactiva o reactiva el acceso; las investigaciones y documentos se conservan. */
+  setActive: (id: string, active: boolean) => apiRequest<ManagedUser>(`${path}/${id}/status`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ active }),
+  }),
 };

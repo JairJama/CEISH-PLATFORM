@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -12,11 +11,8 @@ import {
   normalizeRole,
   type SessionUser,
 } from "../../common/auth/session.util";
-import {
-  lockAccounts,
-  lockRegistrationEmail,
-} from "../../common/auth/account-locks";
-import type { UpdateUserDto } from "./update-user.dto";
+import { lockAccounts } from "../../common/auth/account-locks";
+import { researchStage } from "../../common/research/stage";
 
 const accountSelect = {
   id: true,
@@ -43,11 +39,72 @@ function publicUser(account: Account) {
   };
 }
 
-function managedAccount(account: Account) {
+const researchSelect = {
+  id: true,
+  researchCode: true,
+  title: true,
+  classificationStatus: true,
+  qualificationCase: { select: { status: true } },
+} satisfies Prisma.SubmissionSelect;
+
+type ResearchSummary = Prisma.SubmissionGetPayload<{
+  select: typeof researchSelect;
+}>;
+
+/** Papel de la cuenta dentro de una investigación. */
+type Participation = "principal" | "collaborator" | "stratifier" | "evaluator";
+
+const managedSelect = {
+  ...accountSelect,
+  submissions: { select: researchSelect },
+  collaboratingSubmissions: {
+    select: { submission: { select: researchSelect } },
+  },
+  stratificationTasks: { select: { submission: { select: researchSelect } } },
+  qualificationTasks: { select: { submission: { select: researchSelect } } },
+} satisfies Prisma.UserSelect;
+
+type ManagedAccount = Prisma.UserGetPayload<{ select: typeof managedSelect }>;
+
+function managedAccount(account: ManagedAccount) {
+  // Un mismo miembro estratifica y evalúa: la evaluación prevalece sobre la estratificación.
+  const linked = new Map<
+    string,
+    { research: ResearchSummary; role: Participation }
+  >();
+  const link = (research: ResearchSummary, role: Participation) => {
+    if (!linked.has(research.id) || role === "evaluator")
+      linked.set(research.id, { research, role });
+  };
+  account.submissions.forEach((research) => link(research, "principal"));
+  account.collaboratingSubmissions.forEach(({ submission }) =>
+    link(submission, "collaborator"),
+  );
+  account.stratificationTasks.forEach(({ submission }) =>
+    link(submission, "stratifier"),
+  );
+  account.qualificationTasks.forEach(({ submission }) =>
+    link(submission, "evaluator"),
+  );
+
   return {
     ...publicUser(account),
     is_active: account.isActive,
     status: account.status,
+    research: [...linked.values()]
+      .sort((a, b) =>
+        b.research.researchCode.localeCompare(a.research.researchCode),
+      )
+      .map(({ research, role }) => ({
+        id: research.id,
+        research_code: research.researchCode,
+        title: research.title,
+        participation: role,
+        stage: researchStage(
+          research.classificationStatus,
+          research.qualificationCase?.status,
+        ),
+      })),
   };
 }
 
@@ -90,154 +147,58 @@ export class UsersService {
 
   async listAccounts() {
     const accounts = await this.prisma.user.findMany({
-      select: accountSelect,
+      select: managedSelect,
       orderBy: [{ name: "asc" }, { email: "asc" }],
     });
     return accounts.map(managedAccount);
   }
 
-  async updateAccount(id: string, changes: UpdateUserDto, admin: SessionUser) {
-    try {
-      return await this.prisma.$transaction(async (tx) => {
-        await lockAccounts(tx, [admin.id, id], "update");
-        const actor = await tx.user.findUnique({
-          where: { id: admin.id },
-          select: { isActive: true, authSessionVersion: true, role: true },
-        });
-        if (
-          !actor?.isActive ||
-          actor.authSessionVersion !== admin.sessionVersion ||
-          normalizeRole(actor.role.name) !== "admin"
-        ) {
-          throw new UnauthorizedException("La sesión ya no es válida");
-        }
-
-        const account = await tx.user.findUnique({
-          where: { id },
-          select: accountSelect,
-        });
-        if (!account) throw new NotFoundException("Usuario no encontrado");
-
-        const currentRole = normalizeRole(account.role.name);
-        const role = changes.role ?? currentRole;
-        const roleChanged = role !== currentRole;
-        const isActive = changes.isActive ?? account.isActive;
-        const deactivating = account.isActive && !isActive;
-        if (account.id === admin.id && (roleChanged || deactivating)) {
-          throw new ForbiddenException(
-            "No puedes cambiar tu propio rol ni darte de baja",
-          );
-        }
-        if (currentRole === "evaluator" && (roleChanged || deactivating)) {
-          await this.requireNoPendingEvaluatorWork(tx, id);
-        }
-        if (currentRole === "student" && roleChanged) {
-          const activeResearch = await tx.submission.findFirst({
-            where: {
-              studentId: id,
-              classificationStatus: { not: "cancelled" },
-              OR: [
-                { qualificationCase: null, status: { not: "reviewed" } },
-                {
-                  qualificationCase: {
-                    status: { notIn: closedQualificationStatuses },
-                  },
-                },
-              ],
-            },
-            select: { id: true },
-          });
-          if (activeResearch) {
-            throw new ConflictException(
-              "El investigador tiene investigaciones abiertas. Cierra los casos antes de cambiar su rol.",
-            );
-          }
-        }
-
-        const email = changes.email?.toLowerCase() ?? account.email;
-        if (email !== account.email) {
-          await lockRegistrationEmail(tx, email);
-          const pendingRequest = await tx.registrationRequest.findUnique({
-            where: { email },
-            select: { status: true },
-          });
-          if (pendingRequest?.status === "pending") {
-            throw new ConflictException(
-              "El correo ya tiene una solicitud de registro pendiente",
-            );
-          }
-        }
-
-        const data: Prisma.UserUpdateInput = {
-          name: changes.name,
-          email: changes.email === undefined ? undefined : email,
-          isActive: changes.isActive,
-          status:
-            changes.isActive === undefined
-              ? undefined
-              : changes.isActive
-                ? "active"
-                : "deleted",
-          authSessionVersion:
-            roleChanged ||
-            isActive !== account.isActive ||
-            email !== account.email
-              ? { increment: 1 }
-              : undefined,
-        };
-        if (roleChanged && role) {
-          const nextRole = await tx.role.upsert({
-            where: { name: role },
-            create: { name: role },
-            update: { name: role },
-            select: { id: true },
-          });
-          data.role = { connect: { id: nextRole.id } };
-        }
-        if (
-          changes.researcherType !== undefined ||
-          changes.affiliation !== undefined ||
-          (roleChanged && role === "student")
-        ) {
-          if (role !== "student") {
-            throw new BadRequestException(
-              "El tipo y la afiliación solo se aplican a investigadores",
-            );
-          }
-          const researcherType =
-            changes.researcherType ??
-            account.researcherProfile?.researcherType ??
-            "internal";
-          const affiliation =
-            researcherType === "external"
-              ? (changes.affiliation ??
-                account.researcherProfile?.affiliation ??
-                "")
-              : "";
-          if (researcherType === "external" && !affiliation.trim()) {
-            throw new BadRequestException(
-              "Ingresa la afiliación del investigador externo",
-            );
-          }
-          const profile = { researcherType, affiliation };
-          data.researcherProfile = {
-            upsert: { create: profile, update: profile },
-          };
-        }
-
-        return managedAccount(
-          await tx.user.update({ where: { id }, data, select: accountSelect }),
-        );
+  /** Desactiva o reactiva el acceso de una cuenta; sus investigaciones y documentos se conservan. */
+  async setAccountActive(id: string, active: boolean, admin: SessionUser) {
+    return this.prisma.$transaction(async (tx) => {
+      await lockAccounts(tx, [admin.id, id], "update");
+      const actor = await tx.user.findUnique({
+        where: { id: admin.id },
+        select: { isActive: true, authSessionVersion: true, role: true },
       });
-    } catch (error) {
       if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === "P2002"
+        !actor?.isActive ||
+        actor.authSessionVersion !== admin.sessionVersion ||
+        normalizeRole(actor.role.name) !== "admin"
       ) {
-        throw new ConflictException("El correo ya pertenece a otra cuenta");
+        throw new UnauthorizedException("La sesión ya no es válida");
       }
-      throw error;
-    }
+
+      const account = await tx.user.findUnique({
+        where: { id },
+        select: { id: true, isActive: true, role: true },
+      });
+      if (!account) throw new NotFoundException("Usuario no encontrado");
+      if (account.isActive === active) {
+        throw new ConflictException(
+          active ? "La cuenta ya está activa" : "La cuenta ya está desactivada",
+        );
+      }
+      if (!active && account.id === admin.id) {
+        throw new ForbiddenException("No puedes desactivar tu propia cuenta");
+      }
+      if (!active && normalizeRole(account.role.name) === "evaluator") {
+        await this.requireNoPendingEvaluatorWork(tx, id);
+      }
+
+      return managedAccount(
+        await tx.user.update({
+          where: { id },
+          data: {
+            isActive: active,
+            // Reactivar también recupera cuentas dadas de baja con la versión anterior.
+            status: active ? "active" : undefined,
+            authSessionVersion: { increment: 1 },
+          },
+          select: managedSelect,
+        }),
+      );
+    });
   }
 
   private async requireNoPendingEvaluatorWork(

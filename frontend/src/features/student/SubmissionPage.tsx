@@ -9,9 +9,10 @@ import { workflowService } from '../../services/workflowService';
 import { storageService } from '../../services/storage';
 import type { QuestionnaireAnswers } from '../../shared/questionnaire';
 import { DocumentModal } from '../../shared/components/DocumentModal';
+import { FILTER_OPTIONS, matchesFilter, type SubmissionFilter } from './submissionFilters';
+import { cn } from '../../utils/cn';
 import { btnClass, pageLayout, spinnerClass } from '../../shared/components/common/ui';
 import { DropletNotice } from '../../shared/components/common/DropletNotice';
-import { cn } from '../../utils/cn';
 
 type ResearchTab = 'create' | 'active';
 
@@ -20,7 +21,8 @@ export function SubmissionPage() {
   const [submissions, setSubmissions] = useState<StudentSubmission[]>([]);
   const [loading, setLoading] = useState(true);
   const [correctionSubmission, setCorrectionSubmission] = useState<StudentSubmission | null>(null);
-  const [activeTab, setActiveTab] = useState<ResearchTab>('create');
+  const [selectedTab, setActiveTab] = useState<ResearchTab | null>(null);
+  const [filter, setFilter] = useState<SubmissionFilter>('all');
   const [questionnaireOpen, setQuestionnaireOpen] = useState(false);
   const [createdCode, setCreatedCode] = useState<string | null>(null);
   const [viewingDoc, setViewingDoc] = useState<{ url: string; name: string; downloadUrl: string } | null>(null);
@@ -96,6 +98,11 @@ export function SubmissionPage() {
     setCorrectionSubmission(null);
   };
 
+  // Con investigaciones se abre en "activas"; sin ellas (o mientras carga) se decide por los datos.
+  const activeTab: ResearchTab = selectedTab ?? (loading || submissions.length > 0 ? 'active' : 'create');
+
+  const filtered = submissions.filter((item) => matchesFilter(item, filter));
+
   return (
     <div className={pageLayout.root}>
       <div className={pageLayout.header}>
@@ -119,69 +126,121 @@ export function SubmissionPage() {
       </div>
 
       <div className={pageLayout.body}>
-        <div className="flex gap-1.5 mb-2 border-b border-black/10 overflow-x-auto" role="tablist" aria-label="Investigaciones">
-          <button
-            className={cn(
-              'shrink-0 border-0 border-b-2 px-2.5 sm:px-3.5 py-2.5 bg-transparent text-[14px] font-medium cursor-pointer transition-colors',
-              activeTab === 'create'
-                ? 'border-slate-900 text-slate-900'
-                : 'border-transparent text-slate-500 hover:text-slate-900',
-            )}
-            onClick={() => setActiveTab('create')}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'create'}
-          >
-            Crear investigación
-          </button>
-          <button
-            className={cn(
-              'shrink-0 border-0 border-b-2 px-2.5 sm:px-3.5 py-2.5 bg-transparent text-[14px] font-medium cursor-pointer transition-colors',
-              activeTab === 'active'
-                ? 'border-slate-900 text-slate-900'
-                : 'border-transparent text-slate-500 hover:text-slate-900',
-            )}
-            onClick={() => setActiveTab('active')}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'active'}
-          >
-            Investigaciones activas{' '}
-            {!loading && (
-              <span className="inline-grid min-w-[18px] h-[18px] ml-1.5 px-1 place-items-center rounded-full bg-black/7 text-slate-700 text-[11px]">
-                {submissions.length}
-              </span>
-            )}
-          </button>
+        <div className="mb-2 flex flex-wrap items-end justify-between gap-x-6 border-b border-black/10">
+          <div className="flex gap-1.5 overflow-x-auto" role="tablist" aria-label="Investigaciones">
+            <button
+              className={cn(
+                'shrink-0 border-0 border-b-2 px-2.5 sm:px-3.5 py-2.5 bg-transparent text-[14px] font-medium cursor-pointer transition-colors',
+                activeTab === 'create'
+                  ? 'border-slate-900 text-slate-900'
+                  : 'border-transparent text-slate-500 hover:text-slate-900',
+              )}
+              onClick={() => setActiveTab('create')}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'create'}
+            >
+              Crear investigación
+            </button>
+            <button
+              className={cn(
+                'shrink-0 border-0 border-b-2 px-2.5 sm:px-3.5 py-2.5 bg-transparent text-[14px] font-medium cursor-pointer transition-colors',
+                activeTab === 'active'
+                  ? 'border-slate-900 text-slate-900'
+                  : 'border-transparent text-slate-500 hover:text-slate-900',
+              )}
+              onClick={() => setActiveTab('active')}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'active'}
+            >
+              Investigaciones activas{' '}
+              {!loading && (
+                <span className="inline-grid min-w-[18px] h-[18px] ml-1.5 px-1 place-items-center rounded-full bg-black/7 text-slate-700 text-[11px]">
+                  {submissions.length}
+                </span>
+              )}
+            </button>
+          </div>
+          {activeTab === 'active' && !loading && submissions.length > 0 && (
+            <div
+              className="flex flex-wrap items-center gap-1 pb-2 sm:justify-end"
+              role="group"
+              aria-label="Filtrar investigaciones por estado"
+            >
+              {FILTER_OPTIONS.map((option) => {
+                const count = submissions.filter((item) => matchesFilter(item, option.id)).length;
+                const selected = filter === option.id;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => setFilter(option.id)}
+                    className={cn(
+                      'inline-flex items-center gap-2 rounded-full border-0 px-3.5 py-1.5 text-[13px] font-medium cursor-pointer transition-all duration-200 outline-none',
+                      'focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-[#fbfbfb]',
+                      selected
+                        ? 'bg-brand text-white shadow-[0_6px_14px_-6px_rgb(239_62_58/70%)]'
+                        : 'bg-black/[0.045] text-slate-700 hover:bg-black/[0.08] hover:text-slate-900',
+                      !selected && count === 0 && 'text-slate-400',
+                    )}
+                  >
+                    {option.label}
+                    <span
+                      className={cn(
+                        'grid min-w-[20px] place-items-center rounded-full px-1.5 text-[11px] font-semibold leading-5 transition-colors',
+                        selected ? 'bg-white/25 text-white' : 'bg-black/[0.07] text-slate-600',
+                      )}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {createdCode && <DropletNotice code={createdCode} onClose={() => setCreatedCode(null)} />}
 
         {activeTab === 'create' ? (
-          <section className="max-w-[1040px] w-full mx-auto" aria-labelledby="research-type-heading">
-            <div className="mb-6 max-w-[560px] mx-auto">
-              <h2 id="research-type-heading" className="text-slate-900 text-[21px] font-semibold">
-                Sube tu investigación
-              </h2>
-              <p className="mt-1.5 text-slate-500 text-[13px]">
-                Adjunta todos los documentos que necesites. No hay límite de archivos ni tipos predefinidos.
-              </p>
-            </div>
-            <div className="grid grid-cols-1 max-w-[560px] mx-auto gap-4">
-              <article className="rise lift flex flex-col p-6 border border-black/10 rounded-xl bg-white">
-                <h3 className="text-slate-900 text-[16px] font-semibold">Investigación general</h3>
-                <p className="mt-2 mb-5 text-slate-500 text-[12px] leading-relaxed">
-                  Sube el protocolo y todos los documentos Word o PDF que formen parte de tu investigación.
-                </p>
-                <button
-                  className={btnClass('primary', 'w-full mt-auto')}
-                  onClick={() => setQuestionnaireOpen(true)}
-                  type="button"
-                >
-                  Subir investigación
-                </button>
-              </article>
-            </div>
+          <section
+            className="rise mx-auto flex w-full max-w-[760px] flex-col items-center px-2 py-6 text-center sm:py-10"
+            aria-labelledby="create-research-heading"
+          >
+            <span className="text-[13px] font-medium text-[#d92f2c]">Comité de Ética CEISH</span>
+            <h2 id="create-research-heading" className="mt-3 text-[30px] font-semibold leading-[1.15] tracking-[-0.02em] text-slate-900 sm:text-[38px]">
+              Crear investigación
+            </h2>
+            <p className="mt-4 max-w-[54ch] text-[15px] leading-relaxed text-slate-600">
+              Sube tu protocolo y los documentos que forman parte de tu investigación. Un miembro del CEISH la
+              revisará y te dará seguimiento paso a paso, hasta emitir su resolución.
+            </p>
+
+            <ol className="m-0 mt-10 grid w-full list-none grid-cols-1 gap-6 p-0 text-left sm:grid-cols-2 lg:grid-cols-4" aria-label="Cómo funciona el proceso">
+              {[
+                ['Envío', 'Completas un cuestionario breve y adjuntas tus documentos Word o PDF.'],
+                ['Estratificación', 'Un miembro del CEISH clasifica el nivel de riesgo de tu investigación.'],
+                ['Calificación', 'El mismo miembro evalúa el proyecto. Si hay observaciones, tienes 30 días para corregir.'],
+                ['Resolución', 'Recibes la carta de exención o la aprobación definitiva, o la anulación si no procede.'],
+              ].map(([title, desc], i) => (
+                <li key={title} className="rise border-t border-black/15 pt-4" style={{ '--i': i + 2 } as React.CSSProperties}>
+                  <span className="font-mono text-[12px] text-slate-500">0{i + 1}</span>
+                  <p className="mt-1.5 text-[15px] font-medium text-slate-900">{title}</p>
+                  <p className="mt-1 text-[13px] leading-snug text-slate-500">{desc}</p>
+                </li>
+              ))}
+            </ol>
+
+            <button
+              className={btnClass('primary', 'mt-10 min-h-[48px] px-10 text-[15px]')}
+              onClick={() => setQuestionnaireOpen(true)}
+              type="button"
+            >
+              Crear investigación
+            </button>
+            <p className="mt-3 text-[12px] text-slate-500">Puedes seguir el estado de cada investigación desde esta misma pantalla.</p>
           </section>
         ) : loading ? (
           <div className={pageLayout.loading}>
@@ -204,7 +263,15 @@ export function SubmissionPage() {
                 </p>
               ))}
           <div className="mx-auto w-full max-w-[1120px]">
-            {submissions.map((submission, index) => (
+            {filtered.length === 0 && (
+              <p role="status" className="py-14 text-center text-[14px] text-slate-500">
+                No tienes investigaciones en este estado.{' '}
+                <button type="button" className="border-0 bg-transparent p-0 font-medium text-slate-900 underline cursor-pointer" onClick={() => setFilter('all')}>
+                  Ver todas
+                </button>
+              </p>
+            )}
+            {filtered.map((submission, index) => (
               <SubmissionCard
                 key={submission.id}
                 index={index}
@@ -222,17 +289,8 @@ export function SubmissionPage() {
           </div>
         ) : (
           <div className={pageLayout.emptyState}>
-            <div className="flex">
-              <svg width="52" height="52" viewBox="0 0 52 52" fill="none">
-                <rect width="52" height="52" rx="14" fill="#fef2f2" />
-                <path d="M15 12h22a4 4 0 014 4v20a4 4 0 01-4 4H15a4 4 0 01-4-4V16a4 4 0 014-4z" stroke="#ef3e3a" strokeWidth="1.8" fill="none" />
-                <path d="M26 21v10M21 26h10" stroke="#ef3e3a" strokeWidth="1.8" strokeLinecap="round" />
-              </svg>
-            </div>
             <h2 className={pageLayout.emptyTitle}>Aún no has enviado investigaciones</h2>
-            <p className={pageLayout.emptyDesc}>
-              Sube tu investigación con todos los documentos que necesites para que un miembro del CEISH la revise y estratifique.
-            </p>
+            <p className={pageLayout.emptyDesc}>Cuando envíes una, aquí podrás seguir cómo avanza.</p>
             <button className={btnClass('primary')} onClick={() => setActiveTab('create')} type="button">
               Crear investigación
             </button>
