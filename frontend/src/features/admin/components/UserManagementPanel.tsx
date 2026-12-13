@@ -9,7 +9,7 @@ import { btnClass, modalLayout, pageLayout } from '../../../shared/components/co
 import type { UserRole } from '../../../shared/types/platform.types';
 import { useAuthStore } from '../../../store/authStore';
 import { cn } from '../../../utils/cn';
-import { STAGE_META, avatarTone, formatDate, initials, segmentedClass } from '../adminUi';
+import { STAGE_META, roleTone, formatDate, initials, segmentedClass } from '../adminUi';
 
 const ROLE_LABELS: Record<UserRole, string> = {
   student: 'Investigador',
@@ -85,7 +85,7 @@ function UserDetail({ user, self, onChanged }: {
     <aside aria-label={`Detalle de ${user.name}`} className="flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white lg:sticky lg:top-4">
       <div className="flex flex-col gap-3.5 border-b border-slate-100 p-5.5">
         <div className="flex items-center gap-3.5">
-          <span aria-hidden="true" className={cn('flex size-13 shrink-0 items-center justify-center rounded-full text-lg font-semibold', avatarTone(user.email))}>
+          <span aria-hidden="true" className={cn('flex size-13 shrink-0 items-center justify-center rounded-full text-lg font-semibold', roleTone(user.role))}>
             {initials(user.name)}
           </span>
           <div className="min-w-0">
@@ -319,7 +319,7 @@ export function UserManagementPanel() {
                         <td>
                           <button type="button" aria-pressed={isSelected} onClick={() => { setSelectedId(user.id); setNotice(''); }}
                             className="flex w-full items-center gap-3 rounded-md text-left text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-hover">
-                            <span aria-hidden="true" className={cn('flex size-8.5 shrink-0 items-center justify-center rounded-full text-xs font-semibold', avatarTone(user.email))}>
+                            <span aria-hidden="true" className={cn('flex size-8.5 shrink-0 items-center justify-center rounded-full text-xs font-semibold', roleTone(user.role))}>
                               {initials(user.name)}
                             </span>
                             <span className="flex min-w-0 flex-col">

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { workflowService, type CommitteeDistribution, type CommitteeResearch } from '../../services/workflowService';
 import { btnClass, pageLayout, spinnerClass } from '../../shared/components/common/ui';
 import { cn } from '../../utils/cn';
-import { avatarTone, formatDate, initials, segmentedClass } from './adminUi';
+import { ROLE_TONE, formatDate, initials, segmentedClass } from './adminUi';
 
 type StageFilter = 'all' | 'stratification' | 'evaluation';
 type Member = CommitteeDistribution['members'][number];
@@ -36,7 +36,7 @@ function MemberCard({ member, filter }: { member: Member; filter: StageFilter })
         className="flex w-full flex-col gap-3 px-4.5 py-4 text-left hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-hover"
       >
         <span className="flex w-full items-center gap-3">
-          <span aria-hidden="true" className={cn('flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold', avatarTone(member.email))}>
+          <span aria-hidden="true" className={cn('flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold', ROLE_TONE.evaluator)}>
             {initials(member.name)}
           </span>
           <span className="min-w-0 flex-1">

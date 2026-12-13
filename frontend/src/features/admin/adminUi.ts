@@ -16,24 +16,20 @@ export const RISK_META: Record<RiskLevel, { label: string; chip: string }> = {
   'greater-than-minimal': { label: 'Mayor al mínimo', chip: 'bg-red-50 text-red-800' },
 };
 
-const AVATAR_TONES = [
-  'bg-indigo-100 text-indigo-800',
-  'bg-emerald-100 text-emerald-800',
-  'bg-amber-100 text-amber-800',
-  'bg-rose-100 text-rose-800',
-  'bg-sky-100 text-sky-800',
-  'bg-violet-100 text-violet-800',
-];
 
 export function initials(name: string) {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('');
 }
 
-/** Color estable por persona para sus iniciales. */
-export function avatarTone(seed: string) {
-  let hash = 0;
-  for (let i = 0; i < seed.length; i += 1) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
-  return AVATAR_TONES[hash % AVATAR_TONES.length];
+/** Un color de avatar por rol: investigadores, miembros CEISH y administradores. */
+export const ROLE_TONE = {
+  student: 'bg-sky-100 text-sky-800',
+  evaluator: 'bg-emerald-100 text-emerald-800',
+  admin: 'bg-red-100 text-red-800',
+} as const;
+
+export function roleTone(role: string) {
+  return role in ROLE_TONE ? ROLE_TONE[role as keyof typeof ROLE_TONE] : 'bg-slate-100 text-slate-700';
 }
 
 export function formatDate(value: string | null | undefined, withTime = false) {

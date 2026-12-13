@@ -13,7 +13,7 @@ import { FileTypeIcon } from '../../../shared/components/common/FileTypeIcon';
 import { btnClass, pageLayout, spinnerClass } from '../../../shared/components/common/ui';
 import { isQuestionnaireConflictedMember } from '../../../shared/questionnaire';
 import { cn } from '../../../utils/cn';
-import { RISK_META, STAGE_META, avatarTone, cycleSummary, formatDate, initials } from '../adminUi';
+import { RISK_META, STAGE_META, ROLE_TONE, cycleSummary, formatDate, initials } from '../adminUi';
 
 type ViewingDoc = { url: string; downloadUrl: string; name: string; subtitle?: string };
 type Member = CommitteeDistribution['members'][number];
@@ -185,7 +185,7 @@ function ResponsibleCard({ research, members, onChanged }: {
         </div>
         {responsible ? (
           <div className="flex items-center gap-3.5">
-            <span aria-hidden="true" className={cn('flex size-13 shrink-0 items-center justify-center rounded-full text-lg font-semibold', avatarTone(responsible.email))}>
+            <span aria-hidden="true" className={cn('flex size-13 shrink-0 items-center justify-center rounded-full text-lg font-semibold', ROLE_TONE.evaluator)}>
               {initials(responsible.name)}
             </span>
             <div className="min-w-0">
@@ -592,7 +592,7 @@ export function ResearchDetailPage() {
               <h2 id="team-title" className="text-sm font-semibold text-slate-900">Equipo de investigación</h2>
               <ul className="flex flex-col gap-3">
                 <li className="flex items-center gap-2.5">
-                  <span aria-hidden="true" className={cn('flex size-7.5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold', avatarTone(research.researcher.email))}>
+                  <span aria-hidden="true" className={cn('flex size-7.5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold', ROLE_TONE.student)}>
                     {initials(research.researcher.name)}
                   </span>
                   <div className="min-w-0">
@@ -603,7 +603,7 @@ export function ResearchDetailPage() {
                 {research.collaborators.map((collaborator) => (
                   <li key={collaborator.cedula} className="flex items-center gap-2.5">
                     <span aria-hidden="true" className={cn('flex size-7.5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold',
-                      collaborator.name ? avatarTone(collaborator.email ?? collaborator.cedula) : 'bg-slate-100 text-slate-600')}>
+                      collaborator.name ? ROLE_TONE.student : 'bg-slate-100 text-slate-600')}>
                       {collaborator.name ? initials(collaborator.name) : '?'}
                     </span>
                     <div className="min-w-0">
