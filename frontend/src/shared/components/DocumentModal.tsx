@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { FileTypeIcon } from './common/FileTypeIcon';
 import { DocxViewer } from '../../features/evaluation/components/DocxViewer';
 import { apiErrorMessage, apiFetch } from '../../services/http';
 import { storageService } from '../../services/storage';
 import { cn } from '../../utils/cn';
-import { btnClass, modalLayout, spinnerClass } from './common/ui';
+import { btnClass, spinnerClass } from './common/ui';
+import { PdfPreview } from './document-viewer/PdfPreview';
 
 interface Props {
   url: string;
@@ -14,15 +16,15 @@ interface Props {
   onClose: () => void;
 }
 
-type FileKind = 'PDF' | 'DOCX' | 'DOC' | 'XLS' | 'FILE';
+type FileKind = 'PDF' | 'DOCX' | 'OTHER';
+
+const ZOOM_STEPS = [0.5, 0.75, 0.9, 1, 1.25, 1.5, 2];
 
 function detectFileKind(name: string): FileKind {
   const lower = name.toLowerCase();
   if (lower.endsWith('.pdf')) return 'PDF';
   if (lower.endsWith('.docx')) return 'DOCX';
-  if (lower.endsWith('.doc')) return 'DOC';
-  if (/\.xlsx?$/.test(lower)) return 'XLS';
-  return 'FILE';
+  return 'OTHER';
 }
 
 function appendDownloadParam(url: string): string {
@@ -30,67 +32,106 @@ function appendDownloadParam(url: string): string {
   return url.includes('?') ? `${url}&download=1` : `${url}?download=1`;
 }
 
+const iconButton =
+  'flex shrink-0 items-center justify-center rounded-[9px] text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:opacity-40 disabled:hover:bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-hover';
+const toolButton =
+  'flex size-[30px] items-center justify-center rounded-[7px] text-slate-700 transition-colors hover:bg-white disabled:opacity-35 disabled:hover:bg-transparent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-hover';
+
+const Chevron = ({ direction }: { direction: 'left' | 'right' }) => (
+  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+    <path d={direction === 'left' ? 'M10 3.5L5.5 8l4.5 4.5' : 'M6 3.5L10.5 8 6 12.5'} stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+const DownloadIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+    <path d="M8 2.5V10.5M8 10.5L5 7.5M8 10.5L11 7.5M3 13.5H13" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+function StateCard({ tone, title, text, children }: { tone: 'error' | 'neutral'; title: string; text: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-1 items-center justify-center bg-[#ececee] p-6">
+      <div className="flex w-full max-w-[320px] flex-col items-center gap-3 rounded-[14px] border border-slate-200 bg-white p-6 text-center" role={tone === 'error' ? 'alert' : undefined}>
+        <span aria-hidden="true" className={cn('flex size-11 items-center justify-center rounded-xl', tone === 'error' ? 'bg-red-50 text-red-600' : 'bg-slate-100 text-slate-600')}>
+          {tone === 'error' ? (
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.8" /><path d="M12 8v5M12 16v.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+          ) : (
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M7 3h7l5 5v13H7z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /><path d="M14 3v5h5" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /></svg>
+          )}
+        </span>
+        <p className="text-sm font-semibold text-slate-900">{title}</p>
+        <p className="text-xs leading-relaxed text-slate-600">{text}</p>
+        <div className="mt-1 flex flex-wrap justify-center gap-2">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+function Loading() {
+  return (
+    <div className="flex flex-1 items-center justify-center bg-[#ececee]" role="status">
+      <span className="flex items-center gap-2 text-[13px] font-medium text-slate-700">
+        <span className={spinnerClass} aria-hidden="true" />
+        Preparando vista previa…
+      </span>
+    </div>
+  );
+}
+
+/**
+ * Visor de documentos: ventana de alto fijo sobre toda la app (portal en <body>),
+ * fondo oscurecido sin desenfoque y el único scroll dentro del documento.
+ */
 export function DocumentModal({ url, name, subtitle, downloadUrl, onClose }: Props) {
   const kind = detectFileKind(name);
-  const isPdf = kind === 'PDF';
-  const isDocx = kind === 'DOCX';
   const effectiveDownloadUrl = downloadUrl ?? appendDownloadParam(url);
+  const closeRef = useRef<HTMLButtonElement>(null);
 
-  const [pdfState, setPdfState] = useState<{
-    url: string;
-    blobUrl: string | null;
-    loading: boolean;
-    error: string | null;
-  }>(() => ({ url, blobUrl: null, loading: isPdf, error: null }));
+  const [attempt, setAttempt] = useState(0);
+  const [pdf, setPdf] = useState<{ key: string; blob: Blob | null; error: string | null }>({ key: '', blob: null, error: null });
+  const [numPages, setNumPages] = useState(0);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [jump, setJump] = useState({ page: 1, token: 0 });
+  const [zoom, setZoom] = useState(1);
+  const [viewError, setViewError] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState<string | null>(null);
 
+  const pdfKey = `${url}#${attempt}`;
+  const pdfReady = pdf.key === pdfKey;
+
+  // Escape cierra; el foco entra al visor y vuelve a donde estaba al cerrarlo.
   useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    closeRef.current?.focus();
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    const { overflow } = document.body.style;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = overflow;
+      previous?.focus?.();
+    };
   }, [onClose]);
 
   useEffect(() => {
-    if (!isPdf) return;
+    if (kind !== 'PDF') return;
     let active = true;
-    let createdBlobUrl: string | null = null;
-
-    const loadPdf = async () => {
-      setPdfState({ url, blobUrl: null, loading: true, error: null });
-      try {
-        const res = await apiFetch(url);
-        if (!res.ok) {
-          throw new Error(await apiErrorMessage(res, 'No se pudo cargar el archivo PDF.'));
-        }
-        const blob = await res.blob();
-        createdBlobUrl = URL.createObjectURL(blob);
-        if (active) {
-          setPdfState({ url, blobUrl: createdBlobUrl, loading: false, error: null });
-        } else {
-          URL.revokeObjectURL(createdBlobUrl);
-        }
-      } catch (err) {
-        if (active) {
-          setPdfState({
-            url,
-            blobUrl: null,
-            loading: false,
-            error: (err as Error).message || 'No se pudo cargar el archivo PDF.',
-          });
-        }
-      }
-    };
-
-    void loadPdf();
-
-    return () => {
-      active = false;
-      if (createdBlobUrl) URL.revokeObjectURL(createdBlobUrl);
-    };
-  }, [isPdf, url]);
+    apiFetch(url)
+      .then(async (res) => {
+        if (!res.ok) throw new Error(await apiErrorMessage(res, 'No se pudo cargar el archivo PDF.'));
+        return res.blob();
+      })
+      .then((blob) => { if (active) setPdf({ key: pdfKey, blob, error: null }); })
+      .catch((err: Error) => {
+        if (active) setPdf({ key: pdfKey, blob: null, error: err.message || 'No se pudo cargar el archivo PDF.' });
+      });
+    return () => { active = false; };
+  }, [kind, url, pdfKey]);
 
   const handleDownload = useCallback(async () => {
     setDownloading(true);
@@ -104,147 +145,157 @@ export function DocumentModal({ url, name, subtitle, downloadUrl, onClose }: Pro
     }
   }, [effectiveDownloadUrl, name]);
 
-  const handleOpenTab = useCallback(() => {
-    const target = pdfState.blobUrl ?? url;
-    window.open(target, '_blank', 'noopener');
-  }, [pdfState.blobUrl, url]);
+  const openInTab = () => {
+    if (!pdf.blob) return;
+    const blobUrl = URL.createObjectURL(pdf.blob);
+    window.open(blobUrl, '_blank', 'noopener');
+    window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+  };
 
-  return (
-    <div
-      className="fixed inset-0 z-[1000] bg-slate-900/55 backdrop-blur-[3px] flex items-center justify-center p-2.5 sm:p-6"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="document-modal-title"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+  const retry = () => {
+    setViewError(null);
+    setNumPages(0);
+    setCurrentPage(1);
+    setAttempt((value) => value + 1);
+  };
+
+  const goToPage = (page: number) => {
+    const target = Math.min(Math.max(1, page), numPages);
+    setCurrentPage(target);
+    setJump((previous) => ({ page: target, token: previous.token + 1 }));
+  };
+  const zoomIndex = ZOOM_STEPS.indexOf(zoom);
+  const onPageVisible = useCallback((page: number) => setCurrentPage(page), []);
+  const onPdfError = useCallback(() => setViewError('El archivo está dañado o vacío, y no se puede mostrar.'), []);
+  const onDocxError = useCallback((message: string) => setViewError(message), []);
+
+  const error = viewError ?? (pdfReady ? pdf.error : null);
+  const canNavigate = kind === 'PDF' && numPages > 1 && !error;
+  const canZoom = kind !== 'OTHER' && !error;
+
+  const downloadButton = (tall = false) => (
+    <button
+      type="button"
+      className={btnClass('primary', tall ? 'w-full text-[14px]' : 'px-3.5')}
+      style={{ minHeight: tall ? 44 : 36 }}
+      onClick={() => void handleDownload()}
+      disabled={downloading}
     >
-      <div className="bg-white border border-slate-200 rounded-2xl shadow-[0_24px_70px_rgba(15,23,42,0.28)] w-full h-full max-w-[1220px] flex flex-col overflow-hidden">
-        <header className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-slate-200 bg-white shrink-0">
-          <div className="flex items-center gap-3 min-w-0 flex-1">
-            <FileTypeIcon name={name} className="h-9" />
-            <div className="min-w-0">
-              <h2
-                id="document-modal-title"
-                className="text-[15px] font-semibold text-slate-900 truncate"
-                title={name}
-              >
-                {name}
-              </h2>
-              {subtitle && (
-                <p className="text-[11px] text-slate-500 truncate mt-0.5">{subtitle}</p>
+      <DownloadIcon />
+      {downloading ? 'Descargando…' : 'Descargar'}
+    </button>
+  );
+
+  const pageControls = canNavigate && (
+    <>
+      <button type="button" className={toolButton} aria-label="Página anterior" disabled={currentPage <= 1} onClick={() => goToPage(currentPage - 1)}>
+        <Chevron direction="left" />
+      </button>
+      <span className="px-1.5 text-xs font-medium tabular-nums text-slate-900" aria-live="polite">{currentPage} / {numPages}</span>
+      <button type="button" className={toolButton} aria-label="Página siguiente" disabled={currentPage >= numPages} onClick={() => goToPage(currentPage + 1)}>
+        <Chevron direction="right" />
+      </button>
+    </>
+  );
+
+  let body: ReactNode;
+  if (error) {
+    body = (
+      <StateCard tone="error" title="No se pudo mostrar el documento" text={`${error} Descárgalo para revisarlo en tu equipo.`}>
+        <button type="button" className={btnClass('outline')} style={{ minHeight: 36 }} onClick={retry}>Reintentar</button>
+        {downloadButton()}
+      </StateCard>
+    );
+  } else if (kind === 'PDF') {
+    body = !pdfReady || !pdf.blob ? <Loading /> : (
+      <>
+        {!numPages && <div className="absolute inset-0 z-10 flex"><Loading /></div>}
+        <PdfPreview
+          file={pdf.blob}
+          zoom={zoom}
+          numPages={numPages}
+          currentPage={currentPage}
+          jump={jump}
+          onLoad={setNumPages}
+          onError={onPdfError}
+          onPageVisible={onPageVisible}
+          onJump={goToPage}
+        />
+      </>
+    );
+  } else if (kind === 'DOCX') {
+    body = <DocxViewer key={attempt} url={url} zoom={zoom} onError={onDocxError} />;
+  } else {
+    body = (
+      <StateCard tone="neutral" title="Vista previa no disponible" text="Este formato no se puede mostrar aquí. Descarga el archivo para abrirlo con tu programa habitual.">
+        {downloadButton()}
+      </StateCard>
+    );
+  }
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[1000] flex items-end justify-center bg-slate-900/48 animate-fade sm:items-center sm:p-6"
+      onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
+    >
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="document-modal-title"
+        className="flex h-[calc(100dvh-24px)] w-full flex-col overflow-hidden rounded-t-[18px] bg-white shadow-[0_30px_80px_-24px_rgba(15,23,42,0.45)] animate-pop sm:h-[min(860px,calc(100dvh-48px))] sm:max-w-[1040px] sm:rounded-2xl"
+      >
+        <span aria-hidden="true" className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-slate-300 sm:hidden" />
+        <header className="flex shrink-0 items-center gap-3 border-b border-slate-200 py-2.5 pr-2 pl-4 sm:gap-3.5 sm:py-3 sm:pr-3.5 sm:pl-[18px]">
+          <FileTypeIcon name={name} className="h-9" />
+          <div className="min-w-0 flex-1">
+            <h2 id="document-modal-title" className="truncate text-sm font-semibold text-slate-900" title={name}>{name}</h2>
+            {subtitle && <p className="mt-0.5 truncate text-xs text-slate-600">{subtitle}</p>}
+          </div>
+          {(canNavigate || canZoom) && (
+            <div className="hidden items-center gap-0.5 rounded-[10px] bg-slate-100 p-[3px] sm:flex">
+              {pageControls}
+              {canNavigate && canZoom && <span aria-hidden="true" className="mx-1 h-[18px] w-px bg-slate-300" />}
+              {canZoom && (
+                <>
+                  <button type="button" className={toolButton} aria-label="Alejar" disabled={zoomIndex <= 0} onClick={() => setZoom(ZOOM_STEPS[zoomIndex - 1])}>
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 8h9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
+                  </button>
+                  <button type="button" className="min-w-[46px] rounded-[7px] py-1.5 text-xs font-medium tabular-nums text-slate-900 hover:bg-white" title="Restablecer al 100 %" onClick={() => setZoom(1)}>
+                    {Math.round(zoom * 100)}%
+                  </button>
+                  <button type="button" className={toolButton} aria-label="Acercar" disabled={zoomIndex >= ZOOM_STEPS.length - 1} onClick={() => setZoom(ZOOM_STEPS[zoomIndex + 1])}>
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 8h9M8 3.5v9" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
+                  </button>
+                </>
               )}
             </div>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            {isPdf && (
-              <button
-                className={btnClass('outline', 'min-h-[32px] px-3 py-1.5')}
-                type="button"
-                onClick={handleOpenTab}
-                title="Abrir en otra pestaña"
-              >
-                <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                  <path d="M9.5 2.5H13.5V6.5M13.5 2.5L7.5 8.5M6.5 3.5H4A1.5 1.5 0 002.5 5V12A1.5 1.5 0 004 13.5H11A1.5 1.5 0 0012.5 12V9.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-                <span className="hidden sm:inline">Abrir pestaña</span>
-              </button>
-            )}
-            <button
-              className={btnClass('primary', 'min-h-[32px] px-3.5 py-1.5')}
-              type="button"
-              onClick={() => void handleDownload()}
-              disabled={downloading}
-            >
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <path d="M8 2.5V10.5M8 10.5L5 7.5M8 10.5L11 7.5M3 13.5H13" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-              {downloading ? 'Descargando...' : 'Descargar'}
+          )}
+          {kind === 'PDF' && pdfReady && pdf.blob && !error && (
+            <span className="hidden sm:block">
+            <button type="button" className={cn(iconButton, 'size-9 border border-slate-200')} aria-label="Abrir en otra pestaña" title="Abrir en otra pestaña" onClick={openInTab}>
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M9.5 2.5H13.5V6.5M13.5 2.5L7.5 8.5M6.5 3.5H4A1.5 1.5 0 002.5 5V12A1.5 1.5 0 004 13.5H11A1.5 1.5 0 0012.5 12V9.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
             </button>
-            <button
-              className={cn(modalLayout.close, 'w-8 h-8 rounded-lg')}
-              onClick={onClose}
-              aria-label="Cerrar visor"
-              type="button"
-            >
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-              </svg>
-            </button>
-          </div>
+            </span>
+          )}
+          <span className="hidden sm:block">{downloadButton()}</span>
+          <span aria-hidden="true" className="hidden h-6 w-px bg-slate-200 sm:block" />
+          <button ref={closeRef} type="button" className={cn(iconButton, 'size-11 sm:h-9 sm:w-9')} aria-label="Cerrar visor" onClick={onClose}>
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
+          </button>
         </header>
 
         {downloadError && (
-          <div className="px-5 py-2 bg-red-50 border-b border-red-200 text-[12px] text-[#b91c1c]" role="alert">
-            {downloadError}
-          </div>
+          <p className="shrink-0 border-b border-red-200 bg-red-50 px-5 py-2 text-xs text-[#b91c1c]" role="alert">{downloadError}</p>
         )}
 
-        <div className="relative flex-1 overflow-hidden bg-slate-200/85">
-          {isPdf ? (
-            <>
-              {(pdfState.loading || pdfState.url !== url) && (
-                <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-white/90 backdrop-blur-[2px]">
-                  <div className={spinnerClass} />
-                  <span className="text-[13px] font-medium text-slate-600">
-                    Cargando documento PDF...
-                  </span>
-                </div>
-              )}
-              {pdfState.error ? (
-                <div className="flex flex-col items-center justify-center h-full gap-3 px-6 text-center bg-white">
-                  <div className="flex items-center justify-center w-12 h-12 rounded-xl bg-red-50 border border-red-200 text-[#ef3e3a]">
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.8" />
-                      <path d="M12 8v5M12 16v.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-                    </svg>
-                  </div>
-                  <div className="max-w-[380px]">
-                    <p className="text-[14px] font-semibold text-slate-900">No se pudo cargar el PDF</p>
-                    <p className="mt-1 text-[12px] text-slate-500">{pdfState.error}</p>
-                  </div>
-                  <button className={btnClass('primary')} type="button" onClick={() => void handleDownload()}>
-                    Descargar archivo
-                  </button>
-                </div>
-              ) : (
-                pdfState.blobUrl && (
-                  <iframe
-                    src={pdfState.blobUrl}
-                    className="w-full h-full border-0 bg-slate-100"
-                    title={name}
-                  />
-                )
-              )}
-            </>
-          ) : isDocx ? (
-            <DocxViewer url={url} onDownload={() => void handleDownload()} />
-          ) : (
-            <div className="flex flex-col items-center justify-center h-full p-6 text-center bg-slate-50">
-              <div className="max-w-[420px] w-full p-7 bg-white border border-slate-200 rounded-2xl shadow-xs flex flex-col items-center gap-3.5">
-                <FileTypeIcon name={name} className="h-14" />
-                <div>
-                  <h3 className="text-[15px] font-semibold text-slate-900">
-                    Vista previa no disponible para formato {kind === 'DOC' ? '.doc' : 'actual'}
-                  </h3>
-                  <p className="mt-1 text-[12px] text-slate-500 leading-relaxed">
-                    Puedes descargar el documento directamente a tu dispositivo para abrirlo con tu visor local.
-                  </p>
-                </div>
-                <button
-                  className={btnClass('primary', 'mt-1')}
-                  type="button"
-                  onClick={() => void handleDownload()}
-                  disabled={downloading}
-                >
-                  {downloading ? 'Descargando...' : 'Descargar archivo'}
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
+        <div className="relative flex min-h-0 flex-1">{body}</div>
+
+        <footer className="flex shrink-0 items-center gap-2 border-t border-slate-200 px-3 pt-2.5 pb-[max(14px,env(safe-area-inset-bottom))] sm:hidden">
+          {canNavigate && <div className="flex items-center gap-0.5 rounded-[10px] bg-slate-100 p-[3px]">{pageControls}</div>}
+          <div className="flex-1">{downloadButton(true)}</div>
+        </footer>
+      </section>
+    </div>,
+    document.body,
   );
 }
