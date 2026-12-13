@@ -58,7 +58,7 @@ function listMeta(task: StratificationTask): {
   if (task.stage === 'done') {
     return { step: 'Completada', status: meta.label.replace(' · Completada', ''), variant: 'success' };
   }
-  if (ACTIONABLE_STAGES.has(task.stage)) return { step: meta.label, status: 'Tu turno', variant: 'warning' };
+  if (ACTIONABLE_STAGES.has(task.stage)) return { step: meta.label, status: 'Pendiente', variant: 'warning' };
   return { step: meta.label, status: meta.label, variant: meta.variant };
 }
 
@@ -531,7 +531,7 @@ export function StratificationDashboard() {
                 {(
                   [
                     { key: 'all', label: 'Todas', count: counts.all },
-                    { key: 'pending', label: 'Mi turno', count: counts.pending },
+                    { key: 'pending', label: 'Pendiente', count: counts.pending },
                     { key: 'completed', label: 'Completadas', count: counts.completed },
                   ] as const
                 ).map((item) => (

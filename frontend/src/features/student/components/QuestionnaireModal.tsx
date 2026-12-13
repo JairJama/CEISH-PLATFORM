@@ -355,7 +355,8 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
   };
 
   return (
-    <div className="fixed inset-0 z-[1200] flex items-center justify-center sm:p-4 bg-slate-900/55 backdrop-blur-[6px]" role="presentation">
+    // Sin backdrop-blur: el diálogo tapa ~96% de la pantalla y el blur a pantalla completa se recalculaba en cada frame de scroll (lag en GPUs integradas).
+    <div className="fixed inset-0 z-[1200] flex items-center justify-center sm:p-4 bg-slate-900/60" role="presentation">
       <section
         className="flex flex-col w-screen h-[100dvh] sm:w-[min(1440px,98vw)] sm:h-[min(96vh,1100px)] overflow-hidden sm:border sm:border-slate-200 sm:rounded-[14px] bg-slate-50 shadow-2xl text-slate-900"
         role="dialog"

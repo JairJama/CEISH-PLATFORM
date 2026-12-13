@@ -6,9 +6,15 @@ import { btnClass, spinnerClass } from '../../../shared/components/common/ui';
 interface Props {
   url: string;
   onDownload?: () => void;
+  /** Escala de la vista (1 = 100 %). */
+  zoom?: number;
+  /** Si se indica, el error lo muestra quien usa el visor. */
+  onError?: (message: string) => void;
 }
 
-export function DocxViewer({ url, onDownload }: Props) {
+export function DocxViewer({ url, onDownload, zoom = 1, onError }: Props) {
+  const onErrorRef = useRef(onError);
+  useEffect(() => { onErrorRef.current = onError; }, [onError]);
   const containerRef = useRef<HTMLDivElement>(null);
   const [loadState, setLoadState] = useState<{
     url: string;
@@ -49,11 +55,9 @@ export function DocxViewer({ url, onDownload }: Props) {
         }
       } catch (err) {
         if (active) {
-          setLoadState({
-            url,
-            loading: false,
-            error: (err as Error).message || 'No se pudo cargar el documento Word.',
-          });
+          const message = (err as Error).message || 'No se pudo cargar el documento Word.';
+          setLoadState({ url, loading: false, error: message });
+          onErrorRef.current?.(message);
         }
       }
     };
@@ -66,16 +70,16 @@ export function DocxViewer({ url, onDownload }: Props) {
   }, [url]);
 
   return (
-    <div className="relative w-full h-full overflow-auto bg-slate-200/85 [scrollbar-width:thin] [scrollbar-color:#94a3b8_transparent]">
+    <div className="relative w-full h-full overflow-auto bg-[#ececee] [scrollbar-width:thin] [scrollbar-color:#a1a1aa_transparent]">
       {loading && (
-        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-white/90 backdrop-blur-[2px]">
-          <div className={spinnerClass} />
-          <span className="text-[13px] font-medium text-slate-600">
-            Preparando vista previa de Word...
+        <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#ececee]" role="status">
+          <span className="flex items-center gap-2 text-[13px] font-medium text-slate-700">
+            <span className={spinnerClass} aria-hidden="true" />
+            Preparando vista previa…
           </span>
         </div>
       )}
-      {error && (
+      {error && !onError && (
         <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 px-6 text-center bg-white/95">
           <div className="flex items-center justify-center w-12 h-12 rounded-xl bg-red-50 border border-red-200 text-[#ef3e3a]">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -96,7 +100,8 @@ export function DocxViewer({ url, onDownload }: Props) {
       )}
       <div
         ref={containerRef}
-        className="p-4 sm:p-7 min-h-full [&_.docx-wrapper]:bg-transparent [&_.docx-wrapper]:p-0 [&_.docx-viewer-content]:mx-auto [&_.docx-viewer-content]:shadow-[0_6px_28px_rgba(15,23,42,0.14)] [&_.docx-viewer-content]:rounded-[2px]"
+        style={{ zoom }}
+        className="p-4 sm:p-7 min-h-full [&_.docx-wrapper]:bg-transparent [&_.docx-wrapper]:p-0 [&_.docx-viewer-content]:mx-auto [&_.docx-viewer-content]:mb-4 [&_.docx-viewer-content]:shadow-[0_8px_30px_-8px_rgba(15,23,42,0.22)] [&_.docx-viewer-content]:rounded-[3px]"
       />
     </div>
   );

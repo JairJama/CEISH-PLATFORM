@@ -3,12 +3,10 @@ import { Link } from 'react-router-dom';
 import { workflowService, type CommitteeDistribution, type CommitteeResearch } from '../../services/workflowService';
 import { btnClass, pageLayout, spinnerClass } from '../../shared/components/common/ui';
 import { cn } from '../../utils/cn';
-import { avatarTone, formatDate, initials, segmentedClass } from './adminUi';
+import { ROLE_TONE, formatDate, initials, segmentedClass } from './adminUi';
 
 type StageFilter = 'all' | 'stratification' | 'evaluation';
 type Member = CommitteeDistribution['members'][number];
-
-const VISIBLE_PER_MEMBER = 4;
 
 function researchDetail(research: CommitteeResearch, stage: Exclude<StageFilter, 'all'>) {
   if (stage === 'stratification') return research.assignedAt ? `Asignada el ${formatDate(research.assignedAt)}` : '';
@@ -25,74 +23,74 @@ function MemberCard({ member, filter }: { member: Member; filter: StageFilter })
     ...(filter !== 'stratification' ? member.evaluation.map((research) => ({ research, stage: 'evaluation' as const })) : []),
   ];
   const total = member.stratification.length + member.evaluation.length;
-  const visible = expanded ? items : items.slice(0, VISIBLE_PER_MEMBER);
   const scale = Math.max(5, total);
+  const listId = `member-research-${member.id}`;
 
   return (
-    <article className="mb-4 flex min-w-0 break-inside-avoid flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white">
-      <div className="flex flex-col gap-3.5 px-4.5 pt-4.5 pb-3.5">
-        <div className="flex items-center gap-3">
-          <span aria-hidden="true" className={cn('flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold', avatarTone(member.email))}>
+    <article className={cn('min-w-0 overflow-hidden rounded-2xl border bg-white transition-shadow', expanded ? 'border-slate-300 shadow-md' : 'border-slate-200')}>
+      <button
+        type="button"
+        aria-expanded={expanded}
+        aria-controls={listId}
+        onClick={() => setExpanded((value) => !value)}
+        className="flex w-full flex-col gap-3 px-4.5 py-4 text-left hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-hover"
+      >
+        <span className="flex w-full items-center gap-3">
+          <span aria-hidden="true" className={cn('flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold', ROLE_TONE.evaluator)}>
             {initials(member.name)}
           </span>
-          <div className="min-w-0 flex-1">
-            <h3 className="wrap-anywhere text-sm font-semibold text-slate-900">{member.name}</h3>
-            <p className="wrap-anywhere text-xs text-slate-600">{member.email}</p>
-          </div>
-          <div className="text-right">
-            <p className="text-xl leading-none font-semibold tabular-nums text-slate-900">{total}</p>
-            <p className="mt-1 text-[11px] text-slate-600">a cargo</p>
-          </div>
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <div className="flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
-            <span className="grow-x rounded-full bg-indigo-500" style={{ width: `${(member.stratification.length / scale) * 100}%` }} />
-            <span className="grow-x rounded-full bg-amber-500" style={{ width: `${(member.evaluation.length / scale) * 100}%` }} />
-          </div>
-          <p className="flex gap-3.5 text-[11px] text-slate-600">
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-semibold text-slate-900">{member.name}</span>
+            <span className="block truncate text-xs text-slate-600">{member.email}</span>
+          </span>
+          <span className="text-right">
+            <span className="block text-xl leading-none font-semibold tabular-nums text-slate-900">{items.length}</span>
+            <span className="mt-1 block text-[11px] text-slate-600">a cargo</span>
+          </span>
+          <svg aria-hidden="true" viewBox="0 0 20 20" className={cn('size-4 shrink-0 text-slate-500 transition-transform', expanded && 'rotate-180')}>
+            <path d="M5 7.5l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </span>
+        <span className="flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
+          <span className="grow-x rounded-full bg-indigo-500" style={{ width: `${(member.stratification.length / scale) * 100}%` }} />
+          <span className="grow-x rounded-full bg-amber-500" style={{ width: `${(member.evaluation.length / scale) * 100}%` }} />
+        </span>
+        <span className="sr-only">{member.stratification.length} en estratificación, {member.evaluation.length} en evaluación</span>
+      </button>
+
+      {expanded && (
+        <div id={listId} className="border-t border-slate-100 p-1.5">
+          <p className="flex gap-3.5 px-3 pt-1.5 pb-1 text-[11px] text-slate-600">
             <span>{member.stratification.length} en estratificación</span>
             <span>{member.evaluation.length} en evaluación</span>
           </p>
-        </div>
-      </div>
-
-      <div className="flex flex-1 flex-col border-t border-slate-100 p-1.5">
-        {visible.length ? (
-          <ul className="flex flex-col">
-            {visible.map(({ research, stage }) => (
-              <li key={`${stage}-${research.id}`}>
-                <Link
-                  to={`/admin/investigaciones/${research.id}`}
-                  className="flex flex-col gap-1.5 rounded-lg px-3 py-2.5 text-slate-900 no-underline hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-hover"
-                >
-                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-medium', stage === 'stratification' ? 'bg-indigo-50 text-indigo-800' : 'bg-amber-50 text-amber-800')}>
-                      {stage === 'stratification' ? 'Estratificación' : 'Evaluación'}
+          {items.length ? (
+            <ul className="flex flex-col">
+              {items.map(({ research, stage }) => (
+                <li key={`${stage}-${research.id}`}>
+                  <Link
+                    to={`/admin/investigaciones/${research.id}`}
+                    className="flex flex-col gap-1.5 rounded-lg px-3 py-2.5 text-slate-900 no-underline hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-hover"
+                  >
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-medium', stage === 'stratification' ? 'bg-indigo-50 text-indigo-800' : 'bg-amber-50 text-amber-800')}>
+                        {stage === 'stratification' ? 'Estratificación' : 'Evaluación'}
+                      </span>
+                      <span className="text-[11px] tabular-nums text-slate-600">{research.researchCode}</span>
+                      <span className="ml-auto text-[11px] text-slate-600">{researchDetail(research, stage)}</span>
                     </span>
-                    <span className="text-[11px] tabular-nums text-slate-600">{research.researchCode}</span>
-                    <span className="ml-auto text-[11px] text-slate-600">{researchDetail(research, stage)}</span>
-                  </span>
-                  <span className="line-clamp-2 text-[13px] leading-snug font-medium">{research.title}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="m-1.5 rounded-lg border border-dashed border-slate-300 px-3 py-4 text-center text-xs text-slate-600">
-            {total === 0 ? 'Sin investigaciones asignadas · disponible para nuevas asignaciones' : 'Sin investigaciones en esta etapa'}
-          </p>
-        )}
-        {items.length > VISIBLE_PER_MEMBER && (
-          <button
-            type="button"
-            className="mx-1.5 mt-auto mb-1 min-h-[36px] rounded-lg text-[12px] font-medium text-slate-700 hover:bg-slate-50"
-            aria-expanded={expanded}
-            onClick={() => setExpanded((value) => !value)}
-          >
-            {expanded ? 'Mostrar menos' : `Ver ${items.length - VISIBLE_PER_MEMBER} más`}
-          </button>
-        )}
-      </div>
+                    <span className="line-clamp-2 text-[13px] leading-snug font-medium">{research.title}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="m-1.5 rounded-lg border border-dashed border-slate-300 px-3 py-4 text-center text-xs text-slate-600">
+              {total === 0 ? 'Sin investigaciones asignadas · disponible para nuevas asignaciones' : 'Sin investigaciones en esta etapa'}
+            </p>
+          )}
+        </div>
+      )}
     </article>
   );
 }
@@ -102,6 +100,19 @@ export function AdminDashboard() {
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [filter, setFilter] = useState<StageFilter>('all');
+  const [columnCount, setColumnCount] = useState(3);
+  const [grid, setGrid] = useState<HTMLDivElement | null>(null);
+
+  // Columnas independientes: al desplegar un miembro solo baja lo que está debajo en su columna.
+  useEffect(() => {
+    if (!grid) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const width = entry.contentRect.width;
+      setColumnCount(width >= 1000 ? 3 : width >= 600 ? 2 : 1);
+    });
+    observer.observe(grid);
+    return () => observer.disconnect();
+  }, [grid]);
 
   useEffect(() => {
     let current = true;
@@ -205,7 +216,7 @@ export function AdminDashboard() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 id="committee-distribution" className="text-lg font-semibold text-slate-900">Distribución del comité</h2>
-                  <p className="mt-1 text-[13px] text-slate-600">Investigaciones a cargo de cada miembro. Quien estratifica también evalúa.</p>
+                  <p className="mt-1 text-[13px] text-slate-600">Investigaciones a cargo de cada miembro. Haz clic en un miembro para ver su detalle.</p>
                 </div>
                 <div role="group" aria-label="Filtrar por etapa" className="flex gap-0.5 rounded-xl bg-black/7 p-[3px]">
                   {filters.map(({ key, label }) => (
@@ -219,8 +230,14 @@ export function AdminDashboard() {
               {members.length === 0 ? (
                 <p className="rounded-xl border border-slate-200 bg-white px-4 py-5 text-sm text-slate-600">Aún no hay miembros CEISH registrados.</p>
               ) : (
-                <div className="gap-4 md:columns-2 xl:columns-3">
-                  {members.map((member) => <MemberCard key={member.id} member={member} filter={filter} />)}
+                <div ref={setGrid} className="flex items-start gap-4">
+                  {Array.from({ length: columnCount }, (_, column) => (
+                    <div key={column} className="flex min-w-0 flex-1 flex-col gap-4">
+                      {members.filter((_, index) => index % columnCount === column).map((member) => (
+                        <MemberCard key={member.id} member={member} filter={filter} />
+                      ))}
+                    </div>
+                  ))}
                 </div>
               )}
             </section>

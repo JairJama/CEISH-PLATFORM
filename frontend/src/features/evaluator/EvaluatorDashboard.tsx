@@ -31,7 +31,7 @@ interface AssignedResearch {
 const FILTER_LABELS: Record<Filter, string> = {
   all: 'Todas',
   stratification: 'Estratificación',
-  evaluation: 'Calificación',
+  evaluation: 'Evaluación',
   completed: 'Finalizadas',
 };
 
@@ -95,7 +95,7 @@ function toAssignedResearch(
       researchCode: task.research_code,
       title: task.title,
       process: CLOSED_QUALIFICATION_STATUSES.has(task.status) ? 'completed' : 'evaluation',
-      processLabel: 'Calificación',
+      processLabel: 'Evaluación',
       statusLabel: status.label,
       statusVariant: status.variant,
       updatedAt: task.updated_at,
