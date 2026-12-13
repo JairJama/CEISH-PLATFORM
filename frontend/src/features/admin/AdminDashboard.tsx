@@ -16,7 +16,8 @@ function researchDetail(research: CommitteeResearch, stage: Exclude<StageFilter,
   return research.cycleNumber ? `Revisión ${research.cycleNumber}` : 'Por iniciar';
 }
 
-function MemberCard({ member, filter, expanded, onToggle }: { member: Member; filter: StageFilter; expanded: boolean; onToggle: () => void }) {
+function MemberCard({ member, filter }: { member: Member; filter: StageFilter }) {
+  const [expanded, setExpanded] = useState(false);
   const items = [
     ...(filter !== 'evaluation' ? member.stratification.map((research) => ({ research, stage: 'stratification' as const })) : []),
     ...(filter !== 'stratification' ? member.evaluation.map((research) => ({ research, stage: 'evaluation' as const })) : []),
@@ -26,13 +27,13 @@ function MemberCard({ member, filter, expanded, onToggle }: { member: Member; fi
   const listId = `member-research-${member.id}`;
 
   return (
-    <article data-member-card className={cn('relative min-w-0', expanded && 'z-20')}>
+    <article className={cn('min-w-0 overflow-hidden rounded-2xl border bg-white transition-shadow', expanded ? 'border-slate-300 shadow-md' : 'border-slate-200')}>
       <button
         type="button"
         aria-expanded={expanded}
         aria-controls={listId}
-        onClick={onToggle}
-        className={cn('flex w-full flex-col gap-3 rounded-2xl border bg-white px-4.5 py-4 text-left hover:bg-slate-50', expanded ? 'rounded-b-none border-slate-300 shadow-lg' : 'border-slate-200', 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-hover')}
+        onClick={() => setExpanded((value) => !value)}
+        className="flex w-full flex-col gap-3 px-4.5 py-4 text-left hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-hover"
       >
         <span className="flex w-full items-center gap-3">
           <span aria-hidden="true" className={cn('flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold', avatarTone(member.email))}>
@@ -58,7 +59,7 @@ function MemberCard({ member, filter, expanded, onToggle }: { member: Member; fi
       </button>
 
       {expanded && (
-        <div id={listId} className="absolute inset-x-0 top-full max-h-[420px] overflow-y-auto rounded-b-2xl border border-t-0 border-slate-300 bg-white p-1.5 shadow-lg">
+        <div id={listId} className="border-t border-slate-100 p-1.5">
           <p className="flex gap-3.5 px-3 pt-1.5 pb-1 text-[11px] text-slate-600">
             <span>{member.stratification.length} en estratificación</span>
             <span>{member.evaluation.length} en evaluación</span>
@@ -99,20 +100,19 @@ export function AdminDashboard() {
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [filter, setFilter] = useState<StageFilter>('all');
-  const [openMember, setOpenMember] = useState<string | null>(null);
+  const [columnCount, setColumnCount] = useState(3);
+  const [grid, setGrid] = useState<HTMLDivElement | null>(null);
 
+  // Columnas independientes: al desplegar un miembro solo baja lo que está debajo en su columna.
   useEffect(() => {
-    if (!openMember) return;
-    const close = (event: Event) => {
-      if (event instanceof KeyboardEvent ? event.key === 'Escape' : !(event.target as Element).closest('[data-member-card]')) setOpenMember(null);
-    };
-    document.addEventListener('keydown', close);
-    document.addEventListener('pointerdown', close);
-    return () => {
-      document.removeEventListener('keydown', close);
-      document.removeEventListener('pointerdown', close);
-    };
-  }, [openMember]);
+    if (!grid) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const width = entry.contentRect.width;
+      setColumnCount(width >= 1000 ? 3 : width >= 600 ? 2 : 1);
+    });
+    observer.observe(grid);
+    return () => observer.disconnect();
+  }, [grid]);
 
   useEffect(() => {
     let current = true;
@@ -230,14 +230,14 @@ export function AdminDashboard() {
               {members.length === 0 ? (
                 <p className="rounded-xl border border-slate-200 bg-white px-4 py-5 text-sm text-slate-600">Aún no hay miembros CEISH registrados.</p>
               ) : (
-                <div className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                  {members.map((member) => <MemberCard
-                      key={member.id}
-                      member={member}
-                      filter={filter}
-                      expanded={openMember === member.id}
-                      onToggle={() => setOpenMember((current) => (current === member.id ? null : member.id))}
-                    />)}
+                <div ref={setGrid} className="flex items-start gap-4">
+                  {Array.from({ length: columnCount }, (_, column) => (
+                    <div key={column} className="flex min-w-0 flex-1 flex-col gap-4">
+                      {members.filter((_, index) => index % columnCount === column).map((member) => (
+                        <MemberCard key={member.id} member={member} filter={filter} />
+                      ))}
+                    </div>
+                  ))}
                 </div>
               )}
             </section>
