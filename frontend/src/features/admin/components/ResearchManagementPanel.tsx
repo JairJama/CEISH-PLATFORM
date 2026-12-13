@@ -6,7 +6,7 @@ import {
   type ResearchStage,
   type RiskLevel,
 } from '../../../services/workflowService';
-import { btnClass, modalLayout, pageLayout, spinnerClass } from '../../../shared/components/common/ui';
+import { btnClass, modalLayout, pageLayout, spinnerClass, btnBase } from '../../../shared/components/common/ui';
 import { cn } from '../../../utils/cn';
 import { RISK_META, STAGE_META, cycleSummary, formatDate, initials } from '../adminUi';
 
@@ -276,7 +276,9 @@ export function ResearchManagementPanel() {
                       aria-label="Página anterior" onClick={() => setPage(currentPage - 1)}>‹</button>
                     {Array.from({ length: pages }, (_, index) => index + 1).map((number) => (
                       <button key={number} type="button" aria-current={number === currentPage ? 'page' : undefined}
-                        className={cn(btnClass('outline', 'min-w-[34px] px-2'), number === currentPage && 'border-slate-900 bg-slate-900 text-white hover:bg-slate-800')}
+                        className={number === currentPage
+                          ? cn(btnBase, 'min-w-[34px] px-2 border-slate-900 bg-slate-900 text-white hover:bg-slate-800')
+                          : btnClass('outline', 'min-w-[34px] px-2')}
                         onClick={() => setPage(number)}>{number}</button>
                     ))}
                     <button type="button" className={btnClass('outline', 'min-w-[34px] px-2')} disabled={currentPage === pages}
