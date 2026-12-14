@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -11,6 +12,9 @@ import {
   normalizeRole,
   type SessionUser,
 } from "../../common/auth/session.util";
+import { hashPassword } from "../../common/auth/session.util";
+import { lockRegistrationEmail } from "../../common/auth/account-locks";
+import { CreateCommitteeMemberDto } from "./create-committee-member.dto";
 import { lockAccounts } from "../../common/auth/account-locks";
 import { researchStage } from "../../common/research/stage";
 
@@ -22,6 +26,9 @@ const accountSelect = {
   status: true,
   createdAt: true,
   role: { select: { name: true } },
+  committeeProfile: {
+    select: { membershipType: true, affiliation: true, expectedEndDate: true },
+  },
   researcherProfile: { select: { researcherType: true, affiliation: true } },
 } satisfies Prisma.UserSelect;
 
@@ -34,6 +41,7 @@ function publicUser(account: Account) {
     email: account.email,
     role: normalizeRole(account.role.name) ?? account.role.name,
     created_at: account.createdAt,
+    committee_profile: account.committeeProfile,
     researcher_type: account.researcherProfile?.researcherType,
     affiliation: account.researcherProfile?.affiliation,
   };
@@ -113,6 +121,85 @@ const closedQualificationStatuses = ["approved", "cancelled", "expired"];
 @Injectable()
 export class UsersService {
   constructor(private readonly prisma: PrismaService) {}
+
+  async createCommitteeMember(dto: CreateCommitteeMemberDto) {
+    const name = dto.name.trim();
+    const affiliation = dto.affiliation.trim();
+    const email = dto.email.trim().toLowerCase();
+    if (name.length < 2 || !affiliation)
+      throw new BadRequestException("Completa el nombre y la institución");
+    if (dto.expectedEndDate && dto.membershipType !== "temporary")
+      throw new BadRequestException(
+        "La fecha solo corresponde a miembros temporales",
+      );
+    const expectedEndDate = dto.expectedEndDate
+      ? new Date(`${dto.expectedEndDate}T00:00:00Z`)
+      : null;
+    if (
+      expectedEndDate &&
+      (Number.isNaN(expectedEndDate.getTime()) ||
+        expectedEndDate.toISOString().slice(0, 10) !== dto.expectedEndDate)
+    )
+      throw new BadRequestException("Fecha inválida");
+    const password = await hashPassword(dto.password);
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        await lockRegistrationEmail(tx, email);
+        if (
+          (await tx.user.findUnique({ where: { email } })) ||
+          (await tx.registrationRequest.findUnique({ where: { email } }))
+        ) {
+          throw new ConflictException(
+            "Ya existe una cuenta o una solicitud con este correo",
+          );
+        }
+        const role = await tx.role.findFirst({
+          where: {
+            name: {
+              in: [
+                "evaluator",
+                "teacher",
+                "member",
+                "miembro",
+                "ceish",
+                "ceish_member",
+                "miembro_ceish",
+              ],
+            },
+          },
+          orderBy: { name: "asc" },
+        });
+        if (!role)
+          throw new ConflictException(
+            "No existe un rol de miembro CEISH configurado",
+          );
+        const account = await tx.user.create({
+          data: {
+            name,
+            email,
+            password,
+            roleId: role.id,
+            committeeProfile: {
+              create: {
+                affiliation,
+                membershipType: dto.membershipType,
+                expectedEndDate,
+              },
+            },
+          },
+          select: managedSelect,
+        });
+        return managedAccount(account);
+      });
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2002"
+      )
+        throw new ConflictException("Ya existe una cuenta con este correo");
+      throw error;
+    }
+  }
 
   async listUsers(roleName?: string) {
     const users = await this.prisma.user.findMany({

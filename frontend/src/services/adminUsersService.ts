@@ -21,12 +21,16 @@ export interface ManagedUser extends Omit<User, 'role'> {
   status: 'active' | 'deleted';
   researcher_type?: ResearcherType;
   affiliation?: string;
+  committee_profile?: { membershipType: 'permanent' | 'temporary'; affiliation: string; expectedEndDate: string | null } | null;
   research: LinkedResearch[];
 }
 
 const path = '/api/admin/users';
 
 export const adminUsersService = {
+  createCommitteeMember: (data: { name: string; email: string; password: string; affiliation: string; membershipType: 'permanent' | 'temporary'; expectedEndDate?: string }) => apiRequest<ManagedUser>(`${path}/committee-members`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
+  }),
   list: () => apiGet<ManagedUser[]>(path),
   /** Desactiva o reactiva el acceso; las investigaciones y documentos se conservan. */
   setActive: (id: string, active: boolean) => apiRequest<ManagedUser>(`${path}/${id}/status`, {

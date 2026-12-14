@@ -31,6 +31,7 @@ model User {
   roleId             String              @map("role_id") @db.Uuid
   createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz
   role               Role                @relation(fields: [roleId], references: [id])
+  committeeProfile   CommitteeProfile?
   researcherProfile  ResearcherProfile?
   submissions        Submission[]
   collaboratingSubmissions SubmissionCollaborator[]
@@ -70,6 +71,16 @@ model RegistrationApprovalEmail {
 
   @@index([sentAt, nextAttemptAt], map: "idx_registration_approval_emails_due")
   @@map("registration_approval_emails")
+}
+
+model CommitteeProfile {
+  userId String @id @map("user_id") @db.Uuid
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  membershipType String @map("membership_type") @db.VarChar(20)
+  affiliation String @db.VarChar(180)
+  expectedEndDate DateTime? @map("expected_end_date") @db.Date
+
+  @@map("committee_profiles")
 }
 
 model ResearcherProfile {

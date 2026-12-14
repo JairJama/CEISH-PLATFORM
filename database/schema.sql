@@ -74,6 +74,14 @@ CREATE TABLE researcher_profiles (
   created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE committee_profiles (
+  user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  membership_type VARCHAR(20) NOT NULL CHECK (membership_type IN ('permanent', 'temporary')),
+  affiliation VARCHAR(180) NOT NULL,
+  expected_end_date DATE,
+  CHECK (membership_type = 'temporary' OR expected_end_date IS NULL)
+);
+
 -- ----------------------------------------------------------------------------
 -- submissions  (entrega de documentos)
 -- ----------------------------------------------------------------------------
@@ -376,4 +384,5 @@ INSERT INTO schema_migrations (filename) VALUES
   ('018-user-account-status.sql'),
   ('019-dual-stratification-risk-evaluation.sql'),
   ('020-single-stratifier-risk-evaluation.sql'),
-  ('021-user-status-column.sql');
+  ('021-user-status-column.sql'),
+  ('022-committee-profiles.sql');

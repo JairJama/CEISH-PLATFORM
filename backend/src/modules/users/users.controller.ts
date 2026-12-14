@@ -8,6 +8,7 @@ import {
   UseGuards,
   ParseUUIDPipe,
   Patch,
+  Post,
   UsePipes,
   ValidationPipe,
 } from "@nestjs/common";
@@ -15,6 +16,7 @@ import { UsersService } from "./users.service";
 import { AuthGuard, RolesGuard } from "../../common/guards";
 import { CurrentUser, Roles } from "../../common/decorators";
 import type { SessionUser } from "../../common/auth/session.util";
+import { CreateCommitteeMemberDto } from "./create-committee-member.dto";
 import { AccountStatusDto } from "./account-status.dto";
 
 @Controller("admin/users")
@@ -26,6 +28,12 @@ export class AdminUsersController {
   @Get()
   async listAccounts() {
     return this.usersService.listAccounts();
+  }
+
+  @Post("committee-members")
+  @UsePipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }))
+  async createCommitteeMember(@Body() body: CreateCommitteeMemberDto) {
+    return this.usersService.createCommitteeMember(body);
   }
 
   @Patch(":id/status")

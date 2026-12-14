@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   adminUsersService,
@@ -104,6 +104,15 @@ function UserDetail({ user, self, onChanged }: {
             <dt className="text-[11px] text-slate-600">Registrado</dt>
             <dd className="mt-0.5 text-[13px] font-medium text-slate-900">{formatDate(user.created_at)}</dd>
           </div>
+          {user.committee_profile && (
+            <div className="col-span-2 rounded-lg bg-slate-50 px-3 py-2.5">
+              <dt className="text-[11px] text-slate-600">Miembro externo</dt>
+              <dd className="mt-0.5 text-[13px] font-medium text-slate-900">
+                {user.committee_profile.membershipType === 'temporary' ? 'Temporal' : 'Permanente'} · {user.committee_profile.affiliation}
+                {user.committee_profile.expectedEndDate && ` · Finalización prevista: ${user.committee_profile.expectedEndDate.slice(0, 10)}`}
+              </dd>
+            </div>
+          )}
           {user.role === 'student' && (
             <div className="col-span-2 rounded-lg bg-slate-50 px-3 py-2.5">
               <dt className="text-[11px] text-slate-600">Tipo de investigador</dt>
@@ -204,6 +213,42 @@ function UserDetail({ user, self, onChanged }: {
   );
 }
 
+function CreateCommitteeMember({ onCreated, onCancel }: { onCreated: (user: ManagedUser) => void; onCancel: () => void }) {
+  const [membershipType, setMembershipType] = useState<'permanent' | 'temporary'>('permanent');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    setSaving(true);
+    setError('');
+    try {
+      const date = String(form.get('expectedEndDate') || '');
+      const user = await adminUsersService.createCommitteeMember({
+        name: String(form.get('name')).trim(), email: String(form.get('email')).trim(),
+        password: String(form.get('password')), affiliation: String(form.get('affiliation')).trim(),
+        membershipType, ...(membershipType === 'temporary' && date ? { expectedEndDate: date } : {}),
+      });
+      onCreated(user);
+    } catch (cause) { setError((cause as Error).message); }
+    finally { setSaving(false); }
+  };
+  return (
+    <form onSubmit={(event) => void submit(event)} className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-5 sm:grid-cols-2">
+      <h2 className="text-lg font-semibold sm:col-span-2">Crear miembro CEISH externo</h2>
+      {error && <p className={cn(pageLayout.alertError, 'sm:col-span-2')} role="alert">{error}</p>}
+      <label>Nombre completo<input className={modalLayout.input} name="name" required minLength={2} maxLength={120} /></label>
+      <label>Correo electrónico<input className={modalLayout.input} name="email" type="email" required maxLength={255} /></label>
+      <label>Institución<input className={modalLayout.input} name="affiliation" required maxLength={180} /></label>
+      <label>Contraseña inicial<input className={modalLayout.input} name="password" type="password" required minLength={8} maxLength={128} autoComplete="new-password" /></label>
+      <label>Tipo de miembro<select className={modalLayout.input} value={membershipType} onChange={(event) => setMembershipType(event.target.value as typeof membershipType)}><option value="permanent">Permanente</option><option value="temporary">Temporal</option></select></label>
+      {membershipType === 'temporary' && <label>Fecha de finalización prevista (opcional)<input className={modalLayout.input} name="expectedEndDate" type="date" /></label>}
+      {membershipType === 'temporary' && <p className="text-sm text-slate-600 sm:col-span-2">El administrador desactiva la cuenta cuando termine su participación y no tenga casos pendientes.</p>}
+      <div className="flex gap-2 sm:col-span-2"><button className={btnClass('primary')} disabled={saving}>{saving ? 'Creando…' : 'Crear miembro'}</button><button type="button" className={btnClass('outline')} onClick={onCancel} disabled={saving}>Cancelar</button></div>
+    </form>
+  );
+}
+
 export function UserManagementPanel() {
   const currentUser = useAuthStore((state) => state.currentUser);
   const [users, setUsers] = useState<ManagedUser[] | null>(null);
@@ -214,6 +259,7 @@ export function UserManagementPanel() {
   const [statusFilter, setStatusFilter] = useState<'' | 'active' | 'inactive'>('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
+  const [creating, setCreating] = useState(false);
 
   useEffect(() => {
     let disposed = false;
@@ -254,6 +300,7 @@ export function UserManagementPanel() {
         )}
       </div>
       <div className={pageLayout.body}>
+        {creating ? <CreateCommitteeMember onCancel={() => setCreating(false)} onCreated={(user) => { setUsers((accounts) => accounts ? [...accounts, user].sort((a, b) => a.name.localeCompare(b.name)) : [user]); setSearch(''); setRoleFilter(''); setStatusFilter(''); setSelectedId(user.id); setNotice('Miembro CEISH externo creado.'); setCreating(false); }} /> : <button type="button" className={btnClass('primary', 'self-start')} onClick={() => setCreating(true)}>Crear miembro externo</button>}
         <div className="flex flex-wrap items-center gap-2.5">
           <div role="group" aria-label="Filtrar por rol" className="flex flex-wrap gap-0.5 rounded-xl bg-black/7 p-[3px]">
             {ROLE_FILTERS.map(({ key, label }) => (
