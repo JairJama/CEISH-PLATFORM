@@ -123,12 +123,16 @@ export function AdminDashboard() {
   }, [attempt]);
 
   const { members, active, evaluating } = distribution ?? { members: [], active: 0, evaluating: 0 };
-  const stratifying = Math.max(0, active - evaluating);
+  const representatives = distribution?.representatives ?? [];
+  const consents = distribution?.consents ?? 0;
+  const queued = consents - representatives.reduce((total, member) => total + member.consentTasks.length, 0);
+  const stratifying = Math.max(0, active - evaluating - consents);
   const assignedTotal = stratifying + evaluating;
   const busyMembers = members.filter((member) => member.stratification.length + member.evaluation.length > 0).length;
   const averageLoad = members.length ? (members.reduce((sum, member) =>
     sum + member.stratification.length + member.evaluation.length, 0) / members.length) : 0;
   const breakdown = [
+    { label: 'Anexo 3', value: consents, color: 'bg-sky-500' },
     { label: 'Estratificación', value: stratifying, color: 'bg-indigo-500' },
     { label: 'Evaluación ética', value: evaluating, color: 'bg-amber-500' },
   ];
@@ -186,7 +190,7 @@ export function AdminDashboard() {
                     <span key={label} className={cn('grow-x', color)} style={{ flex: `${value} 1 0` }} />
                   ))}
                 </div>
-                <dl className="grid grid-cols-2 gap-3">
+                <dl className="grid grid-cols-3 gap-3">
                   {breakdown.map(({ label, value, color }) => (
                     <div key={label} className="flex flex-col gap-1">
                       <dt className="flex items-center gap-2 text-xs text-slate-600">
@@ -212,6 +216,36 @@ export function AdminDashboard() {
 
             </section>
 
+            {(representatives.length > 0 || consents > 0) && (
+              <section aria-labelledby="community-distribution" className="flex flex-col gap-4">
+                <div>
+                  <h2 id="community-distribution" className="text-lg font-semibold text-slate-900">Representantes de la comunidad</h2>
+                  <p className="mt-1 text-[13px] text-slate-600">La carga incluye los anexos en revisión y en espera de correcciones.</p>
+                </div>
+                {queued > 0 && <Link to="/admin/investigaciones?etapa=consent" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+                  {queued} en espera de representante. Revisa las cuentas activas y los posibles conflictos de interés.
+                </Link>}
+                <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {representatives.map(({ id, name, consentTasks }) => (
+                    <details key={id} className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4">
+                      <summary className="cursor-pointer text-sm font-semibold text-slate-900">
+                        {name}
+                        <span className="ml-2 text-xs font-medium text-sky-800">
+                          {consentTasks.length ? consentTasks.length + ' a cargo' : 'Disponible'}
+                        </span>
+                      </summary>
+                      {!consentTasks.length && <p className="mt-3 text-sm text-slate-600">Sin anexos pendientes.</p>}
+                      {consentTasks.map(task => (
+                        <Link key={task.id} to={'/admin/investigaciones/' + task.id}
+                          className="mt-3 block break-words border-t border-slate-100 pt-3 text-sm text-slate-900 hover:underline">
+                          {task.researchCode} · {task.title}
+                        </Link>
+                      ))}
+                    </details>
+                  ))}
+                </div>
+              </section>
+            )}
             <section aria-labelledby="committee-distribution" className="flex flex-col gap-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>

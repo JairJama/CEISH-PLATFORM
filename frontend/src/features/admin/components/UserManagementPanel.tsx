@@ -12,12 +12,14 @@ import { cn } from '../../../utils/cn';
 import { STAGE_META, roleTone, formatDate, initials, segmentedClass } from '../adminUi';
 
 const ROLE_LABELS: Record<UserRole, string> = {
+  representative: 'Representante de la comunidad',
   student: 'Investigador',
   evaluator: 'Miembro CEISH',
   admin: 'Administrador',
 };
 
 const PARTICIPATION_LABELS: Record<ResearchParticipation, string> = {
+  representative: 'Revisión del Anexo 3',
   principal: 'Investigador principal',
   collaborator: 'Coinvestigador',
   stratifier: 'Responsable CEISH · estratifica',
@@ -28,6 +30,7 @@ const ROLE_FILTERS: Array<{ key: '' | UserRole; label: string }> = [
   { key: '', label: 'Todos' },
   { key: 'student', label: 'Investigadores' },
   { key: 'evaluator', label: 'Miembros CEISH' },
+  { key: 'representative', label: 'Representantes' },
   { key: 'admin', label: 'Administradores' },
 ];
 
@@ -121,7 +124,7 @@ function UserDetail({ user, self, onChanged, users, onLinksChanged }: {
           </div>
           {user.committee_profile && (
             <div className="col-span-2 rounded-lg bg-slate-50 px-3 py-2.5">
-              <dt className="text-[11px] text-slate-600">Miembro externo</dt>
+              <dt className="text-[11px] text-slate-600">Membresía</dt>
               <dd className="mt-0.5 text-[13px] font-medium text-slate-900">
                 {user.committee_profile.membershipType === 'temporary' ? 'Temporal' : 'Permanente'} · {user.committee_profile.affiliation}
                 {user.committee_profile.expectedEndDate && ` · Finalización prevista: ${user.committee_profile.expectedEndDate.slice(0, 10)}`}
@@ -222,6 +225,11 @@ function UserDetail({ user, self, onChanged, users, onLinksChanged }: {
                 <p className="text-xs text-slate-600">No puedes desactivar tu propia cuenta.</p>
               ) : (
                 <>
+                  {user.role === 'representative' && user.research.some(item => item.stage === 'consent') && (
+                    <p className="rounded-lg bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
+                      La cuenta debe permanecer activa hasta que termine la revisión de sus anexos.
+                    </p>
+                  )}
                   {user.role === 'evaluator' && hasOpenCommitteeWork(user) && (
                     <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-900">
                       Tiene investigaciones a cargo. Reasígnalas desde Investigaciones antes de desactivar la cuenta.
@@ -262,6 +270,7 @@ function CreateCommitteeMember({ onCreated, onCancel }: { onCreated: (user: Mana
     try {
       const date = String(form.get('expectedEndDate') || '');
       const user = await adminUsersService.createCommitteeMember({
+        role: form.get('role') === 'representative' ? 'representative' : 'evaluator',
         name: String(form.get('name')).trim(), email: String(form.get('email')).trim(),
         password: String(form.get('password')), affiliation: String(form.get('affiliation')).trim(),
         membershipType, ...(membershipType === 'temporary' && date ? { expectedEndDate: date } : {}),
@@ -272,7 +281,13 @@ function CreateCommitteeMember({ onCreated, onCancel }: { onCreated: (user: Mana
   };
   return (
     <form onSubmit={(event) => void submit(event)} className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-5 sm:grid-cols-2">
-      <h2 className="text-lg font-semibold sm:col-span-2">Crear miembro CEISH externo</h2>
+      <h2 className="text-lg font-semibold sm:col-span-2">Crear miembro CEISH</h2>
+      <label className="sm:col-span-2">Función en el comité
+        <select className={modalLayout.input} name="role">
+          <option value="evaluator">Miembro evaluador externo</option>
+          <option value="representative">Representante de la comunidad · Solo Anexo 3</option>
+        </select>
+      </label>
       {error && <p className={cn(pageLayout.alertError, 'sm:col-span-2')} role="alert">{error}</p>}
       <label>Nombre completo<input className={modalLayout.input} name="name" required minLength={2} maxLength={120} /></label>
       <label>Correo electrónico<input className={modalLayout.input} name="email" type="email" required maxLength={255} /></label>
@@ -337,7 +352,7 @@ export function UserManagementPanel() {
         )}
       </div>
       <div className={pageLayout.body}>
-        {creating ? <CreateCommitteeMember onCancel={() => setCreating(false)} onCreated={(user) => { setUsers((accounts) => accounts ? [...accounts, user].sort((a, b) => a.name.localeCompare(b.name)) : [user]); setSearch(''); setRoleFilter(''); setStatusFilter(''); setSelectedId(user.id); setNotice('Miembro CEISH externo creado.'); setCreating(false); }} /> : <button type="button" className={btnClass('primary', 'self-start')} onClick={() => setCreating(true)}>Crear miembro externo</button>}
+        {creating ? <CreateCommitteeMember onCancel={() => setCreating(false)} onCreated={(user) => { setUsers((accounts) => accounts ? [...accounts, user].sort((a, b) => a.name.localeCompare(b.name)) : [user]); setSearch(''); setRoleFilter(''); setStatusFilter(''); setSelectedId(user.id); setNotice('Cuenta de miembro CEISH creada.'); setCreating(false); }} /> : <button type="button" className={btnClass('primary', 'self-start')} onClick={() => setCreating(true)}>Crear miembro CEISH</button>}
         <div className="flex flex-wrap items-center gap-2.5">
           <div role="group" aria-label="Filtrar por rol" className="flex flex-wrap gap-0.5 rounded-xl bg-black/7 p-[3px]">
             {ROLE_FILTERS.map(({ key, label }) => (

@@ -32,6 +32,7 @@ class SubmitCorrectionBodyDto {
 
 @Controller()
 @UseGuards(AuthGuard, RolesGuard)
+@Roles("admin", "student", "evaluator")
 export class QualificationsController {
   constructor(
     private readonly qualificationsService: QualificationsService,

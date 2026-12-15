@@ -1,6 +1,6 @@
 import type { Criterion } from '../../features/evaluation/types/evaluation.types';
 
-export type UserRole = 'student' | 'evaluator' | 'admin';
+export type UserRole = 'student' | 'evaluator' | 'representative' | 'admin';
 
 export interface User {
   id: string;
@@ -12,6 +12,7 @@ export interface User {
 export type SubmissionStatus = 'pending' | 'under-review' | 'reviewed';
 export type ResearchType = 'general';
 export type ClassificationStatus =
+  | 'awaiting-consent'
   | 'awaiting-assignment'
   | 'awaiting-first'
   | 'classified'
@@ -33,7 +34,17 @@ export interface ResearchDocument {
   uploadedAt: string;
 }
 
+export interface ConsentVersion {
+  id: string;
+  version: number;
+  documentName: string;
+  decision: 'approved' | 'corrections-required' | null;
+  observations: string | null;
+  decidedAt: string | null;
+}
+
 export interface StudentSubmission {
+  consent?: ConsentVersion | null;
   id: string;
   studentId: string;
   leaderName: string;

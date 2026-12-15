@@ -9,6 +9,10 @@ import {
 } from "class-validator";
 
 export class CreateCommitteeMemberDto {
+  @IsOptional()
+  @IsIn(["evaluator", "representative"])
+  role?: "evaluator" | "representative";
+
   @IsString()
   @MinLength(2)
   @MaxLength(120)

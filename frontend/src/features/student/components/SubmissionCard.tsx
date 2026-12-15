@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { ConsentCorrection } from './ConsentUpload';
+import { consentService } from '../../../services/consents';
+import { DocumentModal } from '../../../shared/components/DocumentModal';
 import { FileTypeIcon } from '../../../shared/components/common/FileTypeIcon';
 import type { ResearchType, StudentSubmission } from '../../../shared/types/platform.types';
 import { btnClass } from '../../../shared/components/common/ui';
@@ -39,6 +42,7 @@ const STATUS_CONFIG = {
 } as const;
 
 const CLASSIFICATION_LABEL = {
+  'awaiting-consent': 'La estratificación comenzará cuando se apruebe el Anexo 3',
   'awaiting-assignment': 'Esperando asignación de un miembro CEISH',
   'awaiting-first': 'Pendiente de estratificación',
   classified: 'Clasificación de riesgo completada',
@@ -118,6 +122,9 @@ export function SubmissionCard({
   onSubmitCorrections,
   onViewResolution,
 }: Props) {
+  const [viewConsent, setViewConsent] = useState(false);
+  const waitingConsent = submission.classificationStatus === 'awaiting-consent';
+  const correctingConsent = waitingConsent && submission.consent?.decision === 'corrections-required';
   const [open, setOpen] = useState(defaultOpen);
   const [showAllDocs, setShowAllDocs] = useState(false);
   const status = STATUS_CONFIG[submission.status];
@@ -129,6 +136,8 @@ export function SubmissionCard({
   const [strat, grading, resolution] = stagesFrom(submission.classificationStatus, submission.qualificationStatus);
 
   const outcome = (() => {
+    if (correctingConsent) return { label: 'Anexo 3 por corregir', tone: 'text-amber-900' };
+    if (waitingConsent) return { label: 'Anexo 3 en revisión', tone: 'text-slate-900' };
     if (cancelled) return { label: 'Cancelada por administración', tone: 'text-[#b91c1c]' };
     if (closed) return { label: 'Anulada', tone: 'text-[#b91c1c]' };
     if (submission.qualificationStatus === 'approved') return { label: 'Aprobada', tone: 'text-emerald-800' };
@@ -146,7 +155,7 @@ export function SubmissionCard({
         : submission.riskLevel
           ? RISK_LABEL[submission.riskLevel]
           : CLASSIFICATION_LABEL[submission.classificationStatus],
-      state: strat.state,
+      state: waitingConsent ? 'todo' : strat.state,
     },
     {
       name: 'Calificación',
@@ -165,6 +174,14 @@ export function SubmissionCard({
       state: resolution.state,
     },
   ];
+  if (submission.consent) {
+    const approved = submission.consent.decision === 'approved';
+    stations.splice(1, 0, {
+      name: 'Anexo 3',
+      sub: approved ? 'Aprobado' : cancelled ? 'Cerrado' : correctingConsent ? 'Por corregir' : 'En revisión',
+      state: approved ? 'done' : cancelled ? 'blocked' : 'current',
+    });
+  }
   const currentIndex = stations.findIndex((station) => station.state === 'current' || station.state === 'blocked');
   const reachedUntil = currentIndex === -1 ? stations.length - 1 : currentIndex;
   const DOC_PREVIEW = 6;
@@ -211,7 +228,7 @@ export function SubmissionCard({
       </h2>
       {!isLeader && <p className="mt-2 text-[13px] text-slate-500">Liderada por {submission.leaderName}</p>}
 
-      <ol className="m-0 mt-9 grid list-none grid-cols-2 gap-y-8 p-0 lg:grid-cols-4" aria-label="Recorrido de la investigación">
+      <ol className={cn('m-0 mt-9 grid list-none grid-cols-2 gap-y-8 p-0', submission.consent ? 'lg:grid-cols-5' : 'lg:grid-cols-4')} aria-label="Recorrido de la investigación">
         {stations.map((station, i) => (
           <li key={station.name} className="relative min-w-0 pr-3">
             {i < stations.length - 1 && (
@@ -261,6 +278,16 @@ export function SubmissionCard({
                     ? QUALIFICATION_LABEL[submission.qualificationStatus]
                     : CLASSIFICATION_LABEL[submission.classificationStatus]}
             </p>
+            {waitingConsent && isLeader && submission.consent && (
+              <>
+                <button type="button" className="mt-3 text-sm font-medium underline" onClick={() => setViewConsent(true)}>
+                  Ver Anexo 3 · Versión {submission.consent.version}
+                </button>
+                {viewConsent && <DocumentModal {...consentService.document(submission.consent)} onClose={() => setViewConsent(false)} />}
+                {correctingConsent && <ConsentCorrection version={submission.consent}
+                  onSaved={consent => onCollaboratorAdded({ ...submission, consent })} />}
+              </>
+            )}
             {submission.riskLevel && (
               <p className="mt-2 text-[14px] font-medium text-slate-900">Clasificada como: {RISK_LABEL[submission.riskLevel]}</p>
             )}

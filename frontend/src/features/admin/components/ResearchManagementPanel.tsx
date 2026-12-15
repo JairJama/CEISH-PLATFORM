@@ -11,7 +11,7 @@ import { cn } from '../../../utils/cn';
 import { RISK_META, STAGE_META, cycleSummary, formatDate, initials, ROLE_TONE } from '../adminUi';
 
 const PAGE_SIZE = 10;
-const STAGE_ORDER: ResearchStage[] = ['unassigned', 'stratification', 'evaluation', 'approved', 'cancelled', 'expired'];
+const STAGE_ORDER: ResearchStage[] = ['consent', 'unassigned', 'stratification', 'evaluation', 'approved', 'cancelled', 'expired'];
 type SortKey = 'recent' | 'oldest' | 'deadline';
 
 function isStage(value: string | null): value is ResearchStage {
@@ -19,6 +19,7 @@ function isStage(value: string | null): value is ResearchStage {
 }
 
 function responsibleOf(item: AdminResearchItem) {
+  if (item.stage === 'consent') return item.representative_name;
   return item.qualifier_name ?? item.stratifier_name;
 }
 
@@ -29,6 +30,8 @@ function lastActivity(item: AdminResearchItem) {
 
 function stageDetail(item: AdminResearchItem) {
   switch (item.stage) {
+    case 'consent': return !item.representative_name ? 'Esperando representante' :
+      item.consent_versions[0]?.decision === 'corrections-required' ? 'En corrección' : 'En revisión';
     case 'unassigned': return 'Pendiente de asignación';
     case 'stratification': return item.annexes.some((annex) => annex.annexNumber === 23) ? 'Anexo 23 firmado' : 'Anexo 23 pendiente';
     case 'evaluation': return cycleSummary(item.current_cycle) || 'Evaluación por iniciar';
@@ -40,8 +43,8 @@ function stageDetail(item: AdminResearchItem) {
 
 /** Tres tramos: estratificación, evaluación y dictamen. */
 function StageBar({ stage }: { stage: ResearchStage }) {
-  const done = { unassigned: 0, stratification: 0, evaluation: 1, approved: 3, cancelled: 0, expired: 0 }[stage];
-  const current = { unassigned: -1, stratification: 0, evaluation: 1, approved: -1, cancelled: -1, expired: -1 }[stage];
+  const done = { consent: 0, unassigned: 0, stratification: 0, evaluation: 1, approved: 3, cancelled: 0, expired: 0 }[stage];
+  const current = { consent: -1, unassigned: -1, stratification: 0, evaluation: 1, approved: -1, cancelled: -1, expired: -1 }[stage];
   const closed = stage === 'cancelled' || stage === 'expired';
   return (
     <span className="flex gap-[3px]" aria-hidden="true">

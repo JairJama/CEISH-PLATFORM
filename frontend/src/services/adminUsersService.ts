@@ -4,7 +4,7 @@ import type { ResearchStage } from './workflowService';
 import { apiGet, apiRequest } from './http';
 
 /** Papel de la cuenta dentro de una investigación. */
-export type ResearchParticipation = 'principal' | 'collaborator' | 'stratifier' | 'evaluator';
+export type ResearchParticipation = 'representative' | 'principal' | 'collaborator' | 'stratifier' | 'evaluator';
 
 export interface LinkedResearch {
   id: string;
@@ -30,7 +30,7 @@ export interface ManagedUser extends Omit<User, 'role'> {
 const path = '/api/admin/users';
 
 export const adminUsersService = {
-  createCommitteeMember: (data: { name: string; email: string; password: string; affiliation: string; membershipType: 'permanent' | 'temporary'; expectedEndDate?: string }) => apiRequest<ManagedUser>(`${path}/committee-members`, {
+  createCommitteeMember: (data: { role: 'representative' | 'evaluator'; name: string; email: string; password: string; affiliation: string; membershipType: 'permanent' | 'temporary'; expectedEndDate?: string }) => apiRequest<ManagedUser>(`${path}/committee-members`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
   }),
   linkAccounts: (committeeId: string, researcherId: string) => apiRequest<{ message: string }>(`${path}/${committeeId}/identity-link`, {

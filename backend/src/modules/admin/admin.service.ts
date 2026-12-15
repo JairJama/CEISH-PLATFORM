@@ -69,69 +69,83 @@ export class AdminService {
   constructor(private readonly prisma: PrismaService) {}
 
   async getCommitteeDistribution() {
-    const [members, submissions] = await this.prisma.$transaction(
-      [
-        this.prisma.user.findMany({
-          where: {
-            isActive: true,
-            role: { name: { in: CEISH_INTERNAL_ROLES } },
-          },
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            committeeProfile: { select: { membershipType: true } },
-            committeeIdentity: { select: { researcherUserId: true } },
-          },
-          orderBy: { name: "asc" },
-        }),
-        this.prisma.submission.findMany({
-          where: {
-            classificationStatus: { not: "cancelled" },
-            OR: [
-              { qualificationCase: null, status: { not: "reviewed" } },
-              {
-                qualificationCase: {
-                  status: { notIn: ["approved", "cancelled", "expired"] },
+    const [representatives, members, submissions] =
+      await this.prisma.$transaction(
+        [
+          this.prisma.user.findMany({
+            where: { isActive: true, role: { name: "representative" } },
+            select: {
+              id: true,
+              name: true,
+              consentTasks: {
+                where: { classificationStatus: "awaiting-consent" },
+                select: { id: true, title: true, researchCode: true },
+                orderBy: { submittedAt: "asc" },
+              },
+            },
+            orderBy: { name: "asc" },
+          }),
+          this.prisma.user.findMany({
+            where: {
+              isActive: true,
+              role: { name: { in: CEISH_INTERNAL_ROLES } },
+            },
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              committeeProfile: { select: { membershipType: true } },
+              committeeIdentity: { select: { researcherUserId: true } },
+            },
+            orderBy: { name: "asc" },
+          }),
+          this.prisma.submission.findMany({
+            where: {
+              classificationStatus: { not: "cancelled" },
+              OR: [
+                { qualificationCase: null, status: { not: "reviewed" } },
+                {
+                  qualificationCase: {
+                    status: { notIn: ["approved", "cancelled", "expired"] },
+                  },
+                },
+              ],
+            },
+            select: {
+              id: true,
+              researchCode: true,
+              title: true,
+              classificationStatus: true,
+              riskLevel: true,
+              student: {
+                select: {
+                  id: true,
+                  name: true,
+                  studentAssignments: { select: { teacherId: true } },
                 },
               },
-            ],
-          },
-          select: {
-            id: true,
-            researchCode: true,
-            title: true,
-            classificationStatus: true,
-            riskLevel: true,
-            student: {
-              select: {
-                id: true,
-                name: true,
-                studentAssignments: { select: { teacherId: true } },
+              stratification: {
+                where: { decidedAt: null },
+                select: { stratifierId: true, assignedAt: true },
               },
-            },
-            stratification: {
-              where: { decidedAt: null },
-              select: { stratifierId: true, assignedAt: true },
-            },
-            qualificationCase: {
-              select: {
-                qualifierId: true,
-                status: true,
-                currentCycle: true,
-                cycles: {
-                  orderBy: { cycleNumber: "desc" },
-                  take: 1,
-                  select: { correctionDueAt: true },
+              qualificationCase: {
+                select: {
+                  qualifierId: true,
+                  status: true,
+                  currentCycle: true,
+                  cycles: {
+                    orderBy: { cycleNumber: "desc" },
+                    take: 1,
+                    select: { correctionDueAt: true },
+                  },
                 },
               },
             },
-          },
-          orderBy: { submittedAt: "desc" },
-        }),
-      ],
-      { isolationLevel: "RepeatableRead" },
-    );
+            orderBy: { submittedAt: "desc" },
+          }),
+        ],
+        { isolationLevel: "RepeatableRead" },
+      );
 
     const rows = members.map((member) => ({
       ...member,
@@ -177,7 +191,16 @@ export class AdminService {
       }
     }
 
-    return { members: rows, active: submissions.length, evaluating };
+    const consents = submissions.filter(
+      (s) => s.classificationStatus === "awaiting-consent",
+    ).length;
+    return {
+      representatives,
+      consents,
+      members: rows,
+      active: submissions.length,
+      evaluating,
+    };
   }
 
   async listAdminResearch() {
@@ -185,6 +208,18 @@ export class AdminService {
       include: {
         student: true,
         _count: { select: { collaborators: true } },
+        representative: { select: { name: true } },
+        consentVersions: {
+          orderBy: { version: "desc" },
+          select: {
+            id: true,
+            version: true,
+            documentName: true,
+            decision: true,
+            observations: true,
+            decidedAt: true,
+          },
+        },
         stratification: { include: { stratifier: true } },
         qualificationCase: {
           include: {
@@ -229,6 +264,8 @@ export class AdminService {
       return {
         submission_id: s.id,
         stage: researchStage(s.classificationStatus, qualCase?.status),
+        representative_name: s.representative?.name ?? null,
+        consent_versions: s.consentVersions,
         researcher_count: 1 + s._count.collaborators,
         current_cycle: currentCycle
           ? {
@@ -271,6 +308,18 @@ export class AdminService {
           orderBy: { createdAt: "asc" },
         },
         documents: { orderBy: [{ uploadedAt: "asc" }, { id: "asc" }] },
+        representative: { select: { name: true } },
+        consentVersions: {
+          orderBy: { version: "desc" },
+          select: {
+            id: true,
+            version: true,
+            documentName: true,
+            decision: true,
+            observations: true,
+            decidedAt: true,
+          },
+        },
         stratification: { include: { stratifier: true } },
         qualificationCase: {
           include: {
@@ -387,6 +436,8 @@ export class AdminService {
       classification_status: s.classificationStatus,
       risk_level: s.riskLevel,
       stage: researchStage(s.classificationStatus, qualCase?.status),
+      representative_name: s.representative?.name ?? null,
+      consent_versions: s.consentVersions,
       researcher: {
         id: s.student.id,
         name: s.student.name,
@@ -600,6 +651,7 @@ export class AdminService {
 
   async cancelResearch(submissionId: string) {
     await this.prisma.$transaction(async (tx) => {
+      await lockIdentityAssignments(tx);
       await tx.$queryRaw`SELECT id FROM submissions WHERE id = ${submissionId}::uuid FOR UPDATE`;
       const sub = await tx.submission.findUnique({
         where: { id: submissionId },

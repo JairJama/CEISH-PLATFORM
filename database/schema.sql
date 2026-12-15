@@ -18,6 +18,8 @@ CREATE TABLE roles (
 -- ----------------------------------------------------------------------------
 -- users
 -- ----------------------------------------------------------------------------
+INSERT INTO roles (name) VALUES ('representative') ON CONFLICT (name) DO NOTHING;
+
 CREATE TABLE users (
   id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   name       VARCHAR(120) NOT NULL,
@@ -109,9 +111,10 @@ CREATE TABLE submissions (
   reviewed_at   TIMESTAMPTZ,
   grade         NUMERIC(4,2) CHECK (grade >= 0 AND grade <= 10),
   final_comment TEXT,                                -- retroalimentación anónima para el estudiante
+  representative_id UUID REFERENCES users(id) ON DELETE RESTRICT,
   classification_status VARCHAR(30) NOT NULL DEFAULT 'awaiting-assignment'
                     CHECK (classification_status IN (
-                      'awaiting-assignment', 'awaiting-first', 'classified', 'cancelled'
+                      'awaiting-consent', 'awaiting-assignment', 'awaiting-first', 'classified', 'cancelled'
                   )),
   risk_level VARCHAR(30)
                   CHECK (risk_level IN ('no-risk', 'minimal-risk', 'greater-than-minimal')),
@@ -122,10 +125,26 @@ CREATE INDEX idx_submissions_student ON submissions(student_id);
 CREATE INDEX idx_submissions_status  ON submissions(status);
 CREATE INDEX idx_submissions_research_type ON submissions(research_type);
 
--- ----------------------------------------------------------------------------
--- submission_documents
--- Una investigación se presenta como un conjunto de documentos Word.
--- ----------------------------------------------------------------------------
+-- Anexo 3 y carga de los representantes de la comunidad
+CREATE INDEX idx_consent_load ON submissions(representative_id, classification_status);
+
+CREATE TABLE consent_versions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  submission_id UUID NOT NULL REFERENCES submissions(id) ON DELETE CASCADE,
+  version INTEGER NOT NULL CHECK (version > 0),
+  document_name VARCHAR(255) NOT NULL,
+  document_path TEXT NOT NULL UNIQUE,
+  size_bytes INTEGER NOT NULL CHECK (size_bytes BETWEEN 1 AND 15728640),
+  uploaded_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  decision VARCHAR(24) CHECK (decision IN ('approved', 'corrections-required')),
+  observations TEXT,
+  decided_at TIMESTAMPTZ,
+  CHECK ((decision IS NULL) = (decided_at IS NULL)),
+  CHECK (decision <> 'corrections-required' OR length(trim(coalesce(observations, ''))) > 0),
+  UNIQUE (submission_id, version)
+);
+
+-- Documentos del protocolo y versión aprobada del Anexo 3
 CREATE TABLE submission_documents (
   id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   submission_id UUID NOT NULL REFERENCES submissions(id) ON DELETE CASCADE,
@@ -393,4 +412,5 @@ INSERT INTO schema_migrations (filename) VALUES
   ('020-single-stratifier-risk-evaluation.sql'),
   ('021-user-status-column.sql'),
   ('022-committee-profiles.sql'),
-  ('023-account-identity-links.sql');
+  ('023-account-identity-links.sql'),
+  ('024-community-consent.sql');

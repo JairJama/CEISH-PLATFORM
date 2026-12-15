@@ -45,6 +45,7 @@ export function SubmissionPage() {
   const handleQuestionnaireSubmit = async (payload: {
     answers: QuestionnaireAnswers;
     files: File[];
+    annex3?: File;
     title: string;
     comment: string;
   }) => {
@@ -55,6 +56,7 @@ export function SubmissionPage() {
       payload.files,
       payload.comment,
       payload.answers,
+      payload.annex3,
     );
     setSubmissions((current) => [sub, ...current]);
     setCreatedCode(sub.researchCode);
@@ -220,7 +222,7 @@ export function SubmissionPage() {
 
             <ol className="m-0 mt-10 grid w-full list-none grid-cols-1 gap-6 p-0 text-left sm:grid-cols-2 lg:grid-cols-4" aria-label="Cómo funciona el proceso">
               {[
-                ['Envío', 'Completas un cuestionario breve y adjuntas tus documentos Word o PDF.'],
+                ['Envío', 'Completa el cuestionario y adjunta tus documentos. Si hay Anexo 3, un representante de la comunidad lo revisa primero.'],
                 ['Estratificación', 'Un miembro del CEISH clasifica el nivel de riesgo de tu investigación.'],
                 ['Calificación', 'Un consultor externo evalúa el proyecto. Si hay observaciones, tienes 30 días para corregir.'],
                 ['Resolución', 'Recibes la carta de exención o la aprobación definitiva, o la anulación si no procede.'],
@@ -250,7 +252,7 @@ export function SubmissionPage() {
         ) : submissions.length > 0 ? (
           <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-8">
             {submissions
-              .filter((item) => item.qualificationStatus === 'corrections-required' && item.studentId === currentUser.id)
+              .filter((item) => item.studentId === currentUser.id && (item.qualificationStatus === 'corrections-required' || (item.classificationStatus === 'awaiting-consent' && item.consent?.decision === 'corrections-required')))
               .map((item) => (
                 <p
                   key={item.id}
@@ -258,7 +260,7 @@ export function SubmissionPage() {
                   className="rise flex flex-wrap items-baseline gap-x-4 gap-y-1 rounded-xl bg-[#ef3e3a]/6 px-5 py-4 text-[15px] text-slate-900"
                 >
                   <span className="text-[13px] font-medium text-[#b91c1c]">Requiere tu acción</span>
-                  {item.researchCode} · sube el informe de correcciones
+                  {item.researchCode} · {item.classificationStatus === 'awaiting-consent' ? 'corrige el Anexo 3' : 'sube el informe de correcciones'}
                   {item.correctionDueAt ? ` antes del ${new Date(item.correctionDueAt).toLocaleDateString('es-EC', { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}
                 </p>
               ))}
@@ -275,7 +277,7 @@ export function SubmissionPage() {
               <SubmissionCard
                 key={submission.id}
                 index={index}
-                defaultOpen={submission.qualificationStatus === 'corrections-required'}
+                defaultOpen={submission.qualificationStatus === 'corrections-required' || (submission.classificationStatus === 'awaiting-consent' && submission.consent?.decision === 'corrections-required')}
                 submission={submission}
                 isLeader={submission.studentId === currentUser.id}
                 onView={handleView}

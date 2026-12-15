@@ -13,6 +13,7 @@ import { FileTypeIcon } from '../../../shared/components/common/FileTypeIcon';
 import { btnClass, pageLayout, spinnerClass } from '../../../shared/components/common/ui';
 import { isQuestionnaireConflictedMember } from '../../../shared/questionnaire';
 import { cn } from '../../../utils/cn';
+import { consentService } from '../../../services/consents';
 import { RISK_META, STAGE_META, ROLE_TONE, cycleSummary, formatDate, initials } from '../adminUi';
 
 type ViewingDoc = { url: string; downloadUrl: string; name: string; subtitle?: string };
@@ -442,12 +443,28 @@ export function ResearchDetailPage() {
         {notice && <p className="rounded-md border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800" role="status">{notice}</p>}
         {actionError && <p className={pageLayout.alertError} role="alert">{actionError}</p>}
 
+        {research.consent_versions.length > 0 && (
+          <section className="rounded-2xl border border-slate-200 bg-white p-6">
+            <h2 className="font-semibold">Anexo 3 · Consentimiento informado</h2>
+            <p className="mt-1 text-sm text-slate-600">{research.representative_name ?? (closed ? 'Sin representante' : 'En espera de un representante de la comunidad')}</p>
+            {research.consent_versions.map(version => (
+              <div key={version.id} className="mt-4 border-t border-slate-100 pt-3 text-sm">
+                <button className="text-left font-medium underline" onClick={() => setViewingDoc(consentService.document(version))}>
+                  Versión {version.version} · {version.documentName}
+                </button>
+                <span className="ml-3 text-slate-600">{version.decision === 'approved' ? 'Aprobada' : version.decision ? 'Correcciones solicitadas' : closed ? 'Cerrada' : 'Pendiente'}</span>
+                {version.observations && <p className="mt-2 whitespace-pre-wrap break-words">{version.observations}</p>}
+              </div>
+            ))}
+          </section>
+        )}
+
         <ol aria-label="Progreso del trámite" className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-6 md:grid-cols-3">
           <Step number={1} title="Estratificación"
-            state={stratified ? 'done' : closed ? 'closed' : 'current'}
+            state={stratified ? 'done' : closed ? 'closed' : stage === 'consent' ? 'pending' : 'current'}
             detail={stratified
               ? `${formatDate(research.stratifier?.decided_at)} · Anexo 27${research.risk_level ? ` · ${RISK_META[research.risk_level].label.toLowerCase()}` : ''}`
-              : stage === 'unassigned' ? 'Esperando un responsable CEISH' : 'Anexo 23 y Anexo 27 pendientes'} />
+              : stage === 'consent' ? 'Comienza al aprobar el Anexo 3' : stage === 'unassigned' ? 'Esperando un responsable CEISH' : 'Anexo 23 y Anexo 27 pendientes'} />
           <Step number={2} title="Evaluación ética"
             state={stage === 'approved' ? 'done' : stage === 'evaluation' ? 'current' : closed && stratified ? 'closed' : 'pending'}
             detail={stage === 'evaluation' ? cycleSummary(research.current_cycle) || 'Por iniciar'
@@ -578,7 +595,7 @@ export function ResearchDetailPage() {
           </div>
 
           <aside className="flex min-w-0 flex-col gap-5">
-            <ResponsibleCard research={research} members={members} onChanged={refresh} />
+            {research.stage !== 'consent' && <ResponsibleCard research={research} members={members} onChanged={refresh} />}
 
             <section aria-labelledby="questionnaire-card-title" className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5">
               <div className="flex items-center gap-3">

@@ -21,6 +21,7 @@ class CreateReviewDto {
 
 @Controller("reviews")
 @UseGuards(AuthGuard, RolesGuard)
+@Roles("admin", "student", "evaluator")
 export class ReviewsController {
   constructor(
     private readonly reviewsService: ReviewsService,

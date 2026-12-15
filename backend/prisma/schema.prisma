@@ -37,6 +37,7 @@ model User {
   researcherProfile  ResearcherProfile?
   submissions        Submission[]
   collaboratingSubmissions SubmissionCollaborator[]
+  consentTasks Submission[] @relation("CommunityRepresentative")
   stratificationTasks StratificationAssignment[]
   qualificationTasks QualificationCase[]
   reviews            Review[]
@@ -123,6 +124,9 @@ model Submission {
   classificationStatus  String                     @default("awaiting-assignment") @map("classification_status") @db.VarChar(30)
   riskLevel             String?                    @map("risk_level") @db.VarChar(30)
   classifiedAt          DateTime?                  @map("classified_at") @db.Timestamptz
+  representativeId      String?                    @map("representative_id") @db.Uuid
+  representative        User?                      @relation("CommunityRepresentative", fields: [representativeId], references: [id], onDelete: Restrict)
+  consentVersions       ConsentVersion[]
   documents             SubmissionDocument[]
   stratification        StratificationAssignment?
   annexes               ResearchAnnex[]
@@ -130,10 +134,28 @@ model Submission {
   review                Review?
   collaborators         SubmissionCollaborator[]
 
+  @@index([representativeId, classificationStatus], map: "idx_consent_load")
   @@index([studentId], map: "idx_submissions_student")
   @@index([status], map: "idx_submissions_status")
   @@index([researchType], map: "idx_submissions_research_type")
   @@map("submissions")
+}
+
+model ConsentVersion {
+  id           String     @id @default(uuid()) @db.Uuid
+  submissionId String     @map("submission_id") @db.Uuid
+  submission   Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  version      Int
+  documentName String     @map("document_name") @db.VarChar(255)
+  documentPath String     @unique @map("document_path")
+  sizeBytes    Int        @map("size_bytes")
+  uploadedAt   DateTime   @default(now()) @map("uploaded_at") @db.Timestamptz
+  decision     String?    @db.VarChar(24)
+  observations String?
+  decidedAt    DateTime?  @map("decided_at") @db.Timestamptz
+
+  @@unique([submissionId, version])
+  @@map("consent_versions")
 }
 
 model SubmissionCollaborator {

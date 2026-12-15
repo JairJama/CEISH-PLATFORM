@@ -42,6 +42,7 @@ function decodeMultipartFilename(filename: string): string {
 
 @Controller()
 @UseGuards(AuthGuard, RolesGuard)
+@Roles("admin", "student", "evaluator")
 export class StorageController {
   constructor(
     private readonly minioService: MinioService,

@@ -23,6 +23,7 @@ export const LoginPage: React.FC = () => {
       const routes: Record<string, string> = {
         student: '/investigador',
         evaluator: '/evaluador/estratificacion',
+        representative: '/representante',
         admin: '/admin',
       };
       navigate(routes[result.user.role] ?? '/');

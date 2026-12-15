@@ -1,3 +1,4 @@
+import { assignWaitingConsents } from "../../common/committee/representative-selection";
 import {
   BadRequestException,
   ConflictException,
@@ -9,6 +10,7 @@ import {
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import {
+  CEISH_INTERNAL_ROLES,
   normalizeRole,
   type SessionUser,
 } from "../../common/auth/session.util";
@@ -61,7 +63,12 @@ type ResearchSummary = Prisma.SubmissionGetPayload<{
 }>;
 
 /** Papel de la cuenta dentro de una investigación. */
-type Participation = "principal" | "collaborator" | "stratifier" | "evaluator";
+type Participation =
+  | "representative"
+  | "principal"
+  | "collaborator"
+  | "stratifier"
+  | "evaluator";
 
 const managedSelect = {
   ...accountSelect,
@@ -80,6 +87,7 @@ const managedSelect = {
   collaboratingSubmissions: {
     select: { submission: { select: researchSelect } },
   },
+  consentTasks: { select: researchSelect },
   stratificationTasks: { select: { submission: { select: researchSelect } } },
   qualificationTasks: { select: { submission: { select: researchSelect } } },
 } satisfies Prisma.UserSelect;
@@ -96,6 +104,7 @@ function managedAccount(account: ManagedAccount) {
     if (!linked.has(research.id) || role === "evaluator")
       linked.set(research.id, { research, role });
   };
+  account.consentTasks.forEach((research) => link(research, "representative"));
   account.submissions.forEach((research) => link(research, "principal"));
   account.collaboratingSubmissions.forEach(({ submission }) =>
     link(submission, "collaborator"),
@@ -161,6 +170,7 @@ export class UsersService {
     const password = await hashPassword(dto.password);
     try {
       return await this.prisma.$transaction(async (tx) => {
+        if (dto.role === "representative") await lockIdentityAssignments(tx);
         await lockRegistrationEmail(tx, email);
         if (
           (await tx.user.findUnique({ where: { email } })) ||
@@ -173,15 +183,10 @@ export class UsersService {
         const role = await tx.role.findFirst({
           where: {
             name: {
-              in: [
-                "evaluator",
-                "teacher",
-                "member",
-                "miembro",
-                "ceish",
-                "ceish_member",
-                "miembro_ceish",
-              ],
+              in:
+                dto.role === "representative"
+                  ? ["representative"]
+                  : CEISH_INTERNAL_ROLES,
             },
           },
           orderBy: { name: "asc" },
@@ -206,6 +211,15 @@ export class UsersService {
           },
           select: managedSelect,
         });
+        if (dto.role === "representative") {
+          await assignWaitingConsents(tx);
+          return managedAccount(
+            await tx.user.findUniqueOrThrow({
+              where: { id: account.id },
+              select: managedSelect,
+            }),
+          );
+        }
         return managedAccount(account);
       });
     } catch (error) {
@@ -343,6 +357,7 @@ export class UsersService {
   /** Desactiva o reactiva el acceso de una cuenta; sus investigaciones y documentos se conservan. */
   async setAccountActive(id: string, active: boolean, admin: SessionUser) {
     return this.prisma.$transaction(async (tx) => {
+      await lockIdentityAssignments(tx);
       await lockAccounts(tx, [admin.id, id], "update");
       const actor = await tx.user.findUnique({
         where: { id: admin.id },
@@ -373,15 +388,34 @@ export class UsersService {
         await this.requireNoPendingEvaluatorWork(tx, id);
       }
 
-      return managedAccount(
-        await tx.user.update({
-          where: { id },
-          data: {
-            isActive: active,
-            // Reactivar también recupera cuentas dadas de baja con la versión anterior.
-            status: active ? "active" : undefined,
-            authSessionVersion: { increment: 1 },
+      const representative = account.role.name === "representative";
+      if (
+        !active &&
+        representative &&
+        (await tx.submission.count({
+          where: {
+            representativeId: id,
+            classificationStatus: "awaiting-consent",
           },
+        }))
+      ) {
+        throw new ConflictException(
+          "El representante todavía tiene anexos pendientes de revisión o corrección.",
+        );
+      }
+      await tx.user.update({
+        where: { id },
+        data: {
+          isActive: active,
+          // Reactivar también recupera cuentas dadas de baja con la versión anterior.
+          status: active ? "active" : undefined,
+          authSessionVersion: { increment: 1 },
+        },
+      });
+      if (active && representative) await assignWaitingConsents(tx);
+      return managedAccount(
+        await tx.user.findUniqueOrThrow({
+          where: { id },
           select: managedSelect,
         }),
       );

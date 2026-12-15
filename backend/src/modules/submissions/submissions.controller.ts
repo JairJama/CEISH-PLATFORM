@@ -11,7 +11,11 @@ import {
   Post,
   Query,
   UseGuards,
+  UseInterceptors,
+  UploadedFile,
 } from "@nestjs/common";
+import { FileInterceptor } from "@nestjs/platform-express";
+import { consentUploadOptions } from "./consent";
 import { SubmissionsService } from "./submissions.service";
 import { AuthGuard, RolesGuard } from "../../common/guards";
 import { CurrentUser, Roles } from "../../common/decorators";
@@ -32,6 +36,7 @@ class CreateSubmissionBodyDto {
 
 @Controller("submissions")
 @UseGuards(AuthGuard, RolesGuard)
+@Roles("admin", "student", "evaluator")
 export class SubmissionsController {
   constructor(private readonly submissionsService: SubmissionsService) {}
 
@@ -65,13 +70,23 @@ export class SubmissionsController {
   @Post()
   @Roles("student")
   @HttpCode(HttpStatus.CREATED)
+  @UseInterceptors(FileInterceptor("annex3", consentUploadOptions))
   async createSubmission(
     @CurrentUser() user: SessionUser,
-    @Body() body: CreateSubmissionBodyDto,
+    @Body() input: CreateSubmissionBodyDto & { payload?: string },
+    @UploadedFile() file?: Express.Multer.File,
   ) {
+    let body: CreateSubmissionBodyDto;
+    try {
+      body =
+        typeof input?.payload === "string" ? JSON.parse(input.payload) : input;
+    } catch {
+      throw new BadRequestException("Solicitud de investigación inválida");
+    }
     if (
-      !body.researchType ||
-      !body.title ||
+      !body?.researchType ||
+      typeof body.title !== "string" ||
+      !body.title.trim() ||
       !body.questionnaire ||
       !body.documents ||
       !body.documents.length
@@ -80,14 +95,17 @@ export class SubmissionsController {
         "El tipo, título, cuestionario y documentos de la investigación son requeridos",
       );
     }
-    return this.submissionsService.createSubmission({
-      studentId: user.id,
-      researchType: body.researchType,
-      title: body.title,
-      comment: body.comment,
-      questionnaire: body.questionnaire,
-      documents: body.documents,
-    });
+    return this.submissionsService.createSubmission(
+      {
+        studentId: user.id,
+        researchType: body.researchType,
+        title: body.title,
+        comment: body.comment,
+        questionnaire: body.questionnaire,
+        documents: body.documents,
+      },
+      file,
+    );
   }
 
   @Get("check-cedulas")

@@ -100,8 +100,12 @@ const ADMIN_NAV: NavItem[] = [
   },
 ];
 
-const ROLE_NAV = { student: STUDENT_NAV, evaluator: EVALUATOR_NAV, admin: ADMIN_NAV };
-const ROLE_LABEL = { student: 'Investigador', evaluator: 'Miembro CEISH', admin: 'Administrador' };
+const REPRESENTATIVE_NAV: NavItem[] = [
+  { to: '/representante', label: 'Consentimientos', icon: STUDENT_NAV[0].icon },
+];
+
+const ROLE_NAV = { representative: REPRESENTATIVE_NAV, student: STUDENT_NAV, evaluator: EVALUATOR_NAV, admin: ADMIN_NAV };
+const ROLE_LABEL = { representative: 'Representante de la comunidad', student: 'Investigador', evaluator: 'Miembro CEISH', admin: 'Administrador' };
 
 export function AppShell() {
   const { currentUser, isRestored, logout } = useAuthStore();

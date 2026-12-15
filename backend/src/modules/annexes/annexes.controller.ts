@@ -15,11 +15,12 @@ import { MinioService } from "../../common/minio/minio.service";
 import { streamMinioDocument } from "../../common/minio/document-stream.util";
 import { AnnexDocumentService } from "../../common/annexes/annex-document.service";
 import { AuthGuard, RolesGuard } from "../../common/guards";
-import { CurrentUser } from "../../common/decorators";
+import { CurrentUser, Roles } from "../../common/decorators";
 import type { SessionUser } from "../../common/auth/session.util";
 
 @Controller("annexes")
 @UseGuards(AuthGuard, RolesGuard)
+@Roles("admin", "student", "evaluator")
 export class AnnexesController {
   constructor(
     private readonly prisma: PrismaService,

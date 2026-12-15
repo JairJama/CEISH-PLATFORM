@@ -5,6 +5,8 @@ import AuthLayout from '../../features/auth/AuthLayout';
 import { LoginPage } from '../../features/auth/LoginPage';
 import { RegistrationPage } from '../../features/auth/RegistrationPage';
 import { AppShell } from '../../shared/components/AppShell';
+import { ConsentDashboard } from '../../features/representative/ConsentDashboard';
+import type { UserRole } from '../../shared/types/platform.types';
 import { SubmissionPage } from '../../features/student/SubmissionPage';
 import { EvaluatorDashboard } from '../../features/evaluator/EvaluatorDashboard';
 import { ReviewPage } from '../../features/evaluator/components/ReviewPage';
@@ -22,12 +24,13 @@ function RootRedirect() {
   const isRestored = useAuthStore((s) => s.isRestored);
   if (!isRestored) return null;
   if (!currentUser) return <Navigate to="/login" replace />;
+  if (currentUser.role === 'representative') return <Navigate to="/representante" replace />;
   if (currentUser.role === 'student') return <Navigate to="/investigador" replace />;
   if (currentUser.role === 'evaluator') return <Navigate to="/evaluador/estratificacion" replace />;
   return <Navigate to="/admin" replace />;
 }
 
-function RequireRole({ role, children }: { role: 'student' | 'evaluator' | 'admin'; children: ReactNode }) {
+function RequireRole({ role, children }: { role: UserRole; children: ReactNode }) {
   const currentUser = useAuthStore((s) => s.currentUser);
   const isRestored = useAuthStore((s) => s.isRestored);
   if (!isRestored) return null;
@@ -51,6 +54,7 @@ export function AppRouter() {
 
         {/* Dashboard routes wrapped in AppShell */}
         <Route element={<AppShell />}>
+          <Route path="/representante" element={<RequireRole role="representative"><ConsentDashboard /></RequireRole>} />
           <Route path="/investigador" element={<RequireRole role="student"><SubmissionPage /></RequireRole>} />
           <Route path="/evaluador" element={<RequireRole role="evaluator"><EvaluatorDashboard /></RequireRole>} />
           <Route path="/evaluador/estratificacion" element={<RequireRole role="evaluator"><StratificationDashboard /></RequireRole>} />

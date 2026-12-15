@@ -41,6 +41,7 @@ interface SubmissionDTO {
   comment: string; status: string; submitted_at: string;
   collaborators?: Array<{ cedula: string; name: string | null }>;
   reviewed_at: string | null; grade: number | null; final_comment: string | null;
+  consent?: StudentSubmission['consent'];
   classification_status: StudentSubmission['classificationStatus'];
   risk_level: StudentSubmission['riskLevel'] | null;
   classified_at: string | null;
@@ -122,6 +123,7 @@ function mapSubmission(d: SubmissionDTO): StudentSubmission {
     reviewedAt: d.reviewed_at ?? undefined,
     grade: num(d.grade),
     finalComment: d.final_comment || undefined,
+    consent: d.consent,
     classificationStatus: d.classification_status,
     riskLevel: d.risk_level ?? undefined,
     classifiedAt: d.classified_at ?? undefined,
@@ -242,10 +244,16 @@ export const platformService = {
       sizeBytes: number;
     }>,
     questionnaire: QuestionnaireAnswers,
+    annex3?: File,
   ): Promise<StudentSubmission> {
-    const data = await apiSend<SubmissionDTO>('POST', '/api/submissions', {
-      studentId, researchType, title, comment, documents, questionnaire,
-    });
+    const payload = { studentId, researchType, title, comment, documents, questionnaire };
+    if (annex3) {
+      const body = new FormData();
+      body.append('payload', JSON.stringify(payload));
+      body.append('annex3', annex3);
+      return mapSubmission(await apiRequest<SubmissionDTO>('/api/submissions', { method: 'POST', body }));
+    }
+    const data = await apiSend<SubmissionDTO>('POST', '/api/submissions', payload);
     return mapSubmission(data);
   },
 

@@ -13,6 +13,7 @@ const inputBaseClass =
   'w-full mt-3.5 px-3 py-2.5 border border-slate-300 rounded-[7px] bg-white text-slate-900 text-[13px] outline-none transition focus:border-[#ef3e3a] focus:ring-3 focus:ring-[#ef3e3a]/15 placeholder:text-slate-400';
 
 interface Props {
+  children?: React.ReactNode;
   question: QuestionnaireQuestion;
   displayNumber: number;
   isInvalid: boolean;
@@ -32,6 +33,7 @@ interface Props {
 
 function QuestionnaireQuestionCardImpl({
   question,
+  children,
   displayNumber,
   isInvalid,
   value,
@@ -247,6 +249,7 @@ function QuestionnaireQuestionCardImpl({
       )}
 
       {isInvalid && <p className="mt-2.5 text-[#d92f2c] text-[11px] font-medium">Esta pregunta es obligatoria.</p>}
+      {children}
     </li>
   );
 }

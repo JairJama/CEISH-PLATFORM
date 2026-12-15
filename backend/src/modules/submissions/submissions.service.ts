@@ -11,7 +11,9 @@ import { PrismaService } from "../../common/prisma/prisma.service";
 import { MinioService } from "../../common/minio/minio.service";
 import { lockAccounts } from "../../common/auth/account-locks";
 import { lockIdentityAssignments } from "../../common/committee/identity-conflict";
-import { pickCeishMember } from "../../common/committee/member-selection";
+import { assignWaitingConsents } from "../../common/committee/representative-selection";
+import { startStratification } from "./start-stratification";
+import { requiresConsent, saveConsent, latestConsent } from "./consent";
 import type { QuestionnaireAnswers } from "../../common/questionnaire/conflicts";
 import {
   isValidCedula,
@@ -47,8 +49,7 @@ function validateQuestionnaire(
       "El cuestionario de la investigación es requerido",
     );
   }
-  // Las preguntas y cuáles son obligatorias las define el cuestionario del
-  // frontend; aquí solo se valida la forma de lo recibido, sin lista fija.
+  // Validación general. La regla específica de q66 se comprueba al crear la solicitud.
   const answers = value as Record<string, unknown>;
   for (const [id, answer] of Object.entries(answers)) {
     if (answerItems(answer).length === 0 && answer != null && answer !== "") {
@@ -145,6 +146,7 @@ export class SubmissionsService {
       grade: sub.grade ? Number(sub.grade) : null,
       final_comment: sub.finalComment,
       classification_status: sub.classificationStatus,
+      consent: sub.consentVersions?.[0] ?? null,
       risk_level: sub.riskLevel,
       classified_at: sub.classifiedAt,
       qualification_id: sub.qualificationCase?.id ?? null,
@@ -182,6 +184,7 @@ export class SubmissionsService {
           include: { user: { select: { name: true } } },
           orderBy: { createdAt: "asc" as const },
         },
+        consentVersions: latestConsent,
         documents: { orderBy: [{ uploadedAt: "asc" }, { id: "asc" }] },
         qualificationCase: { include: { cycles: true } },
         annexes: {
@@ -206,6 +209,7 @@ export class SubmissionsService {
             include: { user: { select: { name: true } } },
             orderBy: { createdAt: "asc" as const },
           },
+          consentVersions: latestConsent,
           documents: { orderBy: [{ uploadedAt: "asc" }, { id: "asc" }] },
           qualificationCase: { include: { cycles: true } },
           annexes: {
@@ -225,6 +229,7 @@ export class SubmissionsService {
           include: { user: { select: { name: true } } },
           orderBy: { createdAt: "asc" as const },
         },
+        consentVersions: latestConsent,
         documents: { orderBy: [{ uploadedAt: "asc" }, { id: "asc" }] },
         qualificationCase: { include: { cycles: true } },
         annexes: {
@@ -244,13 +249,17 @@ export class SubmissionsService {
     const studentIds = assignments.map((a) => a.studentId);
 
     const list = await this.prisma.submission.findMany({
-      where: { studentId: { in: studentIds } },
+      where: {
+        studentId: { in: studentIds },
+        classificationStatus: { not: "awaiting-consent" },
+      },
       include: {
         student: true,
         collaborators: {
           include: { user: { select: { name: true } } },
           orderBy: { createdAt: "asc" as const },
         },
+        consentVersions: latestConsent,
         documents: { orderBy: [{ uploadedAt: "asc" }, { id: "asc" }] },
         qualificationCase: { include: { cycles: true } },
         annexes: {
@@ -271,6 +280,7 @@ export class SubmissionsService {
           include: { user: { select: { name: true } } },
           orderBy: { createdAt: "asc" as const },
         },
+        consentVersions: latestConsent,
         documents: { orderBy: [{ uploadedAt: "asc" }, { id: "asc" }] },
         qualificationCase: { include: { cycles: true } },
         annexes: {
@@ -281,22 +291,48 @@ export class SubmissionsService {
     return this.mapSubmission(sub);
   }
 
-  async createSubmission(input: CreateSubmissionDto) {
+  async createSubmission(
+    input: CreateSubmissionDto,
+    file?: Express.Multer.File,
+  ) {
     if (!RESEARCH_TYPES.includes(input.researchType)) {
       throw new BadRequestException("El tipo de investigación no es válido");
     }
-    if (input.documents.length === 0) {
+    if (!Array.isArray(input.documents) || input.documents.length === 0) {
       throw new BadRequestException(
         "Debes adjuntar al menos un documento para crear la investigación",
       );
     }
     validateQuestionnaire(input.questionnaire);
     const primaryDocument = input.documents[0];
-    if (!primaryDocument) {
-      throw new BadRequestException("Se requiere al menos un documento");
+    if (
+      input.documents.some(
+        (d) =>
+          !d ||
+          typeof d.documentPath !== "string" ||
+          !/^documents\/[a-f0-9-]{36}\.(docx?|pdf)$/i.test(d.documentPath) ||
+          !Number.isInteger(d.sizeBytes) ||
+          d.sizeBytes <= 0 ||
+          d.sizeBytes > 15728640 ||
+          typeof d.documentName !== "string" ||
+          !d.documentName.trim() ||
+          typeof d.mimeType !== "string",
+      )
+    ) {
+      throw new BadRequestException(
+        "Revisa los archivos adjuntos del protocolo y vuelve a subirlos",
+      );
     }
 
-    return this.prisma
+    if (requiresConsent(input.questionnaire) !== !!file) {
+      throw new BadRequestException(
+        file
+          ? "La respuesta no corresponde a un Anexo 3"
+          : "Adjunta el Anexo 3 de consentimiento informado",
+      );
+    }
+    const consent = file ? await saveConsent(this.minioService, file) : null;
+    const id = await this.prisma
       .$transaction(async (tx) => {
         await lockIdentityAssignments(tx);
         await lockAccounts(tx, [input.studentId], "share");
@@ -330,7 +366,9 @@ export class SubmissionsService {
                 documentPath: primaryDocument.documentPath,
                 comment: input.comment ?? "",
                 status: "submitted",
-                classificationStatus: "awaiting-assignment",
+                classificationStatus: consent
+                  ? "awaiting-consent"
+                  : "awaiting-assignment",
               },
             });
             break;
@@ -412,25 +450,30 @@ export class SubmissionsService {
           },
         });
 
-        // Asignar el miembro CEISH con menor carga activa, descartando a los
-        // señalados en la pregunta 2 del cuestionario.
-        const stratifierId = await pickCeishMember(tx, {
-          questionnaire: input.questionnaire,
-          submissionId: createdSubmission.id,
-        });
-        if (stratifierId) {
-          await tx.stratificationAssignment.create({
-            data: { submissionId: createdSubmission.id, stratifierId },
+        if (consent) {
+          await tx.consentVersion.create({
+            data: {
+              submissionId: createdSubmission.id,
+              version: 1,
+              ...consent,
+            },
           });
-          await tx.submission.update({
-            where: { id: createdSubmission.id },
-            data: { classificationStatus: "awaiting-first" },
-          });
+          await assignWaitingConsents(tx);
+        } else {
+          await startStratification(
+            tx,
+            createdSubmission.id,
+            input.questionnaire,
+          );
         }
 
         return createdSubmission.id;
       })
-      .then((id) => this.getSubmissionById(id));
+      .catch(async (error) => {
+        if (consent) await this.minioService.removeObject(consent.documentPath);
+        throw error;
+      });
+    return this.getSubmissionById(id);
   }
 
   /** El líder agrega a un investigador con cuenta registrada tras el envío. */
@@ -546,6 +589,8 @@ export class SubmissionsService {
       return !!collaboration;
     }
 
+    if (role !== "evaluator" || sub.classificationStatus === "awaiting-consent")
+      return false;
     // Evaluator
     const hasReviewAssignment = await this.prisma.assignment.findFirst({
       where: {

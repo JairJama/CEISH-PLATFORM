@@ -218,7 +218,7 @@ export interface CommitteeResearch {
 }
 
 /** Etapa del trámite calculada en el servidor. */
-export type ResearchStage = 'unassigned' | 'stratification' | 'evaluation' | 'approved' | 'cancelled' | 'expired';
+export type ResearchStage = 'consent' | 'unassigned' | 'stratification' | 'evaluation' | 'approved' | 'cancelled' | 'expired';
 
 export interface ResearchCycleSummary {
   number: number;
@@ -228,6 +228,12 @@ export interface ResearchCycleSummary {
 }
 
 export interface CommitteeDistribution {
+  consents: number;
+  representatives: Array<{
+    id: string;
+    name: string;
+    consentTasks: Array<{ id: string; researchCode: string; title: string }>;
+  }>;
   members: Array<{
     id: string;
     name: string;
@@ -244,6 +250,8 @@ export interface CommitteeDistribution {
 export interface AdminResearchItem {
   submission_id: string;
   stage: ResearchStage;
+  representative_name: string | null;
+  consent_versions: import('../shared/types/platform.types').ConsentVersion[];
   researcher_count: number;
   current_cycle: ResearchCycleSummary | null;
   research_code: string;
@@ -299,6 +307,8 @@ export interface AdminResearchDetail {
   classification_status: string;
   risk_level: RiskLevel | null;
   stage: ResearchStage;
+  representative_name: string | null;
+  consent_versions: import('../shared/types/platform.types').ConsentVersion[];
   researcher: { id: string; name: string; email: string; cedula: string | null };
   collaborators: Array<{ user_id: string | null; cedula: string; name: string | null; email: string | null }>;
   stratifier: { id: string; name: string; email: string; assigned_at: string; decided_at: string | null } | null;

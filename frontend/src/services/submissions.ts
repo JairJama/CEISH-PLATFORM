@@ -33,6 +33,7 @@ export const submissionsService = {
     files: File[],
     comment: string,
     questionnaire: QuestionnaireAnswers,
+    annex3?: File,
   ): Promise<StudentSubmission> {
     const uploaded = await Promise.all(files.map((file) => storageService.uploadDocument(file)));
     const documents = uploaded.map((document) => ({
@@ -41,7 +42,7 @@ export const submissionsService = {
       mimeType: document.mimeType,
       sizeBytes: document.size,
     }));
-    return platformService.createSubmission(studentId, researchType, title, comment, documents, questionnaire);
+    return platformService.createSubmission(studentId, researchType, title, comment, documents, questionnaire, annex3);
   },
 
   /** El líder agrega a un investigador con cuenta registrada. */

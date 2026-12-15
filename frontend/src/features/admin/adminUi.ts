@@ -2,6 +2,7 @@ import type { ResearchStage, RiskLevel } from '../../services/workflowService';
 
 /** Etiqueta y colores de cada etapa del trámite en las vistas de administración. */
 export const STAGE_META: Record<ResearchStage, { label: string; dot: string; chip: string }> = {
+  consent: { label: 'Anexo 3', dot: 'bg-sky-500', chip: 'bg-sky-50 text-sky-800' },
   unassigned: { label: 'Sin responsable', dot: 'bg-[#ef3e3a]', chip: 'bg-red-50 text-red-800' },
   stratification: { label: 'Estratificación', dot: 'bg-indigo-500', chip: 'bg-indigo-50 text-indigo-800' },
   evaluation: { label: 'Evaluación ética', dot: 'bg-amber-500', chip: 'bg-amber-50 text-amber-800' },
@@ -23,6 +24,7 @@ export function initials(name: string) {
 
 /** Un color de avatar por rol: investigadores, miembros CEISH y administradores. */
 export const ROLE_TONE = {
+  representative: 'bg-amber-100 text-amber-800',
   student: 'bg-sky-100 text-sky-800',
   evaluator: 'bg-emerald-100 text-emerald-800',
   admin: 'bg-red-100 text-red-800',

@@ -14,6 +14,7 @@ import {
 import { btnClass } from '../../../shared/components/common/ui';
 import { cn } from '../../../utils/cn';
 import { submissionsService } from '../../../services/submissions';
+import { ConsentUpload } from './ConsentUpload';
 import { ResearchUploadFields } from './ResearchUploadFields';
 import { QuestionnaireQuestionCard } from './QuestionnaireQuestionCard';
 
@@ -22,6 +23,7 @@ interface Props {
   onSubmit: (payload: {
     answers: QuestionnaireAnswers;
     files: File[];
+    annex3?: File;
     title: string;
     comment: string;
   }) => Promise<void>;
@@ -155,6 +157,10 @@ function buildAnswers(
 
 export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
   const [answers, setAnswers] = useState<QuestionnaireAnswers>({});
+  const [annex3, setAnnex3] = useState<File>();
+  const needsConsent = Array.isArray(answers.q66) && (answers.q66.some(value => value !== 'Otras' && value !== 'NO APLICA') ||
+    /\b(?:consentimiento|asentimiento)\b/i.test(String(answers.q66_other ?? '')));
+  if (!needsConsent && annex3) setAnnex3(undefined);
   const [files, setFiles] = useState<File[]>([]);
   const [comment, setComment] = useState('');
   const [invalidIds, setInvalidIds] = useState<string[]>([]);
@@ -170,7 +176,7 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
     () => questionnaireQuestions.filter((question) => isQuestionVisible(question, answers)),
     [answers],
   );
-  const answeredCount = visibleQuestions.filter((question) => !questionHasError(question, answers)).length;
+  const answeredCount = visibleQuestions.filter((question) => !questionHasError(question, answers) && !(question.id === 'q66' && needsConsent && !annex3)).length;
   const progress = visibleQuestions.length > 0
     ? Math.round((answeredCount / visibleQuestions.length) * 100)
     : 0;
@@ -288,7 +294,7 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
 
   const handleSubmit = async () => {
     const invalid = visibleQuestions
-      .filter((question) => questionHasError(question, answers))
+      .filter((question) => questionHasError(question, answers) || (question.id === 'q66' && needsConsent && !annex3))
       .map((question) => question.id);
     const missingFiles = files.length === 0;
 
@@ -338,6 +344,7 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
       await onSubmit({
         answers: buildAnswers(visibleQuestions, answers),
         files,
+        annex3: needsConsent ? annex3 : undefined,
         // El título de la investigación es la respuesta "título de su protocolo".
         title: String(answers.q22 ?? '').trim(),
         comment: comment.trim(),
@@ -450,7 +457,15 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
                   onRemoveCard={removeCard}
                   onSampleSizeChange={setAnswer}
                   onToggleCollaboratorsNone={toggleCollaboratorsNone}
-                />
+                >
+                  {question.id === 'q66' && needsConsent && (
+                    <ConsentUpload file={annex3} disabled={submitting} invalid={invalidIds.includes('q66')} onChange={file => {
+                      setAnnex3(file);
+                      if (file) setInvalidIds(ids => ids.filter(id => id !== 'q66'));
+                      setError(null);
+                    }} />
+                  )}
+                </QuestionnaireQuestionCard>
               ))}
             </ol>
 
@@ -473,7 +488,7 @@ export function QuestionnaireModal({ onCancel, onSubmit }: Props) {
                     Documentos de la investigación
                   </h3>
                   <p className="m-0 mt-1 text-slate-500 text-[11px]">
-                    Este es el último paso: adjunta el protocolo y todos los documentos Word o PDF que formen parte de tu investigación.
+                    Este es el último paso: adjunta el protocolo y los demás documentos Word o PDF. No repitas el Anexo 3 en esta sección.
                   </p>
                 </div>
               </div>

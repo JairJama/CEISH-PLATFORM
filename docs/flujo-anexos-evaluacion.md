@@ -21,9 +21,19 @@ Regla funcional vigente para el documento que cierra un caso aprobado:
 - **Riesgo mínimo** o **riesgo mayor al mínimo** → Anexo 13 (carta de aprobación definitiva).
 - Cualquier anulación (por decisión del evaluador o por vencimiento del plazo) → Anexo 13 con la variante correspondiente.
 
+## Revisión previa del Anexo 3
+
+En la pregunta sobre autonomía del participante (`q66`) se adjunta un solo Anexo 3 en PDF o Word de hasta 15 MB cuando se selecciona consentimiento o asentimiento informado. Si hay varios instrumentos se combinan en el mismo archivo. «No aplica» es excluyente. El documento lo aporta el investigador y cada versión se conserva en `consent_versions`. Las investigaciones anteriores no se reclasifican.
+
+- Administración crea cuentas de **representante de la comunidad** desde Usuarios → Crear miembro CEISH. En el panel de control se muestra su carga por separado.
+- Al recibir el anexo, la investigación pasa a `awaiting-consent`. El servidor elige al representante activo con menos expedientes en esa etapa, excluye a los señalados en `q4` y sortea los empates. Sin candidatos, la solicitud espera hasta que se cree o reactive una cuenta elegible.
+- El representante solo consulta los consentimientos que tiene a cargo. Para solicitar correcciones debe indicar observaciones. Solo el investigador principal puede reemplazar ese anexo. El caso conserva el mismo representante y cuenta para su carga mientras espera la corrección.
+- La aprobación incorpora la versión aprobada al expediente y habilita la asignación de estratificación. Aprobar, corregir o cancelar una versión ya superada no puede reabrir el caso. Los casos cerrados dejan de contar para la carga.
+- Sin Anexo 3, la investigación va directamente a la etapa 1.
+
 ## Etapa 1 · Estratificación
 
-Cada investigación tiene **exactamente un estratificador**. Al registrarla se le asigna el miembro CEISH con menor carga activa (al azar entre empatados) y se crea el borrador del Anexo 11. Nunca se asigna a un miembro señalado en la pregunta 2 del cuestionario (`q4`), ni a uno que ya declaró conflicto en ese expediente.
+Cada investigación tiene **exactamente un estratificador**. El borrador del Anexo 11 se crea al registrar la investigación. Al iniciar la estratificación se asigna el miembro CEISH con menor carga activa (al azar entre empatados). Nunca se asigna a un miembro señalado en la pregunta 2 del cuestionario (`q4`), ni a uno que ya declaró conflicto en ese expediente.
 
 1. El estratificador firma su Anexo 23. Con conflicto, el expediente pasa a otro miembro elegible —la misma fila de `stratification_assignments` cambia de `stratifier_id`— y el reemplazo firma su propio Anexo 23. Sin conflicto, se habilita el Anexo 27.
 2. El Anexo 27 fija la categoría de riesgo. **Las tres categorías siguen el mismo flujo**: al emitirlo la investigación queda clasificada (`submissions.risk_level`) y pasa a la etapa de evaluación.

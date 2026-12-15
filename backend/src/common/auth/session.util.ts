@@ -14,7 +14,12 @@ const DEVELOPMENT_SESSION_SECRET =
 export const COOKIE_NAME = "ceish_session";
 export const MAX_AGE_SECONDS = 60 * 60 * 8; // 8 horas
 
-export const USER_ROLES = ["student", "evaluator", "admin"] as const;
+export const USER_ROLES = [
+  "student",
+  "evaluator",
+  "representative",
+  "admin",
+] as const;
 export type UserRole = (typeof USER_ROLES)[number];
 
 export const CEISH_INTERNAL_ROLES = [
@@ -42,7 +47,12 @@ export function normalizeRole(role: unknown): UserRole | null {
           .toLowerCase()
           .replace(/[\s-]+/g, "_")
       : "";
-  if (normalized === "student" || normalized === "admin") return normalized;
+  if (
+    normalized === "student" ||
+    normalized === "representative" ||
+    normalized === "admin"
+  )
+    return normalized;
   return CEISH_INTERNAL_ROLES.includes(normalized) ? "evaluator" : null;
 }
 

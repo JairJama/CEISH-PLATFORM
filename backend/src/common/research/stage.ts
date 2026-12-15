@@ -1,5 +1,6 @@
 /** Etapa del trámite que la UI de administración muestra para una investigación. */
 export type ResearchStage =
+  | "consent"
   | "unassigned"
   | "stratification"
   | "evaluation"
@@ -18,6 +19,7 @@ export function researchStage(
     return "cancelled";
   if (qualificationStatus === "expired") return "expired";
   if (qualificationStatus === "approved") return "approved";
+  if (classificationStatus === "awaiting-consent") return "consent";
   if (classificationStatus === "awaiting-assignment") return "unassigned";
   if (classificationStatus === "awaiting-first") return "stratification";
   return "evaluation";

@@ -6,7 +6,7 @@ export interface AuthUser {
   id: string;
   name: string;
   email: string;
-  role: 'student' | 'evaluator' | 'admin';
+  role: import('../shared/types/platform.types').UserRole;
 }
 
 export interface LoginResult {
