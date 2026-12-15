@@ -1,3 +1,5 @@
+import { CurriculumDialog } from './CurriculumDialog';
+import { CurriculumStatusBadge } from '../../profile/CurriculumStatusBadge';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -63,6 +65,7 @@ function UserDetail({ user, self, onChanged, users, onLinksChanged }: {
   self: boolean;
   onChanged: (updated: ManagedUser, message: string) => void;
 }) {
+  const [showCV, setShowCV] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [researcherId, setResearcherId] = useState('');
   const [researcherSearch, setResearcherSearch] = useState('');
@@ -142,9 +145,23 @@ function UserDetail({ user, self, onChanged, users, onLinksChanged }: {
         </dl>
       </div>
 
+      {user.curriculum_status && (
+        <section className="border-b border-slate-100 p-5">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold">Hoja de vida</h3>
+            <CurriculumStatusBadge status={user.curriculum_status} />
+          </div>
+          {user.curriculum_status !== 'empty' && (
+            <button className={btnClass('outline', 'mt-3')} type="button" onClick={() => setShowCV(true)}>Ver hoja de vida</button>
+          )}
+          {showCV && <CurriculumDialog id={user.id} onClose={() => setShowCV(false)} />}
+        </section>
+      )}
+
       {user.role === 'evaluator' && (
         <section className="flex flex-col gap-2 border-b border-slate-100 p-5" aria-label="Cuenta de investigador vinculada">
           <h3 className="text-sm font-semibold">Cuenta de investigador vinculada</h3>
+          <p className="text-xs leading-relaxed text-slate-600">Las cuentas vinculadas comparten la hoja de vida. Si ambas tienen una, se usa la del investigador y se conserva la otra para cuando se desvinculen.</p>
           {user.linked_account ? <>
             <p className="text-sm">{user.linked_account.name} · {user.linked_account.email}</p>
             <button type="button" disabled={saving} className={btnClass('outline')} onClick={() => void changeLink(true)}>Desvincular cuentas</button>
@@ -307,6 +324,7 @@ export function UserManagementPanel() {
   const [loadError, setLoadError] = useState('');
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [search, setSearch] = useState('');
+  const [cvFilter, setCvFilter] = useState('');
   const [roleFilter, setRoleFilter] = useState<'' | UserRole>('');
   const [statusFilter, setStatusFilter] = useState<'' | 'active' | 'inactive'>('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -323,6 +341,7 @@ export function UserManagementPanel() {
 
   const query = search.trim().toLocaleLowerCase('es');
   const visibleUsers = users?.filter((user) =>
+    (!cvFilter || user.curriculum_status === cvFilter) &&
     (!roleFilter || user.role === roleFilter) &&
     (!statusFilter || user.is_active === (statusFilter === 'active')) &&
     (!query || [user.name, user.email, ...user.research.map((item) => item.research_code)]
@@ -352,7 +371,7 @@ export function UserManagementPanel() {
         )}
       </div>
       <div className={pageLayout.body}>
-        {creating ? <CreateCommitteeMember onCancel={() => setCreating(false)} onCreated={(user) => { setUsers((accounts) => accounts ? [...accounts, user].sort((a, b) => a.name.localeCompare(b.name)) : [user]); setSearch(''); setRoleFilter(''); setStatusFilter(''); setSelectedId(user.id); setNotice('Cuenta de miembro CEISH creada.'); setCreating(false); }} /> : <button type="button" className={btnClass('primary', 'self-start')} onClick={() => setCreating(true)}>Crear miembro CEISH</button>}
+        {creating ? <CreateCommitteeMember onCancel={() => setCreating(false)} onCreated={(user) => { setUsers((accounts) => accounts ? [...accounts, user].sort((a, b) => a.name.localeCompare(b.name)) : [user]); setSearch(''); setRoleFilter(''); setStatusFilter(''); setCvFilter(''); setSelectedId(user.id); setNotice('Cuenta de miembro CEISH creada.'); setCreating(false); }} /> : <button type="button" className={btnClass('primary', 'self-start')} onClick={() => setCreating(true)}>Crear miembro CEISH</button>}
         <div className="flex flex-wrap items-center gap-2.5">
           <div role="group" aria-label="Filtrar por rol" className="flex flex-wrap gap-0.5 rounded-xl bg-black/7 p-[3px]">
             {ROLE_FILTERS.map(({ key, label }) => (
@@ -367,6 +386,16 @@ export function UserManagementPanel() {
             <input className={cn(modalLayout.input, 'h-10 rounded-xl')} type="search" value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Buscar por nombre, correo o código de investigación…" />
+          </label>
+          <label>
+            <span className="sr-only">Estado de la hoja de vida</span>
+            <select className={cn(modalLayout.input, 'h-10 w-auto rounded-xl')} value={cvFilter}
+              onChange={event => setCvFilter(event.target.value)}>
+              <option value="">Hoja de vida · Todas</option>
+              <option value="empty">Sin registrar</option>
+              <option value="draft">Incompleta</option>
+              <option value="complete">Completa</option>
+            </select>
           </label>
           <label>
             <span className="sr-only">Estado de la cuenta</span>
@@ -398,12 +427,13 @@ export function UserManagementPanel() {
         {visibleUsers && visibleUsers.length > 0 && selected && (
           <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
             <div className="min-w-0 overflow-x-auto rounded-2xl border border-slate-200 bg-white">
-              <table className="w-full min-w-[640px] border-separate border-spacing-0 text-left">
+              <table className="w-full min-w-[740px] border-separate border-spacing-0 text-left">
                 <thead>
                   <tr className="text-xs font-medium text-slate-600 [&>th]:border-b [&>th]:border-slate-200 [&>th]:bg-slate-50/60 [&>th]:px-4 [&>th]:py-3 [&>th]:font-medium">
-                    <th scope="col" className="w-[38%]">Usuario</th>
+                    <th scope="col" className="w-[29%]">Usuario</th>
                     <th scope="col" className="w-[17%]">Rol</th>
-                    <th scope="col" className="w-[29%]">Investigaciones</th>
+                    <th scope="col" className="w-[17%]">Hoja de vida</th>
+                    <th scope="col" className="w-[21%]">Investigaciones</th>
                     <th scope="col" className="w-[16%]">Estado</th>
                   </tr>
                 </thead>
@@ -428,6 +458,7 @@ export function UserManagementPanel() {
                           </button>
                         </td>
                         <td className="text-xs text-slate-700">{roleLabel(user.role)}</td>
+                        <td><CurriculumStatusBadge status={user.curriculum_status} /></td>
                         <td>
                           <span className="flex flex-wrap items-center gap-1">
                             {user.research.slice(0, 2).map((item) => (

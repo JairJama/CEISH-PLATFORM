@@ -1,3 +1,4 @@
+import { useLoadCurriculum } from '../../features/profile/useCurriculum';
 import { NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { logout as logoutSession } from '../../services/authService';
 import { useAuthStore } from '../../store/authStore';
@@ -104,11 +105,31 @@ const REPRESENTATIVE_NAV: NavItem[] = [
   { to: '/representante', label: 'Consentimientos', icon: STUDENT_NAV[0].icon },
 ];
 
-const ROLE_NAV = { representative: REPRESENTATIVE_NAV, student: STUDENT_NAV, evaluator: EVALUATOR_NAV, admin: ADMIN_NAV };
+const curriculumNav = (prefix: string): NavItem => ({
+  to: prefix + '/hoja-de-vida',
+  label: 'Hoja de vida',
+  icon: (
+    <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+      <rect x="2" y="3" width="16" height="14" rx="2" />
+      <circle cx="7" cy="8" r="1.8" />
+      <path d="M4 14a3 3 0 0 1 6 0M12 8h4m-4 4h4" />
+    </svg>
+  ),
+});
+
+const ROLE_NAV = {
+  representative: REPRESENTATIVE_NAV,
+  student: [...STUDENT_NAV, curriculumNav('/investigador')],
+  evaluator: [...EVALUATOR_NAV, curriculumNav('/evaluador')],
+  admin: ADMIN_NAV,
+};
 const ROLE_LABEL = { representative: 'Representante de la comunidad', student: 'Investigador', evaluator: 'Miembro CEISH', admin: 'Administrador' };
 
 export function AppShell() {
   const { currentUser, isRestored, logout } = useAuthStore();
+  const curriculum = useLoadCurriculum(
+    currentUser?.role === 'student' || currentUser?.role === 'evaluator' ? currentUser.id : undefined,
+  );
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -193,6 +214,11 @@ export function AppShell() {
             >
               {item.icon}
               <span>{item.label}</span>
+              {item.to.endsWith('/hoja-de-vida') && curriculum.profile && curriculum.profile.status !== 'complete' && (
+                <span className="ml-auto size-2 rounded-full bg-[#ef3e3a]" title="Hoja de vida pendiente">
+                  <span className="sr-only">Pendiente</span>
+                </span>
+              )}
             </NavLink>
           ))}
         </nav>
@@ -239,7 +265,7 @@ export function AppShell() {
           </div>
         </header>
         <main key={location.pathname} className="grain relative flex-1 min-w-0 min-h-0 overflow-y-auto animate-fade">
-          <Outlet />
+          <Outlet context={curriculum} />
         </main>
       </section>
     </div>

@@ -1,3 +1,4 @@
+import { CurriculumPage } from '../../features/profile/CurriculumPage';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { useAuthStore } from '../../store/authStore';
@@ -55,6 +56,8 @@ export function AppRouter() {
         {/* Dashboard routes wrapped in AppShell */}
         <Route element={<AppShell />}>
           <Route path="/representante" element={<RequireRole role="representative"><ConsentDashboard /></RequireRole>} />
+          <Route path="/investigador/hoja-de-vida" element={<RequireRole role="student"><CurriculumPage /></RequireRole>} />
+          <Route path="/evaluador/hoja-de-vida" element={<RequireRole role="evaluator"><CurriculumPage /></RequireRole>} />
           <Route path="/investigador" element={<RequireRole role="student"><SubmissionPage /></RequireRole>} />
           <Route path="/evaluador" element={<RequireRole role="evaluator"><EvaluatorDashboard /></RequireRole>} />
           <Route path="/evaluador/estratificacion" element={<RequireRole role="evaluator"><StratificationDashboard /></RequireRole>} />

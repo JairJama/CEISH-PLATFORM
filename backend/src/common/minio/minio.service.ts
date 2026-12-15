@@ -66,6 +66,14 @@ export class MinioService implements OnModuleInit {
     return key;
   }
 
+  async uploadProfilePhoto(buffer: Buffer, type: "png" | "jpeg") {
+    const key = "profiles/" + randomUUID() + "." + type;
+    await this.client.putObject(this.bucket, key, buffer, buffer.length, {
+      "Content-Type": "image/" + type,
+    });
+    return key;
+  }
+
   async uploadAnnexDocx(buffer: Buffer, key: string): Promise<string> {
     await this.ensureBucket();
     await this.client.putObject(this.bucket, key, buffer, buffer.length, {

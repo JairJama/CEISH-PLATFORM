@@ -1,3 +1,4 @@
+import type { CurriculumStatus } from './curriculum';
 import type { User } from '../shared/types/platform.types';
 import type { ResearcherType } from './authService';
 import type { ResearchStage } from './workflowService';
@@ -16,6 +17,7 @@ export interface LinkedResearch {
 
 export interface ManagedUser extends Omit<User, 'role'> {
   role: string;
+  curriculum_status: CurriculumStatus | null;
   is_active: boolean;
   created_at: string;
   status: 'active' | 'deleted';

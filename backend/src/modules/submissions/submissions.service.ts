@@ -5,6 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
+import { getCurriculum } from "../users/curriculum";
 import { randomInt } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../common/prisma/prisma.service";
@@ -346,6 +347,12 @@ export class SubmissionsService {
         if (!user) {
           throw new ForbiddenException(
             "Tu cuenta ya no tiene acceso de investigador",
+          );
+        }
+        const curriculum = await getCurriculum(tx, input.studentId);
+        if (curriculum.status !== "complete") {
+          throw new ForbiddenException(
+            "Completa tu hoja de vida antes de crear una investigación.",
           );
         }
         let createdSubmission: any = null;

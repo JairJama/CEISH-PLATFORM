@@ -1,3 +1,4 @@
+import { curriculumContext, curriculumSelect } from "./curriculum";
 import { assignWaitingConsents } from "../../common/committee/representative-selection";
 import {
   BadRequestException,
@@ -71,18 +72,8 @@ type Participation =
   | "evaluator";
 
 const managedSelect = {
+  ...curriculumSelect,
   ...accountSelect,
-  cedula: true,
-  committeeIdentity: {
-    select: {
-      researcherUser: { select: { id: true, name: true, email: true } },
-    },
-  },
-  researcherIdentity: {
-    select: {
-      committeeUser: { select: { id: true, name: true, email: true } },
-    },
-  },
   submissions: { select: researchSelect },
   collaboratingSubmissions: {
     select: { submission: { select: researchSelect } },
@@ -116,13 +107,16 @@ function managedAccount(account: ManagedAccount) {
     link(submission, "evaluator"),
   );
 
+  const related =
+    account.committeeIdentity?.researcherUser ??
+    account.researcherIdentity?.committeeUser;
   return {
     ...publicUser(account),
+    curriculum_status: curriculumContext(account)?.status ?? null,
     cedula: account.cedula,
-    linked_account:
-      account.committeeIdentity?.researcherUser ??
-      account.researcherIdentity?.committeeUser ??
-      null,
+    linked_account: related
+      ? { id: related.id, name: related.name, email: related.email }
+      : null,
     is_active: account.isActive,
     status: account.status,
     research: [...linked.values()]

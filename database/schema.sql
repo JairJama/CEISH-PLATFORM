@@ -376,6 +376,36 @@ CREATE TABLE annotations (
 
 CREATE INDEX idx_annotations_criteria ON annotations(criteria_evaluation_id);
 
+-- Hoja de vida y formaciones académicas en orden de presentación.
+CREATE TABLE curriculum_vitae (
+  user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  cedula VARCHAR(10) NOT NULL DEFAULT '',
+  phone VARCHAR(24) NOT NULL DEFAULT '',
+  address VARCHAR(250) NOT NULL DEFAULT '',
+  city VARCHAR(100) NOT NULL DEFAULT '',
+  affiliation VARCHAR(180) NOT NULL DEFAULT '',
+  photo_path TEXT,
+  draft BOOLEAN NOT NULL DEFAULT TRUE,
+  revision UUID NOT NULL DEFAULT gen_random_uuid(),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE curriculum_education (
+  user_id UUID NOT NULL REFERENCES curriculum_vitae(user_id) ON DELETE CASCADE,
+  position INTEGER NOT NULL CHECK (position >= 0),
+  level VARCHAR(60) NOT NULL DEFAULT '',
+  degree VARCHAR(180) NOT NULL DEFAULT '',
+  institution VARCHAR(180) NOT NULL DEFAULT '',
+  city VARCHAR(100) NOT NULL DEFAULT '',
+  country VARCHAR(100) NOT NULL DEFAULT '',
+  study_status VARCHAR(16) NOT NULL DEFAULT '' CHECK (study_status IN ('', 'studying', 'graduated')),
+  graduation_year INTEGER,
+  senescyt VARCHAR(80) NOT NULL DEFAULT '',
+  PRIMARY KEY (user_id, position),
+  CHECK (study_status = 'graduated' OR (graduation_year IS NULL AND senescyt = ''))
+);
+
 -- ----------------------------------------------------------------------------
 -- schema_migrations
 -- Registro de migraciones aplicadas que lee scripts/migrate.mjs. Este archivo
@@ -413,4 +443,5 @@ INSERT INTO schema_migrations (filename) VALUES
   ('021-user-status-column.sql'),
   ('022-committee-profiles.sql'),
   ('023-account-identity-links.sql'),
-  ('024-community-consent.sql');
+  ('024-community-consent.sql'),
+  ('025-shared-curriculum.sql');

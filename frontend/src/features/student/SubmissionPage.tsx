@@ -1,3 +1,5 @@
+import { Link } from 'react-router-dom';
+import { useCurriculum } from '../profile/useCurriculum';
 import { useEffect, useState } from 'react';
 import { useAuthStore } from '../../store/authStore';
 import { submissionsService } from '../../services/submissions';
@@ -17,6 +19,8 @@ import { DropletNotice } from '../../shared/components/common/DropletNotice';
 type ResearchTab = 'create' | 'active';
 
 export function SubmissionPage() {
+  const { profile, error: profileError, retry } = useCurriculum();
+  const canCreate = profile?.status === 'complete';
   const currentUser = useAuthStore((s) => s.currentUser)!;
   const [submissions, setSubmissions] = useState<StudentSubmission[]>([]);
   const [loading, setLoading] = useState(true);
@@ -101,7 +105,7 @@ export function SubmissionPage() {
   };
 
   // Con investigaciones se abre en "activas"; sin ellas (o mientras carga) se decide por los datos.
-  const activeTab: ResearchTab = selectedTab ?? (loading || submissions.length > 0 ? 'active' : 'create');
+  const activeTab: ResearchTab = !canCreate ? 'active' : selectedTab ?? (loading || submissions.length > 0 ? 'active' : 'create');
 
   const filtered = submissions.filter((item) => matchesFilter(item, filter));
 
@@ -115,7 +119,8 @@ export function SubmissionPage() {
         </div>
         {!loading && activeTab === 'active' && (
           <button
-            className="inline-flex items-center justify-center gap-1.5 min-h-[34px] px-3 py-2 rounded-[7px] text-[12px] font-bold text-[#d92f2c] border border-transparent hover:bg-red-50 hover:border-red-200 transition-colors"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[34px] px-3 py-2 rounded-[7px] text-[12px] font-bold text-[#d92f2c] border border-transparent hover:bg-red-50 hover:border-red-200 transition-colors disabled:cursor-not-allowed disabled:opacity-45"
+            disabled={!canCreate}
             onClick={() => setActiveTab('create')}
             type="button"
           >
@@ -128,15 +133,32 @@ export function SubmissionPage() {
       </div>
 
       <div className={pageLayout.body}>
+        {!canCreate && (
+          <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-black/10 bg-white p-4 text-[13px]">
+            {profileError ? (
+              <><span>{profileError}</span><button type="button" className={btnClass()} onClick={retry}>Reintentar</button></>
+            ) : !profile ? 'Consultando tu hoja de vida…' : (
+              <>
+                <div>
+                  <p className="font-semibold">Creación de investigaciones bloqueada</p>
+                  <p className="mt-1 text-slate-600">Completa tu hoja de vida para solicitar una nueva revisión.</p>
+                </div>
+                <Link to="/investigador/hoja-de-vida" className={btnClass('primary')}>Completar hoja de vida</Link>
+              </>
+            )}
+          </div>
+        )}
         <div className="mb-2 flex flex-wrap items-end justify-between gap-x-6 border-b border-black/10">
           <div className="flex gap-1.5 overflow-x-auto" role="tablist" aria-label="Investigaciones">
             <button
               className={cn(
                 'shrink-0 border-0 border-b-2 px-2.5 sm:px-3.5 py-2.5 bg-transparent text-[14px] font-medium cursor-pointer transition-colors',
+                'disabled:opacity-50 disabled:cursor-not-allowed',
                 activeTab === 'create'
                   ? 'border-slate-900 text-slate-900'
                   : 'border-transparent text-slate-500 hover:text-slate-900',
               )}
+              disabled={!canCreate}
               onClick={() => setActiveTab('create')}
               type="button"
               role="tab"
@@ -237,6 +259,7 @@ export function SubmissionPage() {
 
             <button
               className={btnClass('primary', 'mt-10 min-h-[48px] px-10 text-[15px]')}
+              disabled={!canCreate}
               onClick={() => setQuestionnaireOpen(true)}
               type="button"
             >
@@ -293,14 +316,16 @@ export function SubmissionPage() {
           <div className={pageLayout.emptyState}>
             <h2 className={pageLayout.emptyTitle}>Aún no has enviado investigaciones</h2>
             <p className={pageLayout.emptyDesc}>Cuando envíes una, aquí podrás seguir cómo avanza.</p>
-            <button className={btnClass('primary')} onClick={() => setActiveTab('create')} type="button">
-              Crear investigación
-            </button>
+            {canCreate && (
+              <button className={btnClass('primary')} onClick={() => setActiveTab('create')} type="button">
+                Crear investigación
+              </button>
+            )}
           </div>
         )}
       </div>
 
-      {questionnaireOpen && (
+      {canCreate && questionnaireOpen && (
         <QuestionnaireModal
           onCancel={() => setQuestionnaireOpen(false)}
           onSubmit={handleQuestionnaireSubmit}

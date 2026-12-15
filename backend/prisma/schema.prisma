@@ -31,6 +31,7 @@ model User {
   roleId             String              @map("role_id") @db.Uuid
   createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz
   role               Role                @relation(fields: [roleId], references: [id])
+  curriculum         CurriculumVitae?
   committeeProfile   CommitteeProfile?
   committeeIdentity AccountIdentityLink? @relation("CommitteeIdentity")
   researcherIdentity AccountIdentityLink? @relation("ResearcherIdentity")
@@ -47,6 +48,41 @@ model User {
   @@index([roleId], map: "idx_users_role")
   @@index([cedula], map: "idx_users_cedula")
   @@map("users")
+}
+
+model CurriculumVitae {
+  userId      String @id @map("user_id") @db.Uuid
+  user        User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cedula      String @default("") @db.VarChar(10)
+  phone       String @default("") @db.VarChar(24)
+  address     String @default("") @db.VarChar(250)
+  city        String @default("") @db.VarChar(100)
+  affiliation String @default("") @db.VarChar(180)
+  photoPath   String? @map("photo_path")
+  draft       Boolean @default(true)
+  revision    String @default(uuid()) @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  education   CurriculumEducation[]
+
+  @@map("curriculum_vitae")
+}
+
+model CurriculumEducation {
+  userId         String @map("user_id") @db.Uuid
+  curriculum     CurriculumVitae @relation(fields: [userId], references: [userId], onDelete: Cascade)
+  position       Int
+  level          String @default("") @db.VarChar(60)
+  degree         String @default("") @db.VarChar(180)
+  institution    String @default("") @db.VarChar(180)
+  city           String @default("") @db.VarChar(100)
+  country        String @default("") @db.VarChar(100)
+  studyStatus    String @default("") @map("study_status") @db.VarChar(16)
+  graduationYear Int? @map("graduation_year")
+  senescyt       String @default("") @db.VarChar(80)
+
+  @@id([userId, position])
+  @@map("curriculum_education")
 }
 
 model RegistrationRequest {
