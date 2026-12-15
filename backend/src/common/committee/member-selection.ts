@@ -38,6 +38,18 @@ export async function pickCeishMember(
   const excluded = new Set(excludeIds);
 
   if (submissionId) {
+    const identityLinks = await tx.accountIdentityLink.findMany({
+      where: {
+        researcherUser: {
+          OR: [
+            { submissions: { some: { id: submissionId } } },
+            { collaboratingSubmissions: { some: { submissionId } } },
+          ],
+        },
+      },
+      select: { committeeUserId: true },
+    });
+    identityLinks.forEach((link) => excluded.add(link.committeeUserId));
     const declarations = await tx.researchAnnex.findMany({
       where: { submissionId, annexNumber: 23, status: "completed" },
       select: { completedBy: true, data: true },

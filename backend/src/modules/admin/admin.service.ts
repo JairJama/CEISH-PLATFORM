@@ -6,6 +6,10 @@ import {
 } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../common/prisma/prisma.service";
+import {
+  hasIdentityConflict,
+  lockIdentityAssignments,
+} from "../../common/committee/identity-conflict";
 import { CEISH_INTERNAL_ROLES } from "../../common/auth/session.util";
 import { lockAccounts } from "../../common/auth/account-locks";
 import { researchStage } from "../../common/research/stage";
@@ -77,6 +81,7 @@ export class AdminService {
             name: true,
             email: true,
             committeeProfile: { select: { membershipType: true } },
+            committeeIdentity: { select: { researcherUserId: true } },
           },
           orderBy: { name: "asc" },
         }),
@@ -389,6 +394,7 @@ export class AdminService {
         cedula: s.student.cedula,
       },
       collaborators: s.collaborators.map((c) => ({
+        user_id: c.userId,
         cedula: c.cedula,
         name: c.user?.name ?? null,
         email: c.user?.email ?? null,
@@ -441,6 +447,7 @@ export class AdminService {
 
   async reassignStratifier(submissionId: string, nextStratifierId: string) {
     return this.prisma.$transaction(async (tx) => {
+      await lockIdentityAssignments(tx);
       await lockAccounts(tx, [nextStratifierId], "share");
       const assignment = await tx.stratificationAssignment.findUnique({
         where: { submissionId },
@@ -480,6 +487,10 @@ export class AdminService {
           "El miembro seleccionado fue declarado con conflicto de interés por el investigador",
         );
 
+      if (await hasIdentityConflict(tx, submissionId, nextStratifierId))
+        throw new BadRequestException(
+          "El miembro participa como investigador en esta investigación",
+        );
       await tx.stratificationAssignment.update({
         where: { id: assignment.id },
         data: {
@@ -495,6 +506,7 @@ export class AdminService {
   async reassignQualifier(submissionId: string, nextQualifierId: string) {
     try {
       return await this.prisma.$transaction(async (tx) => {
+        await lockIdentityAssignments(tx);
         // Serializa las asignaciones y la clasificación de una misma investigación.
         await tx.$queryRaw`SELECT id FROM submissions WHERE id = ${submissionId}::uuid FOR UPDATE`;
         await lockAccounts(tx, [nextQualifierId], "share");
@@ -555,6 +567,10 @@ export class AdminService {
             "El consultor fue declarado con conflicto de interés por el investigador",
           );
         }
+        if (await hasIdentityConflict(tx, submissionId, nextQualifierId))
+          throw new BadRequestException(
+            "El consultor participa como investigador en esta investigación",
+          );
         if (qualCase) {
           await tx.qualificationCase.update({
             where: { id: qualCase.id },

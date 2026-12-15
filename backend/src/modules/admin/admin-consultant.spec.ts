@@ -10,7 +10,9 @@ describe("asignación de consultor", () => {
   };
   const tx = {
     $queryRaw: jest.fn(),
-    submission: { findUnique: jest.fn() },
+    $executeRaw: jest.fn(),
+    accountIdentityLink: { findUnique: jest.fn() },
+    submission: { findUnique: jest.fn(), findFirst: jest.fn() },
     user: { findFirst: jest.fn() },
     qualificationCase: { create: jest.fn(), update: jest.fn() },
     qualificationCycle: { create: jest.fn() },
@@ -60,5 +62,15 @@ describe("asignación de consultor", () => {
     await expect(
       service.reassignQualifier("submission", "external"),
     ).rejects.toThrow("ya está asignado");
+  });
+  it("rechaza un consultor vinculado a un investigador del expediente", async () => {
+    tx.accountIdentityLink.findUnique.mockResolvedValue({
+      researcherUserId: "researcher",
+    });
+    tx.submission.findFirst.mockResolvedValue({ id: "submission" });
+    await expect(
+      service.reassignQualifier("submission", "external"),
+    ).rejects.toThrow("participa como investigador");
+    expect(tx.qualificationCase.create).not.toHaveBeenCalled();
   });
 });

@@ -24,7 +24,7 @@ model User {
   name               String              @db.VarChar(120)
   email              String              @unique @db.VarChar(255)
   password           String              @db.VarChar(255)
-  cedula             String?             @unique @db.VarChar(10)
+  cedula             String?             @db.VarChar(10)
   authSessionVersion Int                 @default(0) @map("auth_session_version")
   isActive           Boolean             @default(true) @map("is_active")
   status             String              @default("active") @db.VarChar(20)
@@ -32,6 +32,8 @@ model User {
   createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz
   role               Role                @relation(fields: [roleId], references: [id])
   committeeProfile   CommitteeProfile?
+  committeeIdentity AccountIdentityLink? @relation("CommitteeIdentity")
+  researcherIdentity AccountIdentityLink? @relation("ResearcherIdentity")
   researcherProfile  ResearcherProfile?
   submissions        Submission[]
   collaboratingSubmissions SubmissionCollaborator[]
@@ -42,6 +44,7 @@ model User {
   studentAssignments Assignment[]        @relation("StudentAssignments")
 
   @@index([roleId], map: "idx_users_role")
+  @@index([cedula], map: "idx_users_cedula")
   @@map("users")
 }
 
@@ -71,6 +74,14 @@ model RegistrationApprovalEmail {
 
   @@index([sentAt, nextAttemptAt], map: "idx_registration_approval_emails_due")
   @@map("registration_approval_emails")
+}
+
+model AccountIdentityLink {
+  committeeUserId String @id @map("committee_user_id") @db.Uuid
+  researcherUserId String @unique @map("researcher_user_id") @db.Uuid
+  committeeUser User @relation("CommitteeIdentity", fields: [committeeUserId], references: [id], onDelete: Cascade)
+  researcherUser User @relation("ResearcherIdentity", fields: [researcherUserId], references: [id], onDelete: Cascade)
+  @@map("account_identity_links")
 }
 
 model CommitteeProfile {

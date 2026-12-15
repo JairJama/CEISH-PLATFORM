@@ -10,6 +10,7 @@ import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { MinioService } from "../../common/minio/minio.service";
 import { lockAccounts } from "../../common/auth/account-locks";
+import { lockIdentityAssignments } from "../../common/committee/identity-conflict";
 import { pickCeishMember } from "../../common/committee/member-selection";
 import type { QuestionnaireAnswers } from "../../common/questionnaire/conflicts";
 import {
@@ -297,6 +298,7 @@ export class SubmissionsService {
 
     return this.prisma
       .$transaction(async (tx) => {
+        await lockIdentityAssignments(tx);
         await lockAccounts(tx, [input.studentId], "share");
         const user = await tx.user.findUnique({
           where: {
@@ -414,6 +416,7 @@ export class SubmissionsService {
         // señalados en la pregunta 2 del cuestionario.
         const stratifierId = await pickCeishMember(tx, {
           questionnaire: input.questionnaire,
+          submissionId: createdSubmission.id,
         });
         if (stratifierId) {
           await tx.stratificationAssignment.create({
@@ -432,70 +435,93 @@ export class SubmissionsService {
 
   /** El líder agrega a un investigador con cuenta registrada tras el envío. */
   async addCollaborator(id: string, userId: string, cedula: string) {
-    const normalized = (cedula ?? "").trim();
-    if (!isValidCedula(normalized)) {
-      throw new BadRequestException("La cédula debe tener 10 dígitos");
-    }
-    const submission = await this.prisma.submission.findUnique({
-      where: { id },
-      include: { qualificationCase: true },
-    });
-    if (!submission) throw new NotFoundException("Entrega no encontrada");
-    if (submission.studentId !== userId) {
-      throw new ForbiddenException(
-        "Solo el investigador líder puede agregar investigadores",
-      );
-    }
-    if (
-      submission.classificationStatus === "cancelled" ||
-      (submission.qualificationCase &&
-        ["approved", "cancelled", "expired"].includes(
-          submission.qualificationCase.status,
-        ))
-    ) {
-      throw new ConflictException(
-        "La investigación está cerrada y no admite más investigadores",
-      );
-    }
-    const target = await this.prisma.user.findFirst({
-      where: {
-        cedula: normalized,
-        isActive: true,
-        role: { name: "student" },
-      },
-      select: { id: true },
-    });
-    if (!target) {
-      throw new NotFoundException(
-        "No existe una cuenta de investigador con esa cédula. La persona debe registrarse primero.",
-      );
-    }
-    if (target.id === submission.studentId) {
-      throw new BadRequestException(
-        "Esa cédula corresponde al investigador líder",
-      );
-    }
-    try {
-      await this.prisma.submissionCollaborator.create({
-        data: {
-          submissionId: id,
-          cedula: normalized,
-          userId: target.id,
-          linkedAt: new Date(),
-        },
+    const result = await this.prisma.$transaction(async (tx) => {
+      await lockIdentityAssignments(tx);
+      const normalized = (cedula ?? "").trim();
+      if (!isValidCedula(normalized)) {
+        throw new BadRequestException("La cédula debe tener 10 dígitos");
+      }
+      const submission = await tx.submission.findUnique({
+        where: { id },
+        include: { qualificationCase: true },
       });
-    } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === "P2002"
-      ) {
-        throw new ConflictException(
-          "Ese investigador ya forma parte de la investigación",
+      if (!submission) throw new NotFoundException("Entrega no encontrada");
+      if (submission.studentId !== userId) {
+        throw new ForbiddenException(
+          "Solo el investigador líder puede agregar investigadores",
         );
       }
-      throw error;
-    }
-    return this.getSubmissionById(id);
+      if (
+        submission.classificationStatus === "cancelled" ||
+        (submission.qualificationCase &&
+          ["approved", "cancelled", "expired"].includes(
+            submission.qualificationCase.status,
+          ))
+      ) {
+        throw new ConflictException(
+          "La investigación está cerrada y no admite más investigadores",
+        );
+      }
+      const target = await tx.user.findFirst({
+        where: {
+          cedula: normalized,
+          isActive: true,
+          role: { name: "student" },
+        },
+        select: { id: true },
+      });
+      if (!target) {
+        throw new NotFoundException(
+          "No existe una cuenta de investigador con esa cédula. La persona debe registrarse primero.",
+        );
+      }
+      if (target.id === submission.studentId) {
+        throw new BadRequestException(
+          "Esa cédula corresponde al investigador líder",
+        );
+      }
+      const identity = await tx.accountIdentityLink.findUnique({
+        where: { researcherUserId: target.id },
+      });
+      if (identity) {
+        const assignment = await tx.submission.findFirst({
+          where: {
+            id,
+            OR: [
+              { stratification: { stratifierId: identity.committeeUserId } },
+              { qualificationCase: { qualifierId: identity.committeeUserId } },
+            ],
+          },
+          select: { id: true },
+        });
+        if (assignment)
+          throw new ConflictException(
+            "Este investigador está asignado al expediente como miembro CEISH. Solicita su reasignación antes de agregarlo.",
+          );
+      }
+      try {
+        await tx.submissionCollaborator.create({
+          data: {
+            submissionId: id,
+            cedula: normalized,
+            userId: target.id,
+            linkedAt: new Date(),
+          },
+        });
+      } catch (error) {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === "P2002"
+        ) {
+          throw new ConflictException(
+            "Ese investigador ya forma parte de la investigación",
+          );
+        }
+        throw error;
+      }
+      return true;
+    });
+    if (result) return this.getSubmissionById(id);
   }
 
   async getSubmissionDocument(id: string) {

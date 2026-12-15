@@ -68,3 +68,5 @@ Usa una dirección ficticia en el formulario de registro, aprueba la solicitud c
 ## Revisión de cambios
 
 Antes de entregar, ejecuta lint y build en ambos paquetes. Para autenticación y permisos ejecuta además las pruebas de sesión y recorre la [matriz de seguridad](matriz-seguridad-auth.md) con cuentas de prueba. No ejecutes esos flujos contra datos reales.
+
+El administrador puede vincular una cuenta CEISH con una cuenta de investigador de la misma persona desde **Usuarios**. Un vínculo exige verificación administrativa y no se permite si existe un expediente abierto donde la persona ya participa como investigadora y responsable CEISH. Las cuentas vinculadas se excluyen de la asignación a sus propias investigaciones y de la incorporación como coinvestigadoras en expedientes bajo su responsabilidad.

@@ -233,6 +233,7 @@ export interface CommitteeDistribution {
     name: string;
     email: string;
     committeeProfile: { membershipType: string } | null;
+    committeeIdentity: { researcherUserId: string } | null;
     stratification: CommitteeResearch[];
     evaluation: CommitteeResearch[];
   }>;
@@ -299,7 +300,7 @@ export interface AdminResearchDetail {
   risk_level: RiskLevel | null;
   stage: ResearchStage;
   researcher: { id: string; name: string; email: string; cedula: string | null };
-  collaborators: Array<{ cedula: string; name: string | null; email: string | null }>;
+  collaborators: Array<{ user_id: string | null; cedula: string; name: string | null; email: string | null }>;
   stratifier: { id: string; name: string; email: string; assigned_at: string; decided_at: string | null } | null;
   qualifier: { id: string; name: string; email: string; status: QualificationStatus } | null;
   current_cycle: ResearchCycleSummary | null;

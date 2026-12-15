@@ -53,12 +53,16 @@ function StatusBadge({ active }: { active: boolean }) {
   );
 }
 
-function UserDetail({ user, self, onChanged }: {
+function UserDetail({ user, self, onChanged, users, onLinksChanged }: {
   user: ManagedUser;
+  users: ManagedUser[];
+  onLinksChanged: (message: string) => Promise<void>;
   self: boolean;
   onChanged: (updated: ManagedUser, message: string) => void;
 }) {
   const [confirming, setConfirming] = useState(false);
+  const [researcherId, setResearcherId] = useState('');
+  const [researcherSearch, setResearcherSearch] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const cancelButton = useRef<HTMLButtonElement>(null);
@@ -79,6 +83,17 @@ function UserDetail({ user, self, onChanged }: {
     } finally {
       setSaving(false);
     }
+  };
+
+  const changeLink = async (unlink: boolean) => {
+    setSaving(true);
+    setError('');
+    try {
+      const result = unlink ? await adminUsersService.unlinkAccounts(user.id) : await adminUsersService.linkAccounts(user.id, researcherId);
+      setResearcherId('');
+      await onLinksChanged(result.message);
+    } catch (cause) { setError((cause as Error).message); }
+    finally { setSaving(false); }
   };
 
   return (
@@ -124,6 +139,28 @@ function UserDetail({ user, self, onChanged }: {
         </dl>
       </div>
 
+      {user.role === 'evaluator' && (
+        <section className="flex flex-col gap-2 border-b border-slate-100 p-5" aria-label="Cuenta de investigador vinculada">
+          <h3 className="text-sm font-semibold">Cuenta de investigador vinculada</h3>
+          {user.linked_account ? <>
+            <p className="text-sm">{user.linked_account.name} · {user.linked_account.email}</p>
+            <button type="button" disabled={saving} className={btnClass('outline')} onClick={() => void changeLink(true)}>Desvincular cuentas</button>
+          </> : <>
+            <label className="text-xs">Buscar por nombre, correo o cédula
+              <input className={modalLayout.input} type="search" value={researcherSearch} onChange={(event) => { setResearcherSearch(event.target.value); setResearcherId(''); }} />
+            </label>
+            <label className="text-xs">Selecciona la cuenta de la misma persona
+              <select className={modalLayout.input} value={researcherId} onChange={(event) => setResearcherId(event.target.value)}>
+                <option value="">Selecciona un investigador</option>
+                {users.filter((candidate) => candidate.role === 'student' && !candidate.linked_account && [candidate.name, candidate.email, candidate.cedula ?? ''].join(' ').toLocaleLowerCase('es').includes(researcherSearch.trim().toLocaleLowerCase('es'))).map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name} · {candidate.email}{candidate.cedula ? ` · ${candidate.cedula}` : ''}</option>)}
+              </select>
+            </label>
+            <p className="text-xs text-slate-600">Verifica que ambas cuentas correspondan a la misma persona.</p>
+            <button type="button" disabled={saving || !researcherId} className={btnClass('outline')} onClick={() => void changeLink(false)}>Vincular cuentas</button>
+          </>}
+        </section>
+      )}
+      {user.role === 'student' && user.linked_account && <p className="border-b border-slate-100 p-5 text-sm">Cuenta CEISH vinculada: {user.linked_account.name} · {user.linked_account.email}</p>}
       <section className="flex flex-col gap-2.5 border-b border-slate-100 px-5.5 py-4.5" aria-labelledby="linked-research-title">
         <div className="flex items-baseline justify-between gap-3">
           <h3 id="linked-research-title" className="text-sm font-semibold text-slate-900">Investigaciones asociadas</h3>
@@ -393,7 +430,7 @@ export function UserManagementPanel() {
                 </tbody>
               </table>
             </div>
-            <UserDetail key={selected.id} user={selected} self={currentUser?.id === selected.id} onChanged={handleChanged} />
+            <UserDetail key={selected.id} user={selected} users={users ?? []} self={currentUser?.id === selected.id} onChanged={handleChanged} onLinksChanged={async (message) => { setUsers(await adminUsersService.list()); setNotice(message); }} />
           </div>
         )}
       </div>

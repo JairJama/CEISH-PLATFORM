@@ -16,6 +16,7 @@ import { hashPassword } from "../../common/auth/session.util";
 import { lockRegistrationEmail } from "../../common/auth/account-locks";
 import { CreateCommitteeMemberDto } from "./create-committee-member.dto";
 import { lockAccounts } from "../../common/auth/account-locks";
+import { lockIdentityAssignments } from "../../common/committee/identity-conflict";
 import { researchStage } from "../../common/research/stage";
 
 const accountSelect = {
@@ -64,6 +65,17 @@ type Participation = "principal" | "collaborator" | "stratifier" | "evaluator";
 
 const managedSelect = {
   ...accountSelect,
+  cedula: true,
+  committeeIdentity: {
+    select: {
+      researcherUser: { select: { id: true, name: true, email: true } },
+    },
+  },
+  researcherIdentity: {
+    select: {
+      committeeUser: { select: { id: true, name: true, email: true } },
+    },
+  },
   submissions: { select: researchSelect },
   collaboratingSubmissions: {
     select: { submission: { select: researchSelect } },
@@ -97,6 +109,11 @@ function managedAccount(account: ManagedAccount) {
 
   return {
     ...publicUser(account),
+    cedula: account.cedula,
+    linked_account:
+      account.committeeIdentity?.researcherUser ??
+      account.researcherIdentity?.committeeUser ??
+      null,
     is_active: account.isActive,
     status: account.status,
     research: [...linked.values()]
@@ -199,6 +216,89 @@ export class UsersService {
         throw new ConflictException("Ya existe una cuenta con este correo");
       throw error;
     }
+  }
+
+  async linkAccounts(committeeId: string, researcherId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      await lockIdentityAssignments(tx);
+      await lockAccounts(tx, [committeeId, researcherId], "update");
+      const accounts = await tx.user.findMany({
+        where: { id: { in: [committeeId, researcherId] } },
+        include: { role: true },
+      });
+      const committee = accounts.find((account) => account.id === committeeId);
+      const researcher = accounts.find(
+        (account) => account.id === researcherId,
+      );
+      if (
+        !committee ||
+        !researcher ||
+        normalizeRole(committee.role.name) !== "evaluator" ||
+        normalizeRole(researcher.role.name) !== "student"
+      )
+        throw new BadRequestException(
+          "Selecciona una cuenta CEISH y una cuenta de investigador",
+        );
+      const conflict = await tx.submission.findFirst({
+        where: {
+          AND: [
+            {
+              OR: [
+                { studentId: researcherId },
+                { collaborators: { some: { userId: researcherId } } },
+              ],
+            },
+            {
+              OR: [
+                { stratification: { stratifierId: committeeId } },
+                { qualificationCase: { qualifierId: committeeId } },
+              ],
+            },
+            { classificationStatus: { not: "cancelled" } },
+            {
+              OR: [
+                { qualificationCase: null },
+                {
+                  qualificationCase: {
+                    status: { notIn: ["approved", "cancelled", "expired"] },
+                  },
+                },
+              ],
+            },
+          ],
+        },
+        select: { researchCode: true },
+      });
+      if (conflict)
+        throw new ConflictException(
+          `Reasigna el caso ${conflict.researchCode} antes de vincular las cuentas`,
+        );
+      const existing = await tx.accountIdentityLink.findFirst({
+        where: {
+          OR: [
+            { committeeUserId: committeeId },
+            { researcherUserId: researcherId },
+          ],
+        },
+      });
+      if (existing)
+        throw new ConflictException("Una de las cuentas ya está vinculada");
+      await tx.accountIdentityLink.create({
+        data: { committeeUserId: committeeId, researcherUserId: researcherId },
+      });
+      return { message: "Cuentas vinculadas" };
+    });
+  }
+
+  async unlinkAccounts(committeeId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      await lockIdentityAssignments(tx);
+      const result = await tx.accountIdentityLink.deleteMany({
+        where: { committeeUserId: committeeId },
+      });
+      if (!result.count) throw new NotFoundException("Vínculo no encontrado");
+      return { message: "Vínculo eliminado" };
+    });
   }
 
   async listUsers(roleName?: string) {

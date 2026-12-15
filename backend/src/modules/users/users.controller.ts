@@ -9,9 +9,17 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Delete,
   UsePipes,
   ValidationPipe,
 } from "@nestjs/common";
+import { IsUUID } from "class-validator";
+
+class LinkAccountDto {
+  @IsUUID()
+  researcherId!: string;
+}
+
 import { UsersService } from "./users.service";
 import { AuthGuard, RolesGuard } from "../../common/guards";
 import { CurrentUser, Roles } from "../../common/decorators";
@@ -34,6 +42,20 @@ export class AdminUsersController {
   @UsePipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }))
   async createCommitteeMember(@Body() body: CreateCommitteeMemberDto) {
     return this.usersService.createCommitteeMember(body);
+  }
+
+  @Post(":id/identity-link")
+  @UsePipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }))
+  async linkAccounts(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() body: LinkAccountDto,
+  ) {
+    return this.usersService.linkAccounts(id, body.researcherId);
+  }
+
+  @Delete(":id/identity-link")
+  async unlinkAccounts(@Param("id", ParseUUIDPipe) id: string) {
+    return this.usersService.unlinkAccounts(id);
   }
 
   @Patch(":id/status")

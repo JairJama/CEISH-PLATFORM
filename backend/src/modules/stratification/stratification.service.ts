@@ -12,6 +12,7 @@ import {
   RISK_CATEGORY_TEMPLATE_INDICATORS,
 } from "../../common/annexes/annex-document.service";
 import { MinioService } from "../../common/minio/minio.service";
+import { lockIdentityAssignments } from "../../common/committee/identity-conflict";
 import { pickCeishMember } from "../../common/committee/member-selection";
 import {
   deriveResearchType,
@@ -281,6 +282,7 @@ export class StratificationService {
     input: { hasConflict: boolean },
   ) {
     const outcome = await this.prisma.$transaction(async (tx) => {
+      await lockIdentityAssignments(tx);
       const assignment = await tx.stratificationAssignment.findFirst({
         where: { id: assignmentId, stratifierId },
         include: { submission: true, stratifier: true },

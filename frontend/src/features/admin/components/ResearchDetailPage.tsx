@@ -149,7 +149,8 @@ function ResponsibleCard({ research, members, onChanged }: {
     .map((member) => ({
       ...member,
       load: member.stratification.length + member.evaluation.length,
-      blocked: research.questionnaire ? isQuestionnaireConflictedMember(member.name, research.questionnaire) : false,
+      identityConflict: !!member.committeeIdentity && [research.researcher.id, ...research.collaborators.map((person) => person.user_id)].includes(member.committeeIdentity.researcherUserId),
+      blocked: (!!member.committeeIdentity && [research.researcher.id, ...research.collaborators.map((person) => person.user_id)].includes(member.committeeIdentity.researcherUserId)) || (research.questionnaire ? isQuestionnaireConflictedMember(member.name, research.questionnaire) : false),
     }));
   const eligible = candidates.filter((member) => !member.blocked);
   const minLoad = eligible.length ? Math.min(...eligible.map((member) => member.load)) : 0;
@@ -263,7 +264,7 @@ function ResponsibleCard({ research, members, onChanged }: {
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="wrap-anywhere text-[13px] font-semibold text-slate-900">{member.name}</span>
                     <span className={cn('text-[11px]', member.blocked ? 'text-[#b91c1c]' : member.load === minLoad ? 'text-emerald-800' : 'text-slate-600')}>
-                      {member.blocked ? 'No elegible · señalado con conflicto en el cuestionario'
+                      {member.identityConflict ? 'No elegible · participa como investigador' : member.blocked ? 'No elegible · señalado con conflicto en el cuestionario'
                         : member.load === minLoad ? 'Menor carga del comité' : member.email}
                     </span>
                   </span>

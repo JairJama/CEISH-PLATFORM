@@ -87,6 +87,7 @@ export class AuthService {
     try {
       const result = await this.prisma.$transaction(async (tx) => {
         await lockRegistrationEmail(tx, email);
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(73165, hashtext(${cedula}))`;
         const existingUser = await tx.user.findUnique({ where: { email } });
         const existingRequest = await tx.registrationRequest.findUnique({
           where: { email },
@@ -96,8 +97,8 @@ export class AuthService {
             "Ya existe una cuenta o una solicitud con este correo",
           );
         }
-        const existingUserByCedula = await tx.user.findUnique({
-          where: { cedula },
+        const existingUserByCedula = await tx.user.findFirst({
+          where: { cedula, role: { name: "student" } },
         });
         const existingRequestByCedula = await tx.registrationRequest.findUnique(
           {

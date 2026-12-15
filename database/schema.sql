@@ -23,7 +23,7 @@ CREATE TABLE users (
   name       VARCHAR(120) NOT NULL,
   email      VARCHAR(255) NOT NULL UNIQUE,
   password   VARCHAR(255) NOT NULL,           -- hash scrypt: scrypt$salt$hash
-  cedula     VARCHAR(10) UNIQUE,              -- número de cédula; vincula colaboradores agregados por cédula
+  cedula     VARCHAR(10),              -- número de cédula; vincula colaboradores agregados por cédula
   auth_session_version INTEGER NOT NULL DEFAULT 0,
   is_active  BOOLEAN NOT NULL DEFAULT TRUE,
   status     VARCHAR(20) NOT NULL DEFAULT 'active'
@@ -33,6 +33,7 @@ CREATE TABLE users (
 );
 
 CREATE INDEX idx_users_role ON users(role_id);
+CREATE INDEX idx_users_cedula ON users(cedula);
 
 -- ----------------------------------------------------------------------------
 -- registration_requests
@@ -72,6 +73,12 @@ CREATE TABLE researcher_profiles (
                     CHECK (researcher_type IN ('internal', 'external')),
   affiliation     VARCHAR(180) NOT NULL DEFAULT '',
   created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE account_identity_links (
+  committee_user_id UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  researcher_user_id UUID NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+  CHECK (committee_user_id <> researcher_user_id)
 );
 
 CREATE TABLE committee_profiles (
@@ -385,4 +392,5 @@ INSERT INTO schema_migrations (filename) VALUES
   ('019-dual-stratification-risk-evaluation.sql'),
   ('020-single-stratifier-risk-evaluation.sql'),
   ('021-user-status-column.sql'),
-  ('022-committee-profiles.sql');
+  ('022-committee-profiles.sql'),
+  ('023-account-identity-links.sql');

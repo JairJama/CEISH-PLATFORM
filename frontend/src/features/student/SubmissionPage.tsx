@@ -222,7 +222,7 @@ export function SubmissionPage() {
               {[
                 ['Envío', 'Completas un cuestionario breve y adjuntas tus documentos Word o PDF.'],
                 ['Estratificación', 'Un miembro del CEISH clasifica el nivel de riesgo de tu investigación.'],
-                ['Calificación', 'El mismo miembro evalúa el proyecto. Si hay observaciones, tienes 30 días para corregir.'],
+                ['Calificación', 'Un consultor externo evalúa el proyecto. Si hay observaciones, tienes 30 días para corregir.'],
                 ['Resolución', 'Recibes la carta de exención o la aprobación definitiva, o la anulación si no procede.'],
               ].map(([title, desc], i) => (
                 <li key={title} className="rise border-t border-black/15 pt-4" style={{ '--i': i + 2 } as React.CSSProperties}>
