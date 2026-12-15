@@ -39,3 +39,28 @@ Esta matriz cubre las rutas de acceso, el rol actual y la relación del usuario 
 ## Automatización incluida
 
 `backend/src/common/auth/session.util.spec.ts` verifica firma y atributos de cookie, rechazo de firmas manipuladas/caducadas/roles desconocidos, hashing scrypt y secreto de producción. `backend/src/common/guards/auth.guard.spec.ts` confirma que se usa el rol actual de la BD y que logout revoca una cookie anterior. Ejecuta `cd backend && bun run test --runInBand`. Los casos de recursos y permisos requieren la matriz de arriba porque dependen de filas y asignaciones de base de datos.
+
+## Representante de la comunidad y Anexo 3
+
+- Con tres representantes activos y siete envíos simultáneos sin conflictos, comprobar que las cargas ordenadas sean 2, 2 y 3. Sin representantes, verificar la cola y la asignación al crear la primera cuenta.
+- Comprobar que un representante no acceda al protocolo, a expedientes ajenos ni a las rutas de estratificación, evaluación o administración.
+- Solicitar correcciones con observaciones, reenviar como investigador principal y comprobar que solo cambie el Anexo 3. Repetir la decisión anterior y rechazarla con HTTP 409.
+- Intentar aprobar dos veces en paralelo y verificar una única asignación de estratificación. Tras una cancelación administrativa, comprobar que el caso no admite más acciones.
+
+La prueba de integración se ejecuta desde `backend/` después de compilar, con `node --env-file=.env --test test/consents.integration.cjs`. Definir `TEST_DATABASE_URL` con una base local desechable cuyo nombre empiece por `ceish_consent_test_`, inicializada solo con `database/schema.sql`. La prueba utiliza MinIO local, elimina sus archivos de prueba y deja los registros en esa base desechable.
+
+## Hoja de vida
+
+La migración 025 conserva la información previa e importa como borrador la afiliación y los estudios compatibles del antiguo formulario JSON. La foto opcional se almacena en MinIO y se sirve con autenticación. El formulario acepta hasta 30 estudios y una foto JPG o PNG de hasta 2 MB.
+
+| Caso | Comprobación | Resultado esperado |
+| --- | --- | --- |
+| Titular | Consultar y guardar en `/api/curriculum` como investigador o miembro CEISH | Solo la hoja propia o compartida. El servidor toma la identidad de la sesión y conserva la cédula registrada. |
+| Roles excluidos | Acceder al formulario personal como administrador o representante | Sin entrada de menú y HTTP 403. |
+| Solicitud nueva | Enviar con la hoja vacía o en borrador | Se bloquea la creación en pantalla y en la API. Se mantienen el seguimiento, las correcciones y las tareas del miembro CEISH. |
+| Estudios | Completar datos básicos y una carrera en curso. Probar después un estudio finalizado | En curso basta indicar nivel, carrera, institución, ciudad y país. Al finalizar se requieren título, año y registro SENESCYT. |
+| Vínculo | Vincular desde Usuarios y editar desde ambas cuentas | Se comparte la ficha existente. Si ambas existen, se utiliza la del investigador. Al desvincular se recupera el acceso independiente a cada ficha. |
+| Concurrencia | Guardar dos cambios con la misma revisión o guardar tras cambiar el vínculo | La versión desactualizada devuelve HTTP 409 y se conserva el último guardado válido. |
+| Administración | Filtrar en Usuarios y abrir una ficha | El listado incluye el estado. Solo el administrador consulta fichas ajenas mediante `GET /api/admin/users/:id/curriculum` y su ruta `/photo`. |
+
+La prueba de integración descrita arriba también cubre la hoja de vida, las cuentas vinculadas, la foto privada y el bloqueo de nuevas solicitudes.
