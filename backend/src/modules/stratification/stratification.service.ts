@@ -532,8 +532,7 @@ export class StratificationService {
         annex27Id = created.id;
       }
 
-      // Cualquiera sea la categoría, el estratificador continúa como evaluador
-      // único del caso y la investigación queda clasificada.
+      // La evaluación comienza cuando administración designa al consultor externo.
       await tx.stratificationAssignment.update({
         where: { id: assignment.id },
         data: { riskLevel: annex.riskCategory, decidedAt: now },
@@ -546,11 +545,6 @@ export class StratificationService {
           classifiedAt: submission.classifiedAt ?? now,
         },
       });
-      await this.openQualificationCase(
-        tx,
-        assignment.submissionId,
-        stratifierId,
-      );
 
       return {
         annexIds: [annex27Id],
@@ -587,25 +581,6 @@ export class StratificationService {
         data: {},
         createdBy,
       },
-    });
-    return created.id;
-  }
-
-  private async openQualificationCase(
-    tx: Prisma.TransactionClient,
-    submissionId: string,
-    qualifierId: string,
-  ) {
-    const existing = await tx.qualificationCase.findUnique({
-      where: { submissionId },
-    });
-    if (existing) return existing.id;
-
-    const created = await tx.qualificationCase.create({
-      data: { submissionId, qualifierId },
-    });
-    await tx.qualificationCycle.create({
-      data: { qualificationId: created.id, cycleNumber: 1 },
     });
     return created.id;
   }

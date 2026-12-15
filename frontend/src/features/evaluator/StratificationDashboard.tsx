@@ -271,8 +271,7 @@ function StratificationWorkspace({
                         Resultado: {task.final_risk_level ? RISK_CATEGORY_LABELS[task.final_risk_level] : 'Riesgo definido'}
                       </h3>
                       <p className="mt-1 text-[12px] text-slate-600">
-                        El Anexo 27 fue registrado y el expediente pasó a la etapa de Calificación ética, contigo
-                        como evaluador.
+                        El Anexo 27 fue registrado. El administrador asignará un consultor externo para la evaluación.
                       </p>
                     </div>
                     <button

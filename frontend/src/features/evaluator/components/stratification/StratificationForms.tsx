@@ -458,7 +458,7 @@ export function Annex27Form({ task, onSaved, onStale }: StratificationFormProps)
           Resultado que se registrará en esta etapa: <strong>{RISK_CATEGORY_LABELS[riskCategory]}</strong>
         </span>
         <span className="text-[11px] font-medium opacity-80">
-          Genera el Word del Anexo 27 y pasas a ser el evaluador de esta investigación
+          Genera el Word del Anexo 27 y deja la investigación pendiente de asignación a un consultor externo
         </span>
       </div>
       )}

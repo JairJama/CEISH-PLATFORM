@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../common/prisma/prisma.service";
 import { CEISH_INTERNAL_ROLES } from "../../common/auth/session.util";
 import { lockAccounts } from "../../common/auth/account-locks";
@@ -71,7 +72,12 @@ export class AdminService {
             isActive: true,
             role: { name: { in: CEISH_INTERNAL_ROLES } },
           },
-          select: { id: true, name: true, email: true },
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            committeeProfile: { select: { membershipType: true } },
+          },
           orderBy: { name: "asc" },
         }),
         this.prisma.submission.findMany({
@@ -487,68 +493,109 @@ export class AdminService {
   }
 
   async reassignQualifier(submissionId: string, nextQualifierId: string) {
-    return this.prisma.$transaction(async (tx) => {
-      await lockAccounts(tx, [nextQualifierId], "share");
-      const qualCase = await tx.qualificationCase.findUnique({
-        where: { submissionId },
-        include: { submission: true },
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        // Serializa las asignaciones y la clasificación de una misma investigación.
+        await tx.$queryRaw`SELECT id FROM submissions WHERE id = ${submissionId}::uuid FOR UPDATE`;
+        await lockAccounts(tx, [nextQualifierId], "share");
+        const submission = await tx.submission.findUnique({
+          where: { id: submissionId },
+          include: { stratification: true, qualificationCase: true },
+        });
+        if (!submission)
+          throw new NotFoundException("Investigación no encontrada");
+        if (
+          submission.classificationStatus !== "classified" ||
+          !submission.stratification?.decidedAt
+        ) {
+          throw new ConflictException(
+            "La investigación debe estar estratificada antes de asignar un consultor",
+          );
+        }
+        const qualCase = submission.qualificationCase;
+        if (
+          qualCase &&
+          ["approved", "cancelled", "expired"].includes(qualCase.status)
+        ) {
+          throw new ConflictException(
+            "No se puede cambiar el evaluador de una investigación cerrada",
+          );
+        }
+        if (submission.stratification.stratifierId === nextQualifierId) {
+          throw new BadRequestException(
+            "El consultor debe ser distinto del estratificador",
+          );
+        }
+        if (qualCase?.qualifierId === nextQualifierId) {
+          throw new ConflictException(
+            "El consultor ya está asignado a esta investigación",
+          );
+        }
+        const member = await tx.user.findFirst({
+          where: {
+            id: nextQualifierId,
+            isActive: true,
+            role: { name: { in: CEISH_INTERNAL_ROLES } },
+            committeeProfile: { isNot: null },
+          },
+        });
+        if (!member)
+          throw new BadRequestException(
+            "El consultor debe ser un miembro CEISH externo activo",
+          );
+        const questionnaire =
+          (submission.questionnaire as QuestionnaireAnswers) ?? {};
+        if (
+          isConflictedMember(
+            member.name,
+            questionnaireConflictMembers(questionnaire),
+          )
+        ) {
+          throw new BadRequestException(
+            "El consultor fue declarado con conflicto de interés por el investigador",
+          );
+        }
+        if (qualCase) {
+          await tx.qualificationCase.update({
+            where: { id: qualCase.id },
+            data: { qualifierId: nextQualifierId, updatedAt: new Date() },
+          });
+          return { message: "Consultor reasignado" };
+        }
+        const created = await tx.qualificationCase.create({
+          data: { submissionId, qualifierId: nextQualifierId },
+        });
+        await tx.qualificationCycle.create({
+          data: { qualificationId: created.id, cycleNumber: 1 },
+        });
+        return { message: "Consultor asignado" };
       });
-      if (!qualCase)
-        throw new NotFoundException("Caso de evaluación no encontrado");
-      if (["approved", "cancelled", "expired"].includes(qualCase.status)) {
-        throw new ConflictException(
-          "No se puede cambiar el evaluador de una investigación cerrada",
-        );
-      }
-      const member = await tx.user.findFirst({
-        where: {
-          id: nextQualifierId,
-          isActive: true,
-          role: { name: { in: CEISH_INTERNAL_ROLES } },
-        },
-      });
-      if (!member)
-        throw new BadRequestException(
-          "El usuario seleccionado no es un miembro CEISH activo",
-        );
-      const questionnaire =
-        (qualCase.submission.questionnaire as QuestionnaireAnswers) ?? {};
+    } catch (error) {
       if (
-        isConflictedMember(
-          member.name,
-          questionnaireConflictMembers(questionnaire),
-        )
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2002"
       )
-        throw new BadRequestException(
-          "El miembro seleccionado fue declarado con conflicto de interés por el investigador",
+        throw new ConflictException(
+          "La investigación ya tiene un consultor asignado",
         );
-
-      await tx.qualificationCase.update({
-        where: { id: qualCase.id },
-        data: {
-          qualifierId: nextQualifierId,
-          updatedAt: new Date(),
-        },
-      });
-
-      return { message: "Evaluador reasignado" };
-    });
+      throw error;
+    }
   }
 
   async cancelResearch(submissionId: string) {
-    const sub = await this.prisma.submission.findUnique({
-      where: { id: submissionId },
-      include: { qualificationCase: true },
-    });
-    if (!sub) throw new NotFoundException("Investigación no encontrada");
-    if (
-      ["cancelled"].includes(sub.classificationStatus) ||
-      sub.qualificationCase?.status === "approved"
-    ) {
-      throw new ConflictException("La investigación ya está cerrada");
-    }
-
     await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM submissions WHERE id = ${submissionId}::uuid FOR UPDATE`;
+      const sub = await tx.submission.findUnique({
+        where: { id: submissionId },
+        include: { qualificationCase: true },
+      });
+      if (!sub) throw new NotFoundException("Investigación no encontrada");
+      if (
+        sub.classificationStatus === "cancelled" ||
+        sub.qualificationCase?.status === "approved"
+      ) {
+        throw new ConflictException("La investigación ya está cerrada");
+      }
       await tx.submission.update({
         where: { id: submissionId },
         data: { classificationStatus: "cancelled" },
@@ -565,7 +612,6 @@ export class AdminService {
         });
       }
     });
-
     return { message: "Investigación cancelada" };
   }
 

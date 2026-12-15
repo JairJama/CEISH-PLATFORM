@@ -126,8 +126,6 @@ export function EvaluatorDashboard() {
 
   useEffect(() => {
     let current = true;
-    setLoading(true);
-    setError(null);
     void Promise.all([
       workflowService.getStratificationTasks(),
       workflowService.getQualificationTasks(),
@@ -177,7 +175,7 @@ export function EvaluatorDashboard() {
         {error && (
           <div className={pageLayout.alertError} role="alert">
             <p>{error}</p>
-            <button type="button" className={btnClass('outline', 'mt-2')} onClick={() => setAttempt((value) => value + 1)}>
+            <button type="button" className={btnClass('outline', 'mt-2')} onClick={() => { setLoading(true); setError(null); setAttempt((value) => value + 1); }}>
               Reintentar
             </button>
           </div>

@@ -187,39 +187,9 @@ export class QualificationsService {
     return facts.careerOrInstitute;
   }
 
-  /**
-   * Abre el caso de evaluación de las investigaciones ya clasificadas que
-   * quedaron sin él: el miembro que estratificó es su evaluador único.
-   */
-  async ensureQualificationCasesForClassifiedResearch() {
-    const classifiedSubmissions = await this.prisma.submission.findMany({
-      where: { classificationStatus: "classified", qualificationCase: null },
-      include: { stratification: true },
-    });
-
-    for (const sub of classifiedSubmissions) {
-      const stratifierId = sub.stratification?.stratifierId;
-      if (stratifierId) {
-        const qc = await this.prisma.qualificationCase.create({
-          data: {
-            submissionId: sub.id,
-            qualifierId: stratifierId,
-          },
-        });
-        await this.prisma.qualificationCycle.create({
-          data: {
-            qualificationId: qc.id,
-            cycleNumber: 1,
-          },
-        });
-      }
-    }
-  }
-
   // ── Consulta ────────────────────────────────────────────
 
   async listTasks(qualifierId: string) {
-    await this.ensureQualificationCasesForClassifiedResearch();
     await this.expireOverdueQualifications();
 
     const cases = await this.prisma.qualificationCase.findMany({
@@ -358,6 +328,7 @@ export class QualificationsService {
     }
 
     const outcome = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM submissions WHERE id = (SELECT submission_id FROM qualification_cases WHERE id = ${qualificationId}::uuid) FOR UPDATE`;
       const qc = await tx.qualificationCase.findUnique({
         where: { id: qualificationId },
         include: {

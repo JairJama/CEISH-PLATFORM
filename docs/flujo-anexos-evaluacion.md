@@ -28,11 +28,11 @@ Cada investigación tiene **exactamente un estratificador**. Al registrarla se l
 1. El estratificador firma su Anexo 23. Con conflicto, el expediente pasa a otro miembro elegible —la misma fila de `stratification_assignments` cambia de `stratifier_id`— y el reemplazo firma su propio Anexo 23. Sin conflicto, se habilita el Anexo 27.
 2. El Anexo 27 fija la categoría de riesgo. **Las tres categorías siguen el mismo flujo**: al emitirlo la investigación queda clasificada (`submissions.risk_level`) y pasa a la etapa de evaluación.
 
-No hay segundo estratificador, ni rondas de Anexo 23, ni consenso sobre el Anexo 27: quien estratifica es quien evalúa. Una investigación ya clasificada puede corregir los indicadores de su Anexo 27, pero no cambiar de categoría.
+No hay segundo estratificador, ni rondas de Anexo 23, ni consenso sobre el Anexo 27. La evaluación se asigna por separado a un consultor externo. Una investigación ya clasificada puede corregir los indicadores de su Anexo 27, pero no cambiar de categoría.
 
 ## Etapa 2 · Evaluación
 
-El evaluador es el mismo estratificador (`qualification_cases.qualifier_id`), sea cual sea la categoría de riesgo. Ve el cuestionario, los archivos anexos y el historial completo; por ciclo se emite **un solo Anexo 12**, firmado por él.
+Una vez clasificada la investigación, administración asigna como evaluador a un miembro CEISH externo activo distinto del estratificador (`qualification_cases.qualifier_id`), sea cual sea la categoría de riesgo. Hasta entonces la investigación queda pendiente de asignación. Los casos existentes conservan su asignación. Ve el cuestionario, los archivos anexos y el historial completo; por ciclo se emite **un solo Anexo 12**, firmado por él.
 
 ### Reglas confirmadas para el Anexo 12
 

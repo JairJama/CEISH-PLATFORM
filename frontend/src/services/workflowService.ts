@@ -232,6 +232,7 @@ export interface CommitteeDistribution {
     id: string;
     name: string;
     email: string;
+    committeeProfile: { membershipType: string } | null;
     stratification: CommitteeResearch[];
     evaluation: CommitteeResearch[];
   }>;

@@ -74,7 +74,7 @@ export class AdminController {
   @Patch("admin/research/:id/qualifier")
   @Roles("admin")
   async reassignQualifier(
-    @Param("id") id: string,
+    @Param("id", ParseUUIDPipe) id: string,
     @Body() body: ReassignQualifierDto,
   ) {
     if (!body.qualifierId)

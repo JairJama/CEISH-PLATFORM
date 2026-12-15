@@ -142,10 +142,10 @@ function ResponsibleCard({ research, members, onChanged }: {
 
   const responsible = research.qualifier ?? research.stratifier;
   const canReassignStratifier = research.classification_status === 'awaiting-first' && !!research.stratifier && !research.stratifier.decided_at;
-  const canReassignQualifier = !!research.qualifier && !CLOSED_QUALIFICATION.includes(research.qualifier.status);
+  const canReassignQualifier = research.classification_status === 'classified' && (!research.qualifier || !CLOSED_QUALIFICATION.includes(research.qualifier.status));
   const canReassign = canReassignStratifier || canReassignQualifier;
   const candidates = members
-    .filter((member) => member.id !== responsible?.id)
+    .filter((member) => member.id !== responsible?.id && (canReassignStratifier || (!!member.committeeProfile && member.id !== research.stratifier?.id)))
     .map((member) => ({
       ...member,
       load: member.stratification.length + member.evaluation.length,
@@ -181,7 +181,7 @@ function ResponsibleCard({ research, members, onChanged }: {
       <div className="flex flex-col gap-3.5 p-5">
         <div className="flex items-center justify-between gap-3">
           <h2 id="responsible-title" className="text-sm font-semibold text-slate-900">Responsable CEISH</h2>
-          <span className="text-[11px] text-slate-600">Estratifica y evalúa</span>
+          <span className="text-[11px] text-slate-600">Estratificación y evaluación</span>
         </div>
         {responsible ? (
           <div className="flex items-center gap-3.5">
@@ -198,6 +198,12 @@ function ResponsibleCard({ research, members, onChanged }: {
             Sin responsable: no había un miembro CEISH elegible al registrar la investigación.
           </p>
         )}
+        {research.stratifier && research.qualifier && research.stratifier.id !== research.qualifier.id && (
+          <p className="text-xs text-slate-600">Estratificador: {research.stratifier.name} · Consultor: {research.qualifier.name}</p>
+        )}
+        {research.classification_status === 'classified' && !research.qualifier && (
+          <p className="rounded-xl bg-amber-50 px-3 py-2.5 text-sm text-amber-900">Pendiente de asignar consultor externo.</p>
+        )}
         {research.stratifier && (
           <dl className="grid grid-cols-2 gap-2">
             <div className={cn('rounded-xl px-3 py-2.5', stratified ? 'bg-emerald-50 text-emerald-900' : 'bg-indigo-50 text-indigo-900')}>
@@ -207,7 +213,7 @@ function ResponsibleCard({ research, members, onChanged }: {
             <div className={cn('rounded-xl px-3 py-2.5', research.stage === 'evaluation' ? 'bg-amber-50 text-amber-900' : 'bg-slate-50 text-slate-700')}>
               <dt className="text-[11px]">Evaluación</dt>
               <dd className="mt-0.5 text-[13px] font-semibold">
-                {research.stage === 'evaluation' ? `En curso · Rev. ${research.current_cycle?.number ?? 1}` : research.qualifier ? STAGE_META[research.stage].label : 'Por iniciar'}
+                {research.qualifier && research.stage === 'evaluation' ? `En curso · Rev. ${research.current_cycle?.number ?? 1}` : research.qualifier ? STAGE_META[research.stage].label : 'Pendiente de consultor'}
               </dd>
             </div>
           </dl>
@@ -217,7 +223,7 @@ function ResponsibleCard({ research, members, onChanged }: {
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
               <path d="M2.5 5.5h9l-2.5-2.5M13.5 10.5h-9l2.5 2.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
-            Cambiar responsable
+            {canReassignStratifier ? 'Cambiar estratificador' : research.qualifier ? 'Cambiar consultor externo' : 'Asignar consultor externo'}
           </button>
         ) : responsible && (
           <p className="text-xs text-slate-600">
@@ -230,15 +236,15 @@ function ResponsibleCard({ research, members, onChanged }: {
 
       {open && (
         <div className="flex flex-col gap-2.5 border-t border-red-200 bg-[#fff7f7] px-5 pt-4.5 pb-5">
-          <p className="text-[13px] font-semibold text-slate-900">Elige el nuevo responsable</p>
+          <p className="text-[13px] font-semibold text-slate-900">{canReassignStratifier ? 'Elige el nuevo estratificador' : 'Elige el consultor externo'}</p>
           <p className="text-xs leading-relaxed text-slate-600">
             Los anexos ya emitidos se conservan. {canReassignStratifier
               ? 'El nuevo responsable firmará su propio Anexo 23 antes de estratificar.'
-              : 'El nuevo responsable continúa la evaluación desde la revisión actual.'}
+              : research.qualifier ? 'El consultor continúa la evaluación desde la revisión actual.' : 'El consultor comenzará la evaluación.'}
           </p>
           {error && <p className={pageLayout.alertError} role="alert">{error}</p>}
           <div role="radiogroup" aria-label="Miembros CEISH" className="flex flex-col gap-1.5">
-            {candidates.length === 0 && <p className="text-xs text-slate-600">No hay otros miembros CEISH activos.</p>}
+            {candidates.length === 0 && <p className="text-xs text-slate-600">No hay candidatos disponibles.</p>}
             {candidates.map((member) => {
               const checked = member.id === pick;
               return (
@@ -278,7 +284,7 @@ function ResponsibleCard({ research, members, onChanged }: {
             </button>
             <button type="button" className={btnClass('primary', 'min-h-[42px] flex-[2] whitespace-normal')} disabled={!target || saving}
               onClick={() => void confirm()}>
-              {saving ? 'Reasignando…' : target ? `Reasignar a ${target.name}` : 'Elige un miembro'}
+              {saving ? 'Guardando…' : target ? `Asignar a ${target.name}` : 'Elige una persona'}
             </button>
           </div>
         </div>
