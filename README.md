@@ -1,6 +1,12 @@
-# CEISH Platform
+# CEISH Platform — Evaluación ética de investigaciones, de punta a punta
 
-Plataforma institucional para recibir, estratificar y evaluar investigaciones del CEISH. La interfaz ofrece flujos para investigadores, miembros evaluadores y administradores.
+Plataforma web institucional del **Comité de Ética de Investigación en Seres Humanos (CEISH)** para recibir, estratificar y evaluar investigaciones. Digitaliza el flujo completo: registro y aprobación de investigadores, envío de documentos, asignación de evaluadores, checklist de calificación, emisión de anexos institucionales y seguimiento de correcciones, con permisos por rol aplicados en el servidor.
+
+**Stack:** React 19 + Vite · NestJS · Prisma · PostgreSQL 16 · MinIO · Docker Compose.
+
+![Pantalla de acceso de la plataforma](docs/screenshots/login.png)
+
+La interfaz ofrece flujos para investigadores, miembros evaluadores, representantes y administradores.
 
 ## Arquitectura
 
